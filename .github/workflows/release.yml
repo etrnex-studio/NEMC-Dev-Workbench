@@ -1,5 +1,5 @@
 # 发布：手动触发并填入版本号。依次写入版本号并推送到 main → 对该提交运行 CI →
-# electron-builder 打包 Windows 安装程序并上传到 Release 草稿 → 发布草稿，发布时在该提交上打 vX.Y.Z 标签。
+# 建好唯一的 Release 草稿 → electron-builder 打包 Windows 安装程序并上传到这个草稿 → 发布草稿，发布时在该提交上打 vX.Y.Z 标签。
 # 需要仓库机密 RELEASE_TOKEN，说明见 docs/dev/release.md。
 name: Release
 
@@ -95,24 +95,61 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # electron-builder 按 electron-builder.yml 的 publish 建 v<版本> 草稿（已有草稿时沿用），
-      # 上传安装程序、.blockmap 与自动更新用的 latest.yml
-      - name: 打包并上传到 Release 草稿
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: pnpm --filter @workbench/desktop dist:release
-
-      # 发布草稿：标签打在这次检查过的提交上，说明按上次发布以来的提交生成
-      - name: 发布 Release 并打标签
+      # electron-builder 的几个上传任务各自查找 v<版本> 草稿，找不到就各建一个，同时开始时会建出两个同名草稿、
+      # 文件分散在两处；所以先在这里建好唯一的草稿（重跑时沿用已有的），它们都会沿用
+      - name: 建立 Release 草稿
+        id: draft
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           SHA: ${{ needs.version.outputs.sha }}
         run: |
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.draft and .tag_name == \"v$VERSION\") | .id")
+          count=$(printf '%s' "$ids" | grep -c . || true)
+          if [ "$count" -gt 1 ]; then
+            echo "::error::已有 $count 个 v$VERSION 草稿，请先在 Releases 页面删掉多余的再重跑"
+            exit 1
+          fi
+          if [ "$count" -eq 0 ]; then
+            ids=$(gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="v$VERSION" \
+              -f target_commitish="$SHA" -f name="NEMC Workbench v$VERSION" -F draft=true --jq .id)
+          fi
+          echo "id=$ids" >> "$GITHUB_OUTPUT"
+
+      # electron-builder 按 electron-builder.yml 的 publish 找到上面的草稿，上传安装程序、.blockmap 与自动更新用的 latest.yml
+      - name: 打包并上传到 Release 草稿
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pnpm --filter @workbench/desktop dist:release
+
+      # 三个文件都在同一个草稿里才发布：标签打在这次检查过的提交上，说明按上次发布以来的提交生成
+      - name: 发布 Release 并打标签
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ needs.version.outputs.sha }}
+          ID: ${{ steps.draft.outputs.id }}
+        run: |
+          assets=" $(gh api "repos/$GITHUB_REPOSITORY/releases/$ID" --jq '[.assets[].name] | join(" ")') "
+          setup="NEMC-Workbench-Setup-$VERSION.exe"
+          for want in "$setup" "$setup.blockmap"; do
+            case "$assets" in
+              *" $want "*) ;;
+              *) echo "::error::草稿里缺少 $want，没有发布"; exit 1 ;;
+            esac
+          done
+          # 自动更新的说明文件：正式版为 latest.yml，预发布版按渠道命名（如 beta.yml）
+          case "$assets" in
+            *".yml "*) ;;
+            *) echo "::error::草稿里缺少自动更新用的 .yml，没有发布"; exit 1 ;;
+          esac
           notes=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
             -f tag_name="v$VERSION" -f target_commitish="$SHA" --jq .body)
-          flags=()
-          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
-          gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --target "$SHA" \
-            --title "NEMC Workbench v$VERSION" --notes "$notes" "${flags[@]}"
+          prerelease=false
+          case "$VERSION" in *-*) prerelease=true ;; esac
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F draft=false \
+            -F prerelease="$prerelease" -f target_commitish="$SHA" \
+            -f name="NEMC Workbench v$VERSION" -f body="$notes" > /dev/null
