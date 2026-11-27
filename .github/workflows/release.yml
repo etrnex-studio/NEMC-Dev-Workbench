@@ -42,9 +42,12 @@ jobs:
           ref: main
           token: ${{ secrets.RELEASE_TOKEN }}
 
+      # 这一步只用 Node 运行 set-version，不装依赖；setup-node v5 见到 package.json 的 packageManager
+      # 会自动开启 pnpm 缓存而去调用 pnpm，这里没有 pnpm，所以关掉
       - uses: actions/setup-node@v5
         with:
           node-version: 26
+          package-manager-cache: false
 
       # 版本号格式不对时 set-version 直接失败；同名标签已存在时不再发布
       - name: 写入版本号
