@@ -59,6 +59,10 @@ export function useUploads() {
   const pack = (category: PackageCategory) =>
     track('pack', () => run(() => editorApi.uploadFile('package', category)))
 
+  /** 联机大厅的成就配置包（zip，3MB）。 */
+  const achievement = () =>
+    track('achievement', () => run(() => editorApi.uploadFile('achievement')))
+
   async function video(target: MediaState): Promise<void> {
     const result = await track('video', () => run(() => editorApi.uploadVideo()))
     if (result) applyVideo(target, result)
@@ -79,7 +83,7 @@ export function useUploads() {
     return null
   }
   const drops = dropUploads({ track, run, read, applyVideo })
-  return { busy, cropped, proof, richImage, pack, video, ...drops }
+  return { busy, cropped, proof, richImage, pack, achievement, video, ...drops }
 }
 
 interface DropDeps {

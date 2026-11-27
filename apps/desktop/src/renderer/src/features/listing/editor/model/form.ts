@@ -15,10 +15,27 @@ export interface MediaState {
   name: string
 }
 
-interface PackageState {
+export interface PackageState {
   ref: { kind: 'keep'; id: string } | { kind: 'upload'; uploadId: string }
   name: string
   addVersion: boolean
+}
+
+/** 联机大厅专属项（主类别 6，以及同步了联机大厅的地图）。 */
+interface LobbyState {
+  antiCheat: boolean
+  commercial: boolean
+  /** is_sync：只在详情里原本已开启时显示。 */
+  sync: boolean
+  achievement: boolean
+  achievementConfig: PackageState | null
+  achievementBackground: MediaState
+  /** 建议游戏人数（0 表示不限）与房间限制人数。 */
+  minNum: number
+  maxNum: number
+  forceMaxNum: number
+  tags: number[]
+  competitive: boolean
 }
 
 /** 攻略：已有组件的攻略只有标题与状态；新建组件的攻略是本地草稿，随保存提交。 */
@@ -70,6 +87,7 @@ export interface EditorForm {
   ea: boolean
   mountCall: boolean | null
   modVersion: string | null
+  lobby: LobbyState
   pack: PackageState | null
   channels: Record<string, MediaState>
   banner: MediaState
@@ -86,6 +104,20 @@ export interface EditorEnv {
 }
 
 export const emptyMedia = (): MediaState => ({ ref: null, url: '', name: '' })
+
+const emptyLobby = (): LobbyState => ({
+  antiCheat: false,
+  commercial: false,
+  sync: false,
+  achievement: false,
+  achievementConfig: null,
+  achievementBackground: emptyMedia(),
+  minNum: 0,
+  maxNum: 0,
+  forceMaxNum: 10,
+  tags: [],
+  competitive: false
+})
 
 const kept = (media: MediaView): MediaState =>
   media.present ? { ref: { kind: 'keep' }, url: media.url, name: '' } : emptyMedia()
@@ -139,6 +171,7 @@ export function emptyForm(env: EditorEnv): EditorForm {
     ea: false,
     mountCall: null,
     modVersion: defaultModVersion(env.ctx, env.now),
+    lobby: emptyLobby(),
     pack: null,
     channels: {},
     banner: emptyMedia(),
@@ -193,9 +226,30 @@ function resource(item: EditorItemView): Partial<EditorForm> {
     mountCall: item.mountCall,
     // 编辑时为空回填 1.22（网页端写死）
     modVersion: item.modVersion || '1.22',
+    lobby: lobby(item),
     pack: res
       ? { ref: { kind: 'keep', id: res.id }, name: res.name, addVersion: res.addVersion }
       : null
+  }
+}
+
+function lobby(item: EditorItemView): LobbyState {
+  const l = item.lobby
+  const config = l.achievementConfig
+  return {
+    antiCheat: l.antiCheat,
+    commercial: l.commercial,
+    sync: item.lobbySync,
+    achievement: l.achievement,
+    achievementConfig: config
+      ? { ref: { kind: 'keep', id: config.id }, name: config.name, addVersion: config.addVersion }
+      : null,
+    achievementBackground: kept(l.achievementBackground),
+    minNum: l.minNum,
+    maxNum: l.maxNum,
+    forceMaxNum: l.forceMaxNum,
+    tags: [...l.tags],
+    competitive: l.competitive
   }
 }
 

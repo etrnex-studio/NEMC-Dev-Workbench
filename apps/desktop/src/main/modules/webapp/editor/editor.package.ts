@@ -105,6 +105,38 @@ function sendFile(
   return deps.send({ ...file, mime: mimeOf(file.name) }, specOf(rule))
 }
 
+/** 联机大厅的成就配置包：zip，3MB，普通通道（网页端的上传列表默认不走安全通道）。 */
+const ACHIEVEMENT_RULE: PackageRule = {
+  visible: true,
+  fpType: 'zip_package',
+  secure: false,
+  extensions: ['zip'],
+  formats: 'zip',
+  eqSize: [],
+  ltSize: null,
+  gtSize: null
+}
+const ACHIEVEMENT_MAX = 3 * MB
+
+export async function uploadAchievementConfig(
+  deps: PackageDeps,
+  dropped?: PackageFile
+): Promise<Result<EditorUpload>> {
+  if (dropped && dropped.bytes.byteLength > ACHIEVEMENT_MAX) {
+    return fail('invalid', '成就配置包超过 3 MB', {
+      code: 'file_too_large',
+      params: { limit: '3 MB' }
+    })
+  }
+  if (dropped) return sendFile(deps, ACHIEVEMENT_RULE, dropped)
+  const picked = await deps.ctx.deps.dialogs.pick({
+    title: 'achievementConfig',
+    extensions: ACHIEVEMENT_RULE.extensions,
+    maxBytes: ACHIEVEMENT_MAX
+  })
+  return isOk(picked) ? sendFile(deps, ACHIEVEMENT_RULE, picked.value) : picked
+}
+
 /** 资源包：经对话框选择，或界面拖入的文件（拖入时整个文件经 IPC 传来，上限更低）。 */
 export async function uploadPackage(
   deps: PackageDeps,

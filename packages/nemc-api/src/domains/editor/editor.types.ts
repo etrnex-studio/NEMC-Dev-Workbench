@@ -92,6 +92,10 @@ export interface EditorConsts {
   readonly priEffects: readonly NamedOption[]
   readonly subEffects: Readonly<Record<string, readonly NamedOption[]>>
   readonly chargeTypes: readonly string[]
+  /** 联机大厅专区分类。 */
+  readonly lobbyTags: readonly NamedOption[]
+  /** 专区分类最多可选的项数（缺省 2）。 */
+  readonly itemTagLimit: number
 }
 
 export interface PriceRank {
@@ -217,9 +221,25 @@ export interface EditorDetail {
   readonly demoId: string
   readonly mountCall: boolean | null
   readonly modVersion: string
+  readonly lobby: EditorLobby
   readonly guides: readonly EditorGuide[]
   readonly vipOnly: boolean
   readonly mainCity: boolean
+}
+
+/** 联机大厅专属项（主类别 6，以及同步了联机大厅的地图）。 */
+export interface EditorLobby {
+  readonly antiCheat: boolean
+  readonly commercial: boolean
+  readonly achievement: boolean
+  /** 成就配置包（最多 1 个）。 */
+  readonly achievementConfig: EditorResource | null
+  readonly achievementBackgroundUrl: string
+  readonly minNum: number
+  readonly maxNum: number
+  readonly forceMaxNum: number
+  readonly tags: readonly number[]
+  readonly competitive: boolean
 }
 
 export type EditorVoucher = FileVoucher
@@ -287,11 +307,27 @@ export interface EditorSaveInput {
   readonly ea: boolean | null
   readonly mountCall: boolean | null
   readonly modVersion: string | null
+  /** 联机大厅专属项；null 表示界面没有显示，保留原值。 */
+  readonly lobby: LobbyInput | null
   readonly resources: readonly ResourceInput[]
   /** 键为槽位 ID。 */
   readonly channels: Readonly<Record<string, MediaInput>>
   readonly banner: MediaInput
   readonly video: { readonly video: MediaInput; readonly cover: MediaInput } | null
+}
+
+/** 联机大厅专属项的提交值；players、tags 只在 haslobby（次类别带 lobby 或 is_sync）时有值。 */
+export interface LobbyInput {
+  readonly antiCheat: boolean
+  readonly commercial: boolean
+  /** is_sync；null 表示不显示，保留原值。 */
+  readonly sync: boolean | null
+  /** 关闭成就为 false；没有成就权限时为 null（提交 0）。 */
+  readonly achievement:
+    { readonly config: ResourceInput; readonly background: MediaInput } | false | null
+  readonly players: { readonly min: number; readonly max: number; readonly limit: number } | null
+  readonly tags: readonly number[] | null
+  readonly competitive: boolean
 }
 
 export interface SaveOutcome {

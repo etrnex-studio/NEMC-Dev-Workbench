@@ -7,6 +7,7 @@ import {
   getCollectionList,
   getCommonConfig,
   getItemGuide,
+  getAchievementPermission,
   getMcConstants,
   getOfficialLinkage,
   getPETagList,
@@ -51,6 +52,8 @@ export interface EditorService {
   settings(): Promise<Result<EditorSettings>>
   tagLibrary(): Promise<Result<string[]>>
   jointActivities(): Promise<Result<JointActivity[]>>
+  /** 联机大厅能否开启成就功能（items/achievement_permit/ 的 permit）。 */
+  achievementPermission(): Promise<Result<boolean>>
   detail(itemId: string): Promise<Result<EditorDetail>>
   /** 组件当前的资源包，返回尚未读取的响应（官方工作站“下载组件源码”使用的端点）。 */
   downloadPackage(itemId: string, signal?: AbortSignal): Promise<Result<Response>>
@@ -107,6 +110,8 @@ function createReads(transport: Transport): Reads {
     },
     tagLibrary: async () => map(await get(getPETagList.path()), toTagLibrary),
     jointActivities: async () => map(await get(getOfficialLinkage.path()), toJointActivities),
+    achievementPermission: async () =>
+      map(await get(getAchievementPermission.path()), (d) => readFlag(asRecord(d)['permit'])),
     detail: async (id) => map(await get(getCategory.path('pe', id)), (d) => toEditorDetail(d, id)),
     downloadPackage: (id, signal) =>
       transport.stream({ path: downloadResUrl.path('pe', id), signal }),

@@ -34,7 +34,7 @@ const packageCategory = {
 }
 
 export const fileSchema = z
-  .object({ kind: z.enum(['proof', 'rich', 'package']), ...packageCategory })
+  .object({ kind: z.enum(['proof', 'rich', 'package', 'achievement']), ...packageCategory })
   .strict()
 
 export const projectPackageSchema = z
@@ -47,7 +47,7 @@ export const projectPackageSchema = z
 
 export const fileDataSchema = z
   .object({
-    kind: z.enum(['proof', 'rich', 'package']),
+    kind: z.enum(['proof', 'rich', 'package', 'achievement']),
     ...packageCategory,
     bytes: z.instanceof(Uint8Array).refine((b) => b.byteLength <= 512 * 1024 * 1024),
     fileName: z.string().trim().min(1).max(200)
@@ -143,7 +143,25 @@ const category = {
     .nullable(),
   ea: z.boolean().nullable(),
   mountCall: z.boolean().nullable(),
-  modVersion: text(20).nullable()
+  modVersion: text(20).nullable(),
+  lobby: z
+    .object({
+      antiCheat: z.boolean(),
+      commercial: z.boolean(),
+      sync: z.boolean().nullable(),
+      achievement: z
+        .union([z.object({ config: resource, background: mediaRef }).strict(), z.literal(false)])
+        .nullable(),
+      // 建议人数 0–10，房间限制 2–10（与网页端的数字框相同）
+      players: z
+        .object({ min: int.min(0).max(10), max: int.min(0).max(10), limit: int.min(2).max(10) })
+        .strict()
+        .nullable(),
+      tags: z.array(int).max(20).nullable(),
+      competitive: z.boolean()
+    })
+    .strict()
+    .nullable()
 }
 
 const media = {

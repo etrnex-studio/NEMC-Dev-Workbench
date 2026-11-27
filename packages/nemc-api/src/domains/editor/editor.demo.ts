@@ -1,6 +1,7 @@
 import { pass, reject, type DemoRoute } from '../../demo/demo-router'
 import {
   changeItemStatus,
+  getAchievementPermission,
   getCategory,
   getCollectionList,
   getItemGuide,
@@ -195,6 +196,12 @@ function searchRoutes(): DemoRoute[] {
   return [
     { method: 'GET', path: getPETagList.path(), handle: () => ({ tag_list: DEMO_TAGS }) },
     { method: 'GET', path: getOfficialLinkage.path(), handle: () => ({ data: DEMO_JOINT }) },
+    // 目录里的路径带尾随空格，请求地址里没有
+    {
+      method: 'GET',
+      path: getAchievementPermission.path().trim(),
+      handle: () => ({ permit: true })
+    },
     {
       method: 'GET',
       path: getCollectionList.path(),

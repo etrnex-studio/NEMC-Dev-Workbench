@@ -2,6 +2,7 @@ import type {
   EditorConsts,
   EditorSaveInput,
   EditorUser,
+  LobbyInput,
   MediaInput,
   NemcClient,
   ResourceInput
@@ -11,7 +12,8 @@ import type {
   EditorFormInput,
   EditorSaveOutcome,
   EditorSaveRequest,
-  MediaRef
+  MediaRef,
+  ResourceRef
 } from '../../../../shared/dto/editor'
 import { checkRichHtml, richImages } from '../../../infra/rich-html'
 import type { UploadLookup } from './editor.uploads'
@@ -36,13 +38,26 @@ export function imageAllowance(uploads: UploadLookup, originals: readonly string
   return (src: string): boolean => kept.has(src) || uploads.ownsUrl(src)
 }
 
-function resources(form: EditorFormInput, uploads: UploadLookup): ResourceInput[] {
-  return form.resources.map((r) => {
-    if (r.kind === 'keep') return r
-    const stored = uploads.get(r.uploadId)
-    if (!stored) throw new UploadExpired()
-    return { kind: 'upload', voucher: stored.voucher, name: stored.name, addVersion: r.addVersion }
-  })
+function resource(r: ResourceRef, uploads: UploadLookup): ResourceInput {
+  if (r.kind === 'keep') return r
+  const stored = uploads.get(r.uploadId)
+  if (!stored) throw new UploadExpired()
+  return { kind: 'upload', voucher: stored.voucher, name: stored.name, addVersion: r.addVersion }
+}
+
+/** 联机大厅专属项：成就配置包与底图的上传 ID 换成凭证。 */
+function lobby(
+  form: EditorFormInput,
+  uploads: UploadLookup,
+  media: (ref: MediaRef) => MediaInput
+): LobbyInput | null {
+  const l = form.lobby
+  if (!l) return null
+  const a = l.achievement
+  return {
+    ...l,
+    achievement: a ? { config: resource(a.config, uploads), background: media(a.background) } : a
+  }
 }
 
 function chargeType(form: EditorFormInput, user: EditorUser, consts: EditorConsts): string {
@@ -78,7 +93,7 @@ export function toSaveInput(form: EditorFormInput, c: Context): Result<EditorSav
   const media = mediaResolver(c.uploads)
   const uploaded = imageAllowance(c.uploads, [])
   try {
-    const { proof, info, guides, channels, banner, video, ...rest } = form
+    const { proof, info, guides, channels, banner, video, lobby: _, ...rest } = form
     return ok({
       ...rest,
       chargeType: chargeType(form, c.user, c.consts),
@@ -90,7 +105,8 @@ export function toSaveInput(form: EditorFormInput, c: Context): Result<EditorSav
         title: g.title,
         contentHtml: html(g.html, uploaded)
       })),
-      resources: resources(form, c.uploads),
+      resources: form.resources.map((r) => resource(r, c.uploads)),
+      lobby: lobby(form, c.uploads, media),
       channels: Object.fromEntries(Object.entries(channels).map(([id, ref]) => [id, media(ref)])),
       banner: media(banner),
       video: video ? { video: media(video.video), cover: media(video.cover) } : null

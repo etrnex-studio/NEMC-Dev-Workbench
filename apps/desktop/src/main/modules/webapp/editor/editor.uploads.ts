@@ -11,6 +11,7 @@ import type {
 import { safeImageUrl } from '../../../infra/image-url'
 import type { WebappContext } from '../webapp.context'
 import {
+  uploadAchievementConfig,
   uploadPackage,
   uploadProjectPackage,
   type PackageDeps,
@@ -232,10 +233,12 @@ export function createEditorUploads(ctx: WebappContext): EditorUploads {
     async fileData({ kind, bytes, fileName, ...category }) {
       const dropped = { bytes, name: fileName }
       if (kind === 'package') return uploadPackage(packages, category, dropped)
+      if (kind === 'achievement') return uploadAchievementConfig(packages, dropped)
       return sendDroppedImage(deps, dropped)
     },
     async file(kind, category) {
       if (kind === 'package') return uploadPackage(packages, category)
+      if (kind === 'achievement') return uploadAchievementConfig(packages)
       const picked = await pickImage(deps, kind === 'proof' ? 'proofImage' : 'illustration')
       return isOk(picked) ? send(deps, picked.value, IMAGE_SPEC) : picked
     },

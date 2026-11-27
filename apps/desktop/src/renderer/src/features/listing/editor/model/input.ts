@@ -1,5 +1,6 @@
 import type { EditorFormInput, MediaRef, ResourceRef } from '../../../../../../shared/dto/editor'
 import type { EditorEnv, EditorForm } from './form'
+import { lobbyInput } from './lobby'
 import { imageSlots } from './options'
 import { hasChannelPrice, isPaid } from './price'
 import { PRI, type Visibility } from './visibility'
@@ -88,7 +89,8 @@ function category(f: EditorForm, v: Visibility) {
     ),
     ea: show(v.ea, f.ea),
     mountCall: v.mountCall ? f.mountCall : null,
-    modVersion: v.modVersion ? f.modVersion : null
+    modVersion: v.modVersion ? f.modVersion : null,
+    lobby: lobbyInput(f, v)
   }
 }
 

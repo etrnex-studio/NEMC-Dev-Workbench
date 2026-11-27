@@ -3,6 +3,7 @@ import type {
   EditorConsts,
   EditorDetail,
   EditorDiscount,
+  EditorLobby,
   EditorUser,
   PriceRank,
   QueueOutcome
@@ -51,6 +52,8 @@ export interface EditorContextView {
   }
   readonly tagLibrary: readonly string[]
   readonly joint: readonly JointActivityView[]
+  /** 联机大厅能否开启成就功能；读取失败按没有权限处理。 */
+  readonly achievementPermission: boolean
 }
 
 /**
@@ -65,10 +68,16 @@ export interface MediaView {
   readonly url: string
 }
 
+/** 联机大厅专属项；成就页面图片只保留可以显示的地址。 */
+interface LobbyView extends Omit<EditorLobby, 'achievementBackgroundUrl'> {
+  readonly achievementBackground: MediaView
+}
+
 export interface EditorItemView extends Omit<
   EditorDetail,
-  'infoHtml' | 'proofUrl' | 'channels' | 'videoUrl' | 'videoCoverUrl' | 'bannerUrl'
+  'infoHtml' | 'proofUrl' | 'channels' | 'videoUrl' | 'videoCoverUrl' | 'bannerUrl' | 'lobby'
 > {
+  readonly lobby: LobbyView
   readonly info: RichHtml
   readonly proof: MediaView
   readonly channels: readonly { readonly id: number; readonly media: MediaView }[]
@@ -101,7 +110,8 @@ export type VideoUploadResult =
       readonly height: number
     }
 
-export type EditorFileKind = 'proof' | 'rich' | 'package'
+/** achievement 为联机大厅的成就配置包（zip，3MB）。 */
+export type EditorFileKind = 'proof' | 'rich' | 'package' | 'achievement'
 
 /** 保留原文件、换成新上传的文件，或移除（null）。 */
 export type MediaRef =
@@ -115,6 +125,20 @@ interface GuideDraft {
   readonly tempId: string
   readonly title: string
   readonly html: RichHtml
+}
+
+/** 联机大厅专属项的表单输入；players、tags 只在 haslobby（次类别带 lobby 或 is_sync）时有值。 */
+export interface LobbyFormInput {
+  readonly antiCheat: boolean
+  readonly commercial: boolean
+  /** is_sync：只在详情里原本已开启时显示；null 表示不显示。 */
+  readonly sync: boolean | null
+  /** 关闭为 false；没有成就权限时为 null（保留原值）。 */
+  readonly achievement:
+    { readonly config: ResourceRef; readonly background: MediaRef } | false | null
+  readonly players: { readonly min: number; readonly max: number; readonly limit: number } | null
+  readonly tags: readonly number[] | null
+  readonly competitive: boolean
 }
 
 /** 表单输入；取值为 null 的字段表示界面没有显示，保存时保留原值。 */
@@ -152,6 +176,7 @@ export interface EditorFormInput {
   readonly ea: boolean | null
   readonly mountCall: boolean | null
   readonly modVersion: string | null
+  readonly lobby: LobbyFormInput | null
   readonly resources: readonly ResourceRef[]
   /** 键为槽位 ID。 */
   readonly channels: Readonly<Record<string, MediaRef>>

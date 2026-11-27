@@ -59,12 +59,13 @@ async function editorContext(
   client: NemcClient,
   demo: boolean
 ): Promise<Result<EditorContextView>> {
-  const [user, consts, settings, tags, joint] = await Promise.all([
+  const [user, consts, settings, tags, joint, achievement] = await Promise.all([
     client.editor.user(),
     client.editor.consts(),
     client.editor.settings(),
     optional(client.editor.tagLibrary()),
-    optional(client.editor.jointActivities())
+    optional(client.editor.jointActivities()),
+    optional(client.editor.achievementPermission())
   ])
   if (!isOk(user)) return user
   if (!isOk(consts)) return consts
@@ -82,7 +83,8 @@ async function editorContext(
     modApiOptions: s.modApiOptions,
     modVersion: modVersion(s),
     tagLibrary: tags && isOk(tags) ? tags.value : [],
-    joint: joint && isOk(joint) ? joint.value.map(({ instructionHtml: _, ...rest }) => rest) : []
+    joint: joint && isOk(joint) ? joint.value.map(({ instructionHtml: _, ...rest }) => rest) : [],
+    achievementPermission: achievement !== null && isOk(achievement) && achievement.value
   })
 }
 
@@ -90,7 +92,9 @@ const media = (url: string): MediaView => ({ present: url !== '', url: safeImage
 
 /** 详情 → 表单视图：富文本按编辑器白名单清洗后交给界面，图片只保留可以显示的地址。 */
 function toItemView(detail: EditorDetail): EditorItemView {
-  const { infoHtml, proofUrl, channels, videoUrl, videoCoverUrl, bannerUrl, ...rest } = detail
+  const { infoHtml, proofUrl, channels, videoUrl, videoCoverUrl, bannerUrl, lobby, ...rest } =
+    detail
+  const { achievementBackgroundUrl, ...lobbyRest } = lobby
   return {
     ...rest,
     info: cleanRichHtml(infoHtml),
@@ -99,7 +103,8 @@ function toItemView(detail: EditorDetail): EditorItemView {
     // 视频不在界面预览，只表示已有文件
     video: { present: videoUrl !== '', url: '' },
     cover: media(videoCoverUrl),
-    banner: media(bannerUrl)
+    banner: media(bannerUrl),
+    lobby: { ...lobbyRest, achievementBackground: media(achievementBackgroundUrl) }
   }
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 资源扩展项：畅玩计划、先行版、坐骑召唤、modAPI 版本。 */
+/** 资源扩展项：畅玩计划、联机大厅专属项、先行版、坐骑召唤、modAPI 版本（与网页端的顺序相同）。 */
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NFormItem, NSelect } from 'naive-ui'
@@ -10,6 +10,7 @@ import { switchPriceType } from '../../model/price'
 import FieldNote from '../shell/FieldNote.vue'
 import YesNo from '../shell/YesNo.vue'
 import AgreementDialog from './AgreementDialog.vue'
+import LobbyFields from './LobbyFields.vue'
 
 const { t } = useI18n()
 const { env, form, vis, fieldProps } = useEditorState()
@@ -83,6 +84,7 @@ const releaseNotice = computed(() => {
       </NFormItem>
     </Transition>
   </template>
+  <LobbyFields />
   <NFormItem v-if="vis.ea">
     <template #label>{{ t('editor.resource.ea') }}</template>
     <div class="stack">

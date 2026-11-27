@@ -1,5 +1,6 @@
 /** 手机版组件的新建与编辑的界面文本：机器翻译，未经人工复审，不确定准确性。 */
 import type { MessageSchema } from '../zh-CN'
+import editorLobby from './editor-lobby.en-US'
 
 const editor: MessageSchema['editor'] = {
   project: {
@@ -189,6 +190,9 @@ const editor: MessageSchema['editor'] = {
     rarity: 'Please choose a rarity',
     playPlanMonths: 'Please choose the play plan duration',
     mountCall: 'Please choose whether to enable mount summoning',
+    lobbyTags: 'Choose at least one category',
+    achievementConfig: 'Upload the achievement config package',
+    achievementBackground: 'Upload the achievement page image',
     pack: 'Resource package not uploaded, please fix before submitting',
     packType: 'The upload format must be: {list}',
     images: 'Please upload all images in the required sizes, thanks!',
@@ -362,6 +366,7 @@ const editor: MessageSchema['editor'] = {
     packEa: 'Early access mode needs no package; add a trial mod resource so players can play',
     addVersion: 'Bump version'
   },
+  lobby: editorLobby,
   media: {
     iterationIcon: '{title} (not enabled yet)',
     banner: 'PE resource center home carousel banner'

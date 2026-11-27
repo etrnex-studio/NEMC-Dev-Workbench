@@ -137,6 +137,18 @@ const RESOURCE: readonly Check[] = [
       issue('resource', 'playPlan', 'playPlanMonths')
     ),
   (f, _e, v) =>
+    when(v.lobbyPlayers && f.lobby.tags.length === 0, () =>
+      issue('resource', 'lobbyTags', 'lobbyTags')
+    ),
+  (f, _e, v) =>
+    when(v.achievementFiles && f.lobby.achievementConfig === null, () =>
+      toast('resource', 'achievementConfig', 'achievementConfig')
+    ),
+  (f, _e, v) =>
+    when(v.achievementFiles && f.lobby.achievementBackground.ref === null, () =>
+      toast('resource', 'achievementBackground', 'achievementBackground')
+    ),
+  (f, _e, v) =>
     when(v.mountCall && f.mountCall === null, () => issue('resource', 'mountCall', 'mountCall')),
   (f, _e, v) =>
     when(v.pack && !(v.ea && f.ea) && f.pack === null, () => toast('resource', 'pack', 'pack')),

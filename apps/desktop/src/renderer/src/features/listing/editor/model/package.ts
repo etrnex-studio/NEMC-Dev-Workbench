@@ -7,11 +7,11 @@ import {
 } from '../../../../../../shared/editor-package'
 import type { EditorEnv, EditorForm } from './form'
 
-/** 资源包的类别：主类别与次类别取表单，是否已同步联机大厅取原详情（新建时为否）。 */
-export const packageCategory = (form: EditorForm, env: EditorEnv): PackageCategory => ({
+/** 资源包的类别：主类别、次类别与是否同步（is_sync）都取表单（网页端按表单当前值决定格式）。 */
+export const packageCategory = (form: EditorForm, _env: EditorEnv): PackageCategory => ({
   priType: form.priType,
   subType: form.subType,
-  lobbySync: env.item?.lobbySync ?? false
+  lobbySync: form.lobby.sync
 })
 
 export const formPackageRule = (form: EditorForm, env: EditorEnv): PackageRule =>

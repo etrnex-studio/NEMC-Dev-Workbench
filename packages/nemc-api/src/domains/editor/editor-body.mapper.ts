@@ -1,7 +1,13 @@
 import { voucherBody } from '../../files/filepicker'
 import { asArray, asRecord, readNumber, readString, type Raw } from '../../mapping/read'
 import { dlcInfo, formFields } from './editor-save-fields'
-import type { EditorDiscount, EditorSaveInput, MediaInput, ResourceInput } from './editor.types'
+import type {
+  EditorDiscount,
+  EditorSaveInput,
+  LobbyInput,
+  MediaInput,
+  ResourceInput
+} from './editor.types'
 
 type Body = Record<string, unknown>
 
@@ -43,8 +49,9 @@ function toDiscount(d: EditorDiscount): Body {
 }
 
 /** 保留原文件时回传 res_info、cdn_info、cdn_url（docs/internal/platform/features/components.md §4.9.2）。 */
-function resources(list: readonly ResourceInput[], base: Raw): Body[] {
-  const originals = asArray(base['res']).map(asRecord)
+/** 资源包列表（res）；成就配置包（achievement_configs）用同一种条目。 */
+function resources(list: readonly ResourceInput[], base: Raw, key = 'res'): Body[] {
+  const originals = asArray(base[key]).map(asRecord)
   return list.flatMap((r): Body[] => {
     if (r.kind === 'upload') {
       return [
@@ -164,6 +171,36 @@ function category(input: EditorSaveInput): Body {
     ...when(input.ea, (v) => ({ is_ea: v ? 1 : 0 })),
     ...when(input.mountCall, (v) => ({ mount_call_enabled: v })),
     ...when(input.modVersion, (v) => ({ mod_version: v }))
+  }
+}
+
+/** 成就：没有权限（null）时保留详情里的值；关闭时由 normalizeLobby 清空配置。 */
+function achievement(value: LobbyInput['achievement'], base: Raw): Body {
+  if (value === null) return {}
+  if (value === false) return { achievement_enabled: false }
+  return {
+    achievement_enabled: true,
+    achievement_configs: resources([value.config], base, 'achievement_configs'),
+    achievement_background_url: mediaUrl(value.background, base['achievement_background_url'])
+  }
+}
+
+/** 联机大厅专属项：界面没有显示（null）的项保留详情里的值；开启商业化时价格档位为 -1（与网页端相同）。 */
+function lobby(input: EditorSaveInput, base: Raw): Body {
+  const l = input.lobby
+  if (!l) return {}
+  return {
+    anti_cheat_enable: l.antiCheat,
+    lobby_commercialize: l.commercial,
+    ...(l.commercial ? { price_rank: -1 } : {}),
+    ...when(l.sync, (v) => ({ is_sync: v })),
+    ...achievement(l.achievement, base),
+    ...when(l.players, (p) => ({
+      lobby_min_num: p.min,
+      lobby_max_num: p.max,
+      lobby_force_max_num: p.limit
+    })),
+    ...when(l.tags, (tags) => ({ lobby_tags: [...tags], is_lobby_competitive: l.competitive }))
   }
 }
 
@@ -303,6 +340,7 @@ export function toSaveBody(input: EditorSaveInput, base: Raw | null, versions: R
     basics(input, origin),
     pricing(input),
     category(input),
+    lobby(input, origin),
     content(input, origin, base === null),
     mediaFields(input, origin, versions),
     {

@@ -1,4 +1,6 @@
 /** 手机版组件的新建与编辑的界面文本（简体中文，源语言）。 */
+import editorLobby from './editor-lobby.zh-CN'
+
 const editor = {
   project: {
     pack: '由项目“{name}”打包上传',
@@ -185,6 +187,9 @@ const editor = {
     rarity: '请选择资源品级',
     playPlanMonths: '请选择加入畅玩计划期限',
     mountCall: '请选择是否开启坐骑召唤功能',
+    lobbyTags: '请选择至少一个分类',
+    achievementConfig: '请上传成就配置资源包',
+    achievementBackground: '请上传用户成就页面图片',
     pack: '资源包未上传，请处理后再提交',
     packType: '上传格式应为：{list}',
     images: '请按照提供的尺寸上传所有图片，谢谢！',
@@ -350,6 +355,7 @@ const editor = {
     packEa: '先行模式无需上传包体内容哦，请添加试玩模组资源以便玩家进行游玩',
     addVersion: '提升版本'
   },
+  lobby: editorLobby,
   media: {
     iterationIcon: '{title}(暂未启用)',
     banner: 'PE资源中心首页轮播推广图'

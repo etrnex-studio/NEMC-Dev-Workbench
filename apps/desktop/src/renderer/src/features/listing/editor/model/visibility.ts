@@ -80,6 +80,26 @@ function resourceFlags(form: EditorForm, env: EditorEnv) {
   }
 }
 
+/**
+ * 联机大厅专属项：反作弊与商业化只在联机大厅；同步项只在详情里原本已开启同步时出现；
+ * 人数与专区分类看 haslobby（次类别带 lobby，或 is_sync）。
+ */
+function lobbyFlags(form: EditorForm, env: EditorEnv) {
+  const pri = form.priType
+  const isLobby = pri === PRI.lobby
+  const synced = env.item?.lobbySync === true && form.subType !== null
+  const achievement = isLobby && env.ctx.achievementPermission
+  return {
+    lobbyBasics: isLobby,
+    lobbySync: isLobby && synced,
+    mapSync: pri === PRI.map && synced,
+    lobbyMapType: isLobby && form.lobby.sync,
+    achievement,
+    achievementFiles: achievement && form.lobby.achievement,
+    lobbyPlayers: subTypeConfig(form, env)?.lobby === true || form.lobby.sync
+  }
+}
+
 function mediaFlags(form: EditorForm, env: EditorEnv) {
   const prerequisite = form.priType === PRI.prerequisite
   const sub = subTypeConfig(form, env)
@@ -101,6 +121,7 @@ export function visibility(form: EditorForm, env: EditorEnv) {
     ...basicFlags(form, env),
     ...categoryFlags(form, env),
     ...resourceFlags(form, env),
+    ...lobbyFlags(form, env),
     ...mediaFlags(form, env),
     price: pri !== PRI.prerequisite,
     guide: isNew && pri !== null && GUIDE_TYPES.includes(pri),

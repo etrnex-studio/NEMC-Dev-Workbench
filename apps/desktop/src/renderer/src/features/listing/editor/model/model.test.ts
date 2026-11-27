@@ -312,8 +312,11 @@ describe('资源包槽位', () => {
       )
     ).toEqual(['editor.rules.packType'])
     const synced = withSubTypes(SUB_TYPES, { item: { ...item, lobbySync: true } })
-    const form = filled(synced, { priType: 1, subType: 11, pack: upload('b.mcworld') })
-    expect(issuesOf(synced, form)[0]?.params).toEqual({ list: 'zip' })
+    // 编辑已同步的组件时，表单的 is_sync 取自详情（formFromItem）
+    const lobby = { ...emptyForm(synced).lobby, sync: true }
+    const form = filled(synced, { priType: 1, subType: 11, pack: upload('b.mcworld'), lobby })
+    const packType = issuesOf(synced, form).find((i) => i.key === 'editor.rules.packType')
+    expect(packType?.params).toEqual({ list: 'zip' })
     expect(packageCategory(form, synced).lobbySync).toBe(true)
   })
 

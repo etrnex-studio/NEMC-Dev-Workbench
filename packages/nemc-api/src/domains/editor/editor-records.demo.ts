@@ -133,7 +133,14 @@ export const EDITOR_DEMO_CONSTS = {
   mod_version: ['1.18', '1.20', '1.22', '1.24'],
   charge_type: { pe: ['worlds'] },
   pri_effect_type: { pe: [] },
-  sub_effect_type: { pe: {} }
+  sub_effect_type: { pe: {} },
+  lobby_tags: [
+    { id: 1, title: '休闲' },
+    { id: 2, title: '生存' },
+    { id: 3, title: '竞技模式' },
+    { id: 4, title: '角色扮演' }
+  ],
+  item_tag_limit: 2
 }
 
 const json = (value: unknown) => JSON.stringify(value)

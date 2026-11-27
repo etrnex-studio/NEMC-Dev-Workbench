@@ -78,6 +78,7 @@ const input = (name: string): EditorSaveInput => ({
   playPlan: false,
   ea: false,
   mountCall: false,
+  lobby: null,
   modVersion: '1.22',
   resources: [],
   channels: {},

@@ -230,6 +230,7 @@ const input = (patch: Partial<EditorSaveInput> = {}): EditorSaveInput => ({
   playPlan: null,
   ea: null,
   mountCall: null,
+  lobby: null,
   modVersion: '1.22',
   resources: [],
   channels: {},
@@ -474,5 +475,72 @@ describe('保存请求体', () => {
       persona_mtypeid: 0
     })
     expect(body).not.toHaveProperty('demo_info')
+  })
+
+  it('联机大厅专属项：界面的值覆盖详情，商业化时档位为 -1 且不带次类别，成就关闭时清空配置', () => {
+    const lobby = {
+      antiCheat: true,
+      commercial: true,
+      sync: null,
+      achievement: false as const,
+      players: { min: 2, max: 4, limit: 6 },
+      tags: [3],
+      competitive: true
+    }
+    const detail = {
+      ...base,
+      achievement_enabled: 1,
+      achievement_configs: [{ res_id: 'a1', res_url: 'cfg' }],
+      achievement_background_url: 'https://x.163.com/a.png'
+    }
+    const body = toSaveBody(input({ priType: 6, subType: 61, lobby }), detail, {})
+    expect(body).toMatchObject({
+      anti_cheat_enable: 1,
+      lobby_commercialize: true,
+      price_rank: -1,
+      lobby_min_num: 2,
+      lobby_max_num: 4,
+      lobby_force_max_num: 6,
+      lobby_tags: [3],
+      is_lobby_competitive: true,
+      achievement_enabled: 0,
+      achievement_configs: [],
+      achievement_background_url: ''
+    })
+    expect(body).not.toHaveProperty('sub_type')
+  })
+
+  it('成就开启：上传的配置包按资源包条目发送，底图沿用原地址；没有成就权限时保留详情里的值', () => {
+    const detail = {
+      ...base,
+      achievement_enabled: true,
+      achievement_configs: [{ res_id: 'a1', res_name: 'old.zip', res_url: 'cfg' }],
+      achievement_background_url: 'https://x.163.com/a.png'
+    }
+    const lobby = (achievement: NonNullable<EditorSaveInput['lobby']>['achievement']) => ({
+      antiCheat: false,
+      commercial: false,
+      sync: null,
+      achievement,
+      players: { min: 0, max: 0, limit: 10 },
+      tags: [1],
+      competitive: false
+    })
+    const config = { kind: 'upload' as const, voucher, name: 'achieve.zip', addVersion: true }
+    const on = toSaveBody(
+      input({ priType: 6, subType: 61, lobby: lobby({ config, background: { kind: 'keep' } }) }),
+      detail,
+      {}
+    )
+    expect(on).toMatchObject({
+      achievement_enabled: 1,
+      achievement_configs: [{ res_name: 'achieve.zip', add_version: true }],
+      achievement_background_url: 'https://x.163.com/a.png'
+    })
+    const kept = toSaveBody(input({ priType: 6, subType: 61, lobby: lobby(null) }), detail, {})
+    expect(kept).toMatchObject({
+      achievement_enabled: 1,
+      achievement_configs: [{ res_id: 'a1' }]
+    })
   })
 })

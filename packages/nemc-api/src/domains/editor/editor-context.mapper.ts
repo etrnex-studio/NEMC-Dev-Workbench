@@ -149,7 +149,9 @@ export function toEditorConsts(data: unknown): EditorConsts {
     modVersions: asArray(c['mod_version']).map((v) => readString(v)),
     priEffects: options(pe('pri_effect_type')),
     subEffects: mapValues(pe('sub_effect_type'), options),
-    chargeTypes: asArray(pe('charge_type')).map((v) => readString(v))
+    chargeTypes: asArray(pe('charge_type')).map((v) => readString(v)),
+    lobbyTags: options(c['lobby_tags']),
+    itemTagLimit: readNumber(c['item_tag_limit']) || 2
   }
 }
 

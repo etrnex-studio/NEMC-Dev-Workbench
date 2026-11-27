@@ -7,7 +7,7 @@ import {
   readString,
   type Raw
 } from '../../mapping/read'
-import type { EditorDetail, EditorDiscount } from './editor.types'
+import type { EditorDetail, EditorDiscount, EditorLobby, EditorResource } from './editor.types'
 
 const nullableNumber = (value: unknown): number | null => {
   const n = readNumber(value, Number.NaN)
@@ -102,6 +102,32 @@ function membership(d: Raw) {
   }
 }
 
+function toResource(value: unknown): EditorResource {
+  const o = asRecord(value)
+  return {
+    id: readString(o['res_id']),
+    name: readString(o['res_name']),
+    addVersion: o['add_version'] === undefined ? true : readFlag(o['add_version'])
+  }
+}
+
+/** 联机大厅专属项；成就开关与反作弊在详情里可能是 1 / 0。 */
+function lobby(d: Raw): EditorLobby {
+  const [config] = asArray(d['achievement_configs'])
+  return {
+    antiCheat: readFlag(d['anti_cheat_enable']),
+    commercial: readFlag(d['lobby_commercialize']),
+    achievement: readFlag(d['achievement_enabled']),
+    achievementConfig: config === undefined ? null : toResource(config),
+    achievementBackgroundUrl: fileUrl(d['achievement_background_url']),
+    minNum: readNumber(d['lobby_min_num']),
+    maxNum: readNumber(d['lobby_max_num']),
+    forceMaxNum: readNumber(d['lobby_force_max_num'], 10),
+    tags: asArray(d['lobby_tags']).map((v) => readNumber(v)),
+    competitive: readFlag(d['is_lobby_competitive'])
+  }
+}
+
 function online(d: Raw) {
   const mount = d['mount_call_enabled']
   return {
@@ -113,6 +139,7 @@ function online(d: Raw) {
     demoId: readString(asRecord(d['demo_info'])['demo_id']),
     mountCall: mount === undefined || mount === null || mount === '' ? null : readFlag(mount),
     modVersion: readString(d['mod_version']),
+    lobby: lobby(d),
     guides: asArray(d['guide_list']).map((v) => {
       const o = asRecord(v)
       return {
@@ -143,14 +170,7 @@ export function toEditorDetail(data: unknown, itemId: string): EditorDetail {
     activityDesc: readString(d['activity_desc']),
     infoHtml: readString(d['info']),
     updateSummary: readString(d['update_summary']),
-    resources: asArray(d['res']).map((v) => {
-      const o = asRecord(v)
-      return {
-        id: readString(o['res_id']),
-        name: readString(o['res_name']),
-        addVersion: o['add_version'] === undefined ? true : readFlag(o['add_version'])
-      }
-    }),
+    resources: asArray(d['res']).map(toResource),
     ...media(d),
     ...membership(d),
     ...online(d)
