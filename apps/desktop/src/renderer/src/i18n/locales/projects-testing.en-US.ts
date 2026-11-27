@@ -1,0 +1,110 @@
+/** 项目详情的开发测试，并入 projects.testing：机器翻译，未经人工复审，不确定准确性。 */
+import type { MessageSchema } from './zh-CN'
+
+const testing: MessageSchema['projects']['testing'] = {
+  newTitle: 'New test save',
+  saveName: 'Save name',
+  nameTaken: 'This project already has a test save with this name',
+  defaultWorld: '{name} test',
+  gameMode: 'Game mode',
+  modes: { survival: 'Survival', creative: 'Creative', adventure: 'Adventure' },
+  worldType: 'World type',
+  worldTypes: { infinite: 'Infinite', flat: 'Flat', old: 'Old (limited)' },
+  mapLocked: 'Map projects use the world that comes with the map',
+  seed: 'Seed',
+  seedRandom: 'Leave empty for random',
+  rules: 'Rules',
+  ruleNames: {
+    cheats: 'Allow cheats',
+    keepInventory: 'Keep inventory',
+    daylightCycle: 'Daylight cycle',
+    weatherCycle: 'Weather cycle'
+  },
+  redeploy: 'Map',
+  redeployDesc: 'Redeploy the map from the project on every launch',
+  redeployMapOnly: 'Only for map projects (level.dat in the root)',
+  extraProjects: 'Load together',
+  extraPlaceholder: 'For example, prerequisite projects',
+  autoPrereq: 'Include prerequisites automatically ({n})',
+  missingPrereq: 'Missing prerequisites: {names}. They are not installed on this computer.',
+  separator: ', ',
+  devpack: 'Dev pack',
+  defaultDevpack: 'Default dev pack',
+  latest: 'Latest',
+  isDefault: 'Default',
+  isolation: 'Isolation',
+  isolations: { full: 'Full', worlds: 'Worlds only', none: 'None' },
+  isolationHints: {
+    full: 'The whole game data folder is private (settings, cache and storage).',
+    worlds:
+      'Only packs, worlds and logs are private; game settings, cache and storage are shared with the real game.',
+    none: 'Uses the real game data folder directly; only one can run at a time.'
+  },
+  fixedIsolation: 'Isolation cannot be changed after the save is created.',
+  launch: 'Start test',
+  launched: 'Started. Loading the world takes a moment.',
+  savesTitle: 'Test saves',
+  noSaves: 'No test saves yet. They appear here after the first test.',
+  states: {
+    starting: 'Starting',
+    ready: 'In world',
+    unavailable: 'Running',
+    exited: 'Ended',
+    lost: 'Disconnected'
+  },
+  errors: '{n} errors',
+  enter: 'Start',
+  stop: 'Stop',
+  reloadScripts: 'Reload scripts',
+  reloadResources: 'Reload resources',
+  reloaded: { scripts: 'Scripts reloaded', resources: 'Resources reloaded' },
+  reloadFailed: 'Some modules failed to reload. See the log window for details.',
+  logs: 'Logs',
+  openWorld: 'Open save folder',
+  debugger:
+    'The ModPC debugger is on in MCDK settings (port {port}). Before attaching with F5 in VS Code, the project needs a matching debug configuration.',
+  debuggerWrite: 'Write .vscode/launch.json',
+  debuggerWritten: 'Debug configuration written',
+  snapshot: 'Take snapshot',
+  snapshotted: 'Snapshot taken',
+  restoreMenu: 'Restore snapshot ({n})',
+  restore: 'Restore',
+  restoreTitle: 'Restore snapshot',
+  restoreContent:
+    'Replace the current world of "{name}" with the snapshot. Changes in the current world are lost.',
+  restored: 'Snapshot restored',
+  copy: 'Duplicate save',
+  copied: 'Save duplicated',
+  copySuffix: 'copy',
+  writeBack: 'Write back to project world',
+  writeBackContent:
+    'Replace the terrain data (db/) and level.dat of the project world with the world of "{name}". Packs, pack lists, levelname.txt and the world icon stay as they are. Consider committing the project first.',
+  writeBackConfirm: 'Write back',
+  writtenBack: 'Written back to the project world',
+  remove: 'Delete',
+  removed: 'Test save deleted',
+  removeTitle: 'Delete test save',
+  removeContent:
+    'Delete "{name}": its world, pack links and run logs are removed. Project sources are not affected.',
+  notCreated: 'World not created',
+  withProjects: '{n} more projects loaded',
+  runLogs: 'Run logs',
+  logWindow: 'Log window',
+  noRunLogs:
+    'No run logs yet. The log of each run is saved in the test data folder (not in the project).',
+  viewLog: 'View',
+  moreLogs: '{n} older logs are available in the log window',
+  unsupported: 'Dev testing requires a dev pack on Windows.',
+  mcdk: {
+    missing: 'MCDK not found',
+    outdated: 'MCDK is outdated',
+    invalid: 'The selected MCDK is not usable',
+    desc: 'Dev testing is driven by MCDK {min} or later. Detect it, choose it or download the latest in Settings.',
+    toSettings: 'Open Settings'
+  },
+  noDevpack: 'No dev pack available',
+  noDevpackDesc: 'Detect or add a dev client on the Dev packs page to start testing here.',
+  toDevpacks: 'Go to Dev packs'
+}
+
+export default testing

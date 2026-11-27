@@ -1,0 +1,17 @@
+{
+  "name": "@workbench/workspace-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "本地模组工程：manifest、项目标记、识别、模板与导入",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@workbench/shared": "workspace:*"
+  }
+}

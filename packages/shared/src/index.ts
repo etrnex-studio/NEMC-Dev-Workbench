@@ -1,0 +1,26 @@
+/** @workbench/shared：跨包共享的结果模型、脱敏工具、Cookie 文本解析与项目类型档案，零运行时依赖。 */
+export { fail, isOk, mapOk, ok } from './result'
+export { compareVersions } from './version'
+export type { Failure, FailureKind, FailureParams, Ok, Result } from './result'
+export { REDACTED, redactHeaders, redactText, redactUrl } from './redact'
+export { parseCookieHeader } from './cookie-header'
+export type { CookiePair, ParsedCookieHeader } from './cookie-header'
+export { missingSessionCookies, REQUIRED_SESSION_COOKIES, SESSION_COOKIES } from './session-cookies'
+export {
+  isWorldType,
+  PROJECT_KINDS,
+  PROJECT_TYPES,
+  sameFamily,
+  typeOfCategory,
+  typesOfFamily
+} from './project-kinds'
+export { REVIEW_DOCS, REVIEW_STAGES } from './review'
+export type { ReviewFinding, ReviewSeverity, ReviewStage } from './review'
+export type {
+  ExportFormat,
+  PackKind,
+  ProjectKind,
+  ProjectType,
+  UploadLayout,
+  WorldType
+} from './project-kinds'

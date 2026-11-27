@@ -1,0 +1,44 @@
+# 打包配置。安装程序由发布流程（.github/workflows/release.yml）经下面的 publish 上传到 GitHub Releases；
+# 打包时按 publish 写入 app-update.yml，应用内更新（electron-updater）据此读取 latest.yml。安装程序不做代码签名。
+appId: land.eternia.etrnex-studio.nemc-dev-workbench
+productName: NEMC Workbench
+directories:
+  buildResources: build
+  output: release/${version}
+files:
+  - out/**
+  - resources/**
+  - package.json
+asarUnpack:
+  - resources/**
+# 打包时写入的 Electron fuses：不能以 Node 方式运行或附加调试器，Cookie 加密落盘，
+# 只从校验过的 app.asar 加载代码；渲染页经 app:// 协议加载，file:// 不需要额外权限。
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  loadBrowserProcessSpecificV8Snapshot: false
+  grantFileProtocolExtraPrivileges: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: NEMC-Workbench-Setup-${version}.${ext}
+  # 安装程序不签名：app-update.yml 里不写 publisherName，应用内更新不校验下载的安装程序的签名
+  verifyUpdateCodeSignature: false
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}
+npmRebuild: false
+# 只有 dist:release（--publish always）上传；建为草稿，由发布流程确认后发布
+publish:
+  provider: github
+  owner: etrnex-studio
+  repo: NEMC-Dev-Workbench
+  releaseType: draft

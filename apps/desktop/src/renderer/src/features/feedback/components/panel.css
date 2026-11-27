@@ -1,0 +1,75 @@
+/* 反馈、退款、评论三个子页共用的筛选栏与表格单元格样式（以 scoped 方式引入）。 */
+.panel {
+  display: grid;
+  gap: var(--nw-sp-3);
+}
+
+.panel__intro {
+  white-space: pre-wrap;
+}
+
+.panel__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nw-sp-2);
+}
+
+.panel__keyword {
+  width: 200px;
+}
+
+.panel__wide {
+  width: 220px;
+}
+
+.panel__narrow {
+  width: 140px;
+}
+
+.panel__spacer {
+  flex: 1;
+}
+
+.panel :deep(.ops) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nw-sp-1);
+}
+
+/* 名称固定单行（悬停看全名）：侧栏开合时列宽变化，行高不随之变化 */
+.panel :deep(.item-cell) {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  min-height: 40px;
+}
+
+.panel :deep(.item-cell__name) {
+  overflow: hidden;
+  color: var(--nw-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.panel :deep(.item-cell__id) {
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
+  font-family: var(--nw-mono);
+}
+
+.panel :deep(.muted) {
+  color: var(--nw-text-3);
+}
+
+.panel :deep(.n-data-table-tr.is-selected > .n-data-table-td) {
+  background: var(--nw-primary-soft);
+}
+
+.panel :deep(.stars-cell) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--nw-gold);
+  font-weight: 600;
+}

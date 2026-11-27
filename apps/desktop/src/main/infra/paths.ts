@@ -1,0 +1,33 @@
+import { join } from 'node:path'
+
+/** 主进程使用的本地路径，全部位于 userData 下（docs/architecture/overview.md §6）。 */
+export interface AppPaths {
+  userDataDir: string
+  settingsFile: string
+  accountsFile: string
+  logsDir: string
+  /** 开发文档的目录与正文缓存。 */
+  docsCacheDir: string
+  /** 开发文档的收藏。 */
+  docsFavoritesFile: string
+  /** 加密保存的机密（GitHub 令牌、MCP 访问令牌）。 */
+  secretsFile: string
+  /** MCDK 设置。 */
+  mcdkOptionsFile: string
+  /** MCP 服务的开关、端口与工具权限（令牌在 secretsFile）。 */
+  mcpFile: string
+}
+
+export function resolvePaths(userDataDir: string): AppPaths {
+  return {
+    userDataDir,
+    settingsFile: join(userDataDir, 'settings.json'),
+    accountsFile: join(userDataDir, 'accounts.json'),
+    logsDir: join(userDataDir, 'logs'),
+    docsCacheDir: join(userDataDir, 'cache', 'devdocs'),
+    docsFavoritesFile: join(userDataDir, 'devdocs-favorites.json'),
+    secretsFile: join(userDataDir, 'secrets.json'),
+    mcdkOptionsFile: join(userDataDir, 'mcdk-options.json'),
+    mcpFile: join(userDataDir, 'mcp.json')
+  }
+}

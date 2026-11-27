@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" font-family="Microsoft YaHei UI, Microsoft YaHei, PingFang SC, sans-serif">
+  <!-- 工作台自绘的示意图（组件详情页），不是游戏截图；区域位置见 docs/platform/features/components.md 的示意图说明 -->
+  <rect width="1920" height="1080" fill="#202226"/>
+  <rect width="1920" height="130" fill="#2c2f34"/>
+  <text x="130" y="88" font-size="44" font-weight="700" fill="#9ea3ab">模组中心</text>
+  <rect x="350" y="26" width="440" height="84" fill="#1b1d20"/>
+  <text x="440" y="82" font-size="34" fill="#5d626a">点击搜索组件</text>
+  <rect x="1168" y="44" width="254" height="66" fill="#1b1d20"/>
+  <rect x="1438" y="44" width="254" height="66" fill="#1b1d20"/>
+  <rect x="1710" y="48" width="170" height="58" fill="none" stroke="#6b7078" stroke-width="4"/>
+  <rect x="40" y="135" width="1840" height="900" fill="#33363b" stroke="#16171a" stroke-width="4"/>
+  <rect x="40" y="135" width="192" height="900" fill="#3d4046"/>
+  <rect x="44" y="190" width="184" height="100" fill="#62666d" stroke="#8a8f96" stroke-width="4"/>
+  <text x="98" y="254" font-size="38" font-weight="700" fill="#f2f3f5">详情</text>
+  <text x="98" y="406" font-size="38" fill="#c9ccd1">评论</text>
+  <text x="62" y="558" font-size="38" fill="#c9ccd1">相关推荐</text>
+  <text x="276" y="196" font-size="44" font-weight="700" fill="#f2f3f5">组件资源名称</text>
+  <rect x="276" y="217" width="162" height="40" fill="#7d6b4b"/>
+  <text x="290" y="248" font-size="28" font-weight="700" fill="#efe6d4">#组件标签</text>
+  <rect x="278" y="278" width="800" height="445" fill="#2a2c30" stroke="#121315" stroke-width="5"/>
+  <text x="678" y="512" font-size="34" fill="#5d626a" text-anchor="middle">轮播图</text>
+  <rect x="548" y="734" width="60" height="6" fill="#9ea3ab"/>
+  <rect x="614" y="734" width="60" height="6" fill="#55595f"/>
+  <rect x="680" y="734" width="60" height="6" fill="#55595f"/>
+  <rect x="746" y="734" width="60" height="6" fill="#55595f"/>
+  <rect x="288" y="772" width="98" height="98" fill="#9c7a52"/>
+  <text x="402" y="804" font-size="30" font-weight="700" fill="#e6e7ea">开发者名称</text>
+  <rect x="402" y="822" width="112" height="44" fill="#5a5e65"/>
+  <text x="430" y="854" font-size="26" fill="#e6e7ea">订阅</text>
+  <rect x="756" y="768" width="321" height="100" fill="#b3262c" stroke="#d9474c" stroke-width="3"/>
+  <text x="774" y="802" font-size="24" font-weight="700" fill="#ffe3e3">复制组件码</text>
+  <text x="774" y="852" font-size="44" font-weight="700" fill="#ffffff">00000</text>
+  <rect x="1126" y="230" width="4" height="670" fill="#4a4d53"/>
+  <rect x="1155" y="230" width="396" height="134" fill="#5a4b2b" stroke="#8a7440" stroke-width="3"/>
+  <text x="1176" y="282" font-size="28" fill="#e9dfc6">评分（000人）</text>
+  <text x="1176" y="338" font-size="40" font-weight="700" fill="#e8c34a">0.0</text>
+  <rect x="1563" y="230" width="274" height="134" fill="#5a4b2b" stroke="#8a7440" stroke-width="3"/>
+  <text x="1584" y="282" font-size="28" fill="#e9dfc6">获取量</text>
+  <text x="1584" y="338" font-size="40" font-weight="700" fill="#e8c34a">000</text>
+  <rect x="1153" y="378" width="684" height="512" fill="#d7dade"/>
+  <text x="1176" y="432" font-size="28" fill="#3a3d42">组件详情</text>
+  <text x="1706" y="432" font-size="26" fill="#3a3d42">全屏</text>
+  <rect x="1176" y="460" width="638" height="428" fill="#ffffff"/>
+  <g fill="#c9ccd1">
+    <rect x="1204" y="490" width="572" height="18"/>
+    <rect x="1204" y="528" width="572" height="18"/>
+    <rect x="1204" y="566" width="420" height="18"/>
+    <rect x="1204" y="624" width="572" height="18"/>
+    <rect x="1204" y="662" width="572" height="18"/>
+    <rect x="1204" y="700" width="572" height="18"/>
+    <rect x="1204" y="738" width="500" height="18"/>
+    <rect x="1204" y="776" width="572" height="18"/>
+    <rect x="1204" y="814" width="360" height="18"/>
+  </g>
+  <rect x="233" y="900" width="1645" height="133" fill="#2c2f34"/>
+  <rect x="284" y="940" width="52" height="8" fill="#e6e7ea"/>
+  <rect x="284" y="958" width="52" height="8" fill="#e6e7ea"/>
+  <rect x="284" y="976" width="40" height="8" fill="#e6e7ea"/>
+  <text x="790" y="1002" font-size="26" fill="#e6e7ea">赠送</text>
+  <text x="894" y="1002" font-size="26" fill="#e6e7ea">索要</text>
+  <text x="996" y="1002" font-size="26" fill="#e6e7ea">心愿单</text>
+  <text x="1130" y="1002" font-size="26" fill="#e6e7ea">加购</text>
+  <text x="1232" y="1002" font-size="26" fill="#e8c34a">会员试玩</text>
+  <rect x="1390" y="916" width="454" height="94" fill="#e4c83c" stroke="#a88f1c" stroke-width="4"/>
+  <text x="1617" y="976" font-size="40" font-weight="700" fill="#3b3410" text-anchor="middle">000</text>
+</svg>

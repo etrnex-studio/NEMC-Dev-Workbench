@@ -1,0 +1,11 @@
+node_modules/
+out/
+dist/
+release/
+coverage/
+pnpm-lock.yaml
+assets/brand/*.svg
+apps/desktop/src/renderer/src/assets/*.svg
+**/*.gen.ts
+packages/nemc-api/src/endpoints/catalog.json
+packages/nemc-api/endpoint-coverage.md

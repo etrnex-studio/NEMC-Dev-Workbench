@@ -1,0 +1,249 @@
+/* 全局基础样式：只放重置与 CSS 变量的使用，组件样式一律 scoped。 */
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--nw-bg-base);
+  color: var(--nw-text);
+  font: var(--nw-fs) / 1.5 var(--nw-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/*
+ * 页面布局多用单列网格，默认列宽会被最宽的内容撑开。卡片、表格、提示条等作为网格或弹性子项时
+ * 允许收缩到容器宽度：宽表格在自身内部横向滚动，长串文字换行，不会把整页撑出横向滚动条。
+ */
+.n-card,
+.n-data-table,
+.n-alert,
+.n-tabs,
+.n-descriptions {
+  min-width: 0;
+}
+
+.n-descriptions-table-content {
+  overflow-wrap: anywhere;
+}
+
+/*
+ * 表格的最小内容宽度等于 scroll-x，会沿着祖先一路撑开 auto 列宽，把居中的页面内容推向右侧。
+ * 行内方向尺寸隔离后表格不再向外贡献宽度，只按容器宽度排版，超出部分在表格内部横向滚动。
+ */
+.n-data-table {
+  contain: inline-size;
+}
+
+/*
+ * 分段页签按内容收缩。Naive 只在选中值变化或轨道尺寸变化时重算选中底块，
+ * 轨道随项数改变宽度后，切换到项数不同的分组时底块会跟着更新。
+ */
+.n-tabs--segment-type .n-tabs-rail {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.n-tabs--segment-type .n-tabs-tab-wrapper {
+  flex: 0 0 auto;
+}
+
+.n-tabs--segment-type .n-tabs-tab {
+  padding-inline: var(--nw-sp-3);
+}
+
+/* 卡片与弹窗里的轨道用凹陷的颜色（--nw-segment-inset），轨道边界与同列的标签、输入框对齐 */
+.n-card .n-tabs--segment-type .n-tabs-rail {
+  background-color: var(--nw-segment-inset);
+}
+
+/* 锁定的分段项变暗；整组都锁定时选中的底块也一起变暗，看得出不能切换 */
+.n-tabs--segment-type .n-tabs-tab--disabled {
+  opacity: 0.45;
+}
+
+.n-tabs--segment-type:not(:has(.n-tabs-tab:not(.n-tabs-tab--disabled))) .n-tabs-capsule {
+  opacity: 0.45;
+}
+
+/* 表单里的分段页签与同一表单的输入框等高，左侧标签按控件高度居中，和分段对齐 */
+.n-form-item-blank .n-tabs--segment-type .n-tabs-rail {
+  box-sizing: border-box;
+  height: var(--n-blank-height);
+}
+
+.n-form-item-blank .n-tabs--segment-type .n-tabs-tab {
+  padding-block: 0;
+}
+
+/*
+ * 卡片弹窗（AppDialog 及其他 NModal preset=card）：高度不超过窗口，上下各留出标题栏的高度，
+ * 保证关闭按钮不会落进标题栏的拖动区；标题与底部固定，内容区滚动。
+ */
+
+.n-modal.n-card {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 2 * var(--nw-titlebar-h) - 32px);
+  -webkit-app-region: no-drag;
+}
+
+.n-modal.n-card > .n-card-header,
+.n-modal.n-card > .n-card__action {
+  flex: none;
+}
+
+.n-modal.n-card > .n-card-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--nw-scrollbar) padding-box;
+}
+
+/* 横竖两条滚动条相交的角落，默认是白色 */
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* 动效：页面切换、入场、可按压表面。时长与曲线只用 token，规则见 docs/ui/design-system.md §5。 */
+.nw-page-enter-active {
+  transition:
+    opacity var(--nw-dur) var(--nw-ease-out),
+    transform var(--nw-dur) var(--nw-ease-out);
+}
+
+.nw-page-leave-active {
+  transition: opacity var(--nw-dur-fast) var(--nw-ease-in);
+}
+
+.nw-page-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.nw-page-leave-to {
+  opacity: 0;
+}
+
+.nw-fade-enter-active,
+.nw-fade-leave-active {
+  transition: opacity var(--nw-dur) var(--nw-ease);
+}
+
+.nw-fade-enter-from,
+.nw-fade-leave-to {
+  opacity: 0;
+}
+
+/* 侧栏（详情侧栏、调试面板）：从右侧滑入，收起更快 */
+.nw-side-enter-active {
+  transition:
+    opacity var(--nw-dur-slow) var(--nw-ease-out),
+    transform var(--nw-dur-slow) var(--nw-ease-out);
+}
+
+.nw-side-leave-active {
+  transition:
+    opacity var(--nw-dur-fast) var(--nw-ease-in),
+    transform var(--nw-dur-fast) var(--nw-ease-in);
+}
+
+.nw-side-enter-from {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+.nw-side-leave-to {
+  opacity: 0;
+  transform: translateX(8px);
+}
+
+/* 异步内容出现：数据到达后淡入并上移少许（AsyncReveal） */
+.nw-reveal-enter-active {
+  transition:
+    opacity var(--nw-dur) var(--nw-ease-out),
+    transform var(--nw-dur) var(--nw-ease-out);
+}
+
+.nw-reveal-leave-active {
+  transition: opacity var(--nw-dur-fast) var(--nw-ease-in);
+}
+
+.nw-reveal-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.nw-reveal-leave-to {
+  opacity: 0;
+}
+
+/* 列表逐项入场：给元素设置 --i（序号）即可错开 */
+.nw-rise {
+  animation: nw-rise var(--nw-dur-slow) var(--nw-ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 30ms);
+}
+
+@keyframes nw-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.nw-pressable {
+  transition:
+    transform var(--nw-dur-fast) var(--nw-ease),
+    border-color var(--nw-dur) var(--nw-ease),
+    background-color var(--nw-dur) var(--nw-ease),
+    box-shadow var(--nw-dur) var(--nw-ease);
+}
+
+.nw-pressable:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px var(--nw-shadow);
+}
+
+.nw-pressable:active:not(:disabled) {
+  transform: translateY(0) scale(0.99);
+  box-shadow: none;
+}
+
+/* 页内查找的高亮（CSS Custom Highlight API，开发文档的 Ctrl+F） */
+::highlight(nw-find) {
+  background-color: var(--nw-find-match);
+}
+
+::highlight(nw-find-current) {
+  background-color: var(--nw-find-current);
+  color: var(--nw-on-find);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

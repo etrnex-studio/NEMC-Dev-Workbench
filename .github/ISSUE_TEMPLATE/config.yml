@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题（私下报告）
+    url: https://github.com/etrnex-studio/NEMC-Dev-Workbench/security/advisories/new
+    about: 可能泄露账号、凭据或允许越权操作的问题，请私下报告，不要公开提交。
+  - name: 我的世界中国版开发者文档
+    url: https://mc.163.com/dev/mcmanual/mc-dev/
+    about: 平台规则、ModSDK 接口与审核相关的官方说明。

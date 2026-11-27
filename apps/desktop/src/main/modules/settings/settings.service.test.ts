@@ -1,0 +1,86 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { AppSettings } from '../../../shared/dto/settings'
+import type { JsonStore } from '../../infra/json-store'
+import { appSettingsPatchSchema, appSettingsSchema } from './settings.schema'
+import { createSettingsService, defaultSettings } from './settings.service'
+
+function memoryStore(initial: AppSettings): JsonStore<AppSettings> & { writes: AppSettings[] } {
+  const writes: AppSettings[] = []
+  return {
+    writes,
+    read: async () => initial,
+    write: async (value) => void writes.push(value),
+    update: async (change) => void writes.push(change(initial))
+  }
+}
+
+const base: AppSettings = {
+  locale: 'zh-CN',
+  theme: 'dark',
+  gitPath: null,
+  libraryPath: null,
+  devpackDirs: [],
+  devpackDefault: null,
+  devpackLaunchArgs: '',
+  mcdkPath: null,
+  tracyPath: null,
+  pythonPath: null,
+  storageRoot: null,
+  projectStorage: {},
+  updates: { autoCheck: true }
+}
+
+describe('defaultSettings', () => {
+  it('按系统语言选择默认界面语言', () => {
+    expect(defaultSettings('zh-CN').locale).toBe('zh-CN')
+    expect(defaultSettings('zh-TW').locale).toBe('zh-CN')
+    expect(defaultSettings('en-US').locale).toBe('en-US')
+    expect(defaultSettings('ja').locale).toBe('en-US')
+  })
+
+  it('默认使用深色主题', () => {
+    expect(defaultSettings('zh-CN').theme).toBe('dark')
+  })
+})
+
+describe('createSettingsService', () => {
+  it('合并更新并持久化', async () => {
+    const store = memoryStore(base)
+    const service = createSettingsService({ store })
+    expect(await service.update({ locale: 'en-US' })).toEqual({ ...base, locale: 'en-US' })
+    expect(store.writes).toEqual([{ ...base, locale: 'en-US' }])
+    expect(await service.get()).toEqual({ ...base, locale: 'en-US' })
+  })
+
+  it('保存后通知变化', async () => {
+    const changed = vi.fn()
+    const service = createSettingsService({ store: memoryStore(base), changed })
+    await service.update({ theme: 'light' })
+    expect(changed).toHaveBeenCalledWith({ ...base, theme: 'light' })
+  })
+})
+
+describe('settings schema', () => {
+  it('旧版本的设置文件没有主题字段时按深色读取', () => {
+    expect(appSettingsSchema.parse({ locale: 'zh-CN' }).theme).toBe('dark')
+  })
+
+  it('界面可以改语言与主题，不能改其他字段或写入未知主题', () => {
+    expect(appSettingsPatchSchema.safeParse({ theme: 'moss' }).success).toBe(true)
+    expect(appSettingsPatchSchema.safeParse({ theme: 'system' }).success).toBe(true)
+    expect(appSettingsPatchSchema.safeParse({ theme: 'neon' }).success).toBe(false)
+    expect(appSettingsPatchSchema.safeParse({ gitPath: 'C:/git.exe' }).success).toBe(false)
+  })
+
+  it('旧版本的设置文件没有更新设置时默认自动检查', () => {
+    expect(appSettingsSchema.parse({ locale: 'zh-CN' }).updates).toEqual({ autoCheck: true })
+    expect(defaultSettings('zh-CN').updates.autoCheck).toBe(true)
+  })
+
+  it('界面可以开关自动检查更新，不能写入其他字段', () => {
+    const patch = (updates: unknown) => appSettingsPatchSchema.safeParse({ updates }).success
+    expect(patch({ autoCheck: false })).toBe(true)
+    expect(patch({ autoCheck: 'no' })).toBe(false)
+    expect(patch({ autoCheck: true, channel: 'beta' })).toBe(false)
+  })
+})

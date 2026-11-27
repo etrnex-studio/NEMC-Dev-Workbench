@@ -1,0 +1,36 @@
+[
+  { "name": "类型: 问题", "color": "d73a4a", "description": "功能出错或结果不符合预期" },
+  { "name": "类型: 功能", "color": "a2eeef", "description": "新功能或对现有功能的改进" },
+  { "name": "类型: 机审对照", "color": "5319e7", "description": "模拟审查与平台机审的结果不一致" },
+  { "name": "类型: 文档", "color": "0075ca", "description": "文档、界面文案或翻译" },
+  { "name": "状态: 待确认", "color": "ededed", "description": "新提交，等待维护者查看" },
+  {
+    "name": "状态: 需要更多信息",
+    "color": "fbca04",
+    "description": "等待提交者补充版本、复现步骤或日志"
+  },
+  {
+    "name": "状态: 计划更新",
+    "color": "c2e0c6",
+    "description": "已接受，会在之后的版本中做，时间未定"
+  },
+  { "name": "状态: 排期中", "color": "bfd4f2", "description": "已排入近期的版本，等待开发" },
+  { "name": "状态: 开发中", "color": "1d76db", "description": "正在开发" },
+  { "name": "状态: 待发布", "color": "0e8a16", "description": "已合入，随下一个版本发布" },
+  { "name": "状态: 已发布", "color": "006b75", "description": "已在发布的版本中提供" },
+  { "name": "状态: 不予采纳", "color": "ffffff", "description": "不在项目范围内或不打算实现" },
+  { "name": "状态: 重复", "color": "cfd3d7", "description": "与已有的 Issue 重复" },
+  { "name": "状态: 无法复现", "color": "e4e669", "description": "按提供的信息无法复现" },
+  { "name": "优先级: 高", "color": "b60205", "description": "影响主要流程或数据，优先处理" },
+  { "name": "优先级: 中", "color": "d93f0b", "description": "有替代办法，按计划处理" },
+  { "name": "优先级: 低", "color": "fef2c0", "description": "体验改进，有空时处理" },
+  { "name": "范围: 项目", "color": "c5def5", "description": "项目、资源库、导入与打包" },
+  { "name": "范围: 开发测试", "color": "c5def5", "description": "测试存档、日志、调试与性能" },
+  { "name": "范围: 模拟审查", "color": "c5def5", "description": "模拟审查与 Python 环境" },
+  { "name": "范围: 平台", "color": "c5def5", "description": "上架管理、组件、推送与平台功能" },
+  { "name": "范围: 数据", "color": "c5def5", "description": "数据分析、收益与榜单" },
+  { "name": "范围: MCP", "color": "c5def5", "description": "MCP 服务与 Agent 接入" },
+  { "name": "范围: 安装与更新", "color": "c5def5", "description": "安装包、自动更新与设置" },
+  { "name": "good first issue", "color": "7057ff", "description": "适合第一次参与的贡献者" },
+  { "name": "help wanted", "color": "008672", "description": "欢迎外部协助" }
+]

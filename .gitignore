@@ -1,0 +1,37 @@
+# 依赖与构建产物
+node_modules/
+out/
+dist/
+/release/
+apps/*/release/
+coverage/
+*.tsbuildinfo
+.eslintcache
+
+# 敏感配置：任何真实会话、Cookie、令牌都不得入库
+.env
+.env.*
+!.env.example
+*.session.json
+
+# 本地缓存与日志；.local/ 放只在本机使用的配置（如禁用词表）
+.local/
+*.log
+.cache/
+.temp/
+tmp/
+
+# 编辑器与系统
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+
+# agent会话级内容
+.claude/
+.design/
+
+# 本地内部文档：平台协议知识库、路线图与计划、评估与验证记录（规则见 docs/conventions/documentation.md）
+docs/internal/

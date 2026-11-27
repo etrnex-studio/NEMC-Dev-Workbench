@@ -1,0 +1,14 @@
+{
+  "name": "@workbench/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "跨包共享的类型、错误模型与脱敏工具",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  }
+}

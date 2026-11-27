@@ -1,0 +1,101 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useMessage } from 'naive-ui'
+import TranslationNotice from '../components/base/TranslationNotice.vue'
+import McpApprovalDialog from '../components/domain/McpApprovalDialog.vue'
+import { useRequest } from '../composables/use-request'
+import { MACHINE_TRANSLATED } from '../i18n'
+import { useMcpApprovalsStore } from '../stores/mcp-approvals.store'
+import { useSessionStore } from '../stores/session.store'
+import { useSettingsStore } from '../stores/settings.store'
+import { accountFallback } from './nav'
+import SideNav from './SideNav.vue'
+import TitleBar from './TitleBar.vue'
+import { useUpdateNotice } from './use-update-notice'
+
+const settings = useSettingsStore()
+const dismissed = ref(false)
+const showNotice = computed(() => !dismissed.value && MACHINE_TRANSLATED.includes(settings.locale))
+// 上架管理列表在详情、编辑页之间来回切换，缓存页面实例，返回时只刷新列表
+const KEEP_ALIVE = ['ListingView']
+
+// Agent 的调用确认只在主窗口弹出（工具窗口不带外壳）
+const approvals = useMcpApprovalsStore()
+const { failureText } = useRequest()
+const message = useMessage()
+async function answer(id: string, allow: boolean): Promise<void> {
+  const result = await approvals.answer(id, allow)
+  const text = result.kind === 'ok' ? null : failureText(result)
+  if (text) message.warning(text)
+}
+onMounted(() => void approvals.start())
+
+// 更新提示同样只在主窗口出现
+useUpdateNotice()
+
+// 切换账号：绑定上一个账号数据的子页面回到所属的列表页（docs/architecture/overview.md §2.1）
+const session = useSessionStore()
+const currentRoute = useRoute()
+const router = useRouter()
+watch(
+  () => session.view?.activeId,
+  (_now, before) => {
+    if (before === undefined) return
+    const { name, meta } = currentRoute
+    const target = accountFallback(String(name ?? ''), meta.listingTab)
+    if (target) void router.replace({ name: target })
+  }
+)
+</script>
+
+<template>
+  <div class="shell">
+    <TitleBar class="shell__title" />
+    <SideNav class="shell__nav" />
+    <main class="shell__main">
+      <TranslationNotice
+        v-if="showNotice"
+        class="shell__notice"
+        closable
+        @close="dismissed = true"
+      />
+      <RouterView v-slot="{ Component, route }">
+        <Transition name="nw-page" mode="out-in">
+          <KeepAlive :include="KEEP_ALIVE">
+            <component :is="Component" :key="route.path" />
+          </KeepAlive>
+        </Transition>
+      </RouterView>
+    </main>
+    <McpApprovalDialog
+      :request="approvals.current"
+      :queued="approvals.pending.length"
+      @answer="answer"
+    />
+  </div>
+</template>
+
+<style scoped>
+.shell {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: var(--nw-titlebar-h) minmax(0, 1fr);
+  grid-template-columns: var(--nw-sider-w) minmax(0, 1fr);
+}
+
+.shell__title {
+  grid-column: 1 / -1;
+}
+
+.shell__main {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--nw-bg-panel);
+}
+
+.shell__notice {
+  margin: var(--nw-sp-3) var(--nw-sp-6) 0;
+}
+</style>

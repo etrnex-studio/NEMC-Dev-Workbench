@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["tools/**/*.{ts,mjs}"],
+      "project": ["tools/**/*.{ts,mjs}"]
+    },
+    "apps/desktop": {
+      "entry": ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+      "project": ["src/**/*.{ts,vue}", "scripts/**/*.ts"]
+    },
+    "packages/*": {
+      "entry": ["src/testing/index.ts", "src/demo/index.ts", "src/**/*.test.ts"],
+      "project": ["src/**/*.ts"]
+    }
+  },
+  "ignore": ["**/*.gen.ts"]
+}
