@@ -1,9 +1,6 @@
 /**
- * 统一版本号：根目录与各工作区包（apps/*、packages/*）的 package.json 使用同一个版本，
- * 应用运行时的版本取自 apps/desktop/package.json。发布流程见 docs/dev/release.md。
- *
- *   node tools/release/set-version.ts 1.2.3   写入全部 package.json
- *   node tools/release/set-version.ts --check 检查各处版本一致（pnpm check 的一步）
+ * 统一版本号：根目录与各工作区包的 package.json 用同一个版本，应用运行时取 apps/desktop/package.json。
+ * `set-version.ts 1.2.3` 写入全部 package.json，`--check` 检查是否一致（pnpm check 的一步）；发布流程见 docs/dev/release.md。
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
