@@ -1,19 +1,19 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { isOk, ok } from '@workbench/shared'
 import type { ProcessResult, ProcessRunner, StreamingRunner } from '../../infra/process-runner'
 import { createPythonEnvService, type PythonEnvDeps } from './python-env.service'
 
-let root: string
+/**
+ * 假的文件表：解释器检测是 Windows 的约定（默认安装位置、py 启动器的输出都是 Windows 路径），
+ * 测试用 Windows 路径与这张表，不依赖主机的文件系统，在任何系统上结果相同。
+ */
+let files: Set<string>
 
-beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'nw-python-test-'))
-})
-afterEach(async () => {
-  await rm(root, { recursive: true, force: true })
+beforeEach(() => {
+  files = new Set()
 })
 
 /** 一个假的解释器：版本、pylint --version 的输出与 sdk 的版本；null 为没有安装，noPip 为没有 pip。 */
@@ -28,11 +28,10 @@ const SDK = 'mc-netease-sdk'
 const done = (stdout: string): ProcessResult => ({ code: 0, stdout, stderr: '', error: null })
 const exited = (stderr: string): ProcessResult => ({ code: 1, stdout: '', stderr, error: null })
 
-/** 在 root 下放一个空文件当作解释器。 */
-async function exe(name: string): Promise<string> {
-  const path = join(root, name, 'python.exe')
-  await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, '')
+/** 在系统盘根目录的 name 文件夹里放一个解释器（只登记进文件表）。 */
+function exe(name: string): string {
+  const path = `C:\\${name}\\python.exe`
+  files.add(path)
   return path
 }
 
@@ -59,21 +58,22 @@ function setup(o: {
   const run = vi.fn<ProcessRunner>(async (file, args) => {
     if (args[0] === '-0p') return done(o.launcher ?? '')
     const py = pythons[file]
-    if (!py || !existsSync(file)) return { code: null, stdout: '', stderr: '', error: 'not_found' }
+    if (!py || !files.has(file)) return { code: null, stdout: '', stderr: '', error: 'not_found' }
     return answer(py, file, args)
   })
   const find = vi.fn<PythonEnvDeps['find']>(async (name) => {
-    if (name === 'py') return o.launcher === undefined ? [] : [join(root, 'py.exe')]
+    if (name === 'py') return o.launcher === undefined ? [] : ['C:\\Windows\\py.exe']
     return name === 'python' ? (o.onPath ?? []) : []
   })
-  const choose = vi.fn<PythonEnvDeps['choose']>(async () => ok(join(root, 'none.exe')))
+  const choose = vi.fn<PythonEnvDeps['choose']>(async () => ok('C:\\none.exe'))
   const stream = vi.fn<StreamingRunner>(async () => done(''))
   const deps: PythonEnvDeps = {
     run,
     stream,
     output: vi.fn(),
     find,
-    host: { platform: 'win32', env: { SystemDrive: root } },
+    host: { platform: 'win32', env: { SystemDrive: 'C:' } },
+    isFile: async (path) => files.has(path),
     customPath: { get: async () => custom, set: async (p) => void (custom = p) },
     choose
   }
@@ -98,8 +98,8 @@ describe('python environment detection', () => {
   })
 
   it('prefers the default install location and reports both modules as installed', async () => {
-    const py27 = await exe('Python27')
-    const py3 = await exe('py312')
+    const py27 = exe('Python27')
+    const py3 = exe('py312')
     const { service } = setup({
       pythons: {
         [py27]: { version: '2.7.18', pylint: PYLINT_195, sdk: '3.10.0.81573' },
@@ -136,7 +136,7 @@ describe('python environment detection', () => {
   })
 
   it('marks another pylint version as outdated without blocking the environment', async () => {
-    const py27 = await exe('Python27')
+    const py27 = exe('Python27')
     const pylint = 'pylint 1.7.6, \nastroid 1.5.3\n'
     const { service } = setup({ pythons: { [py27]: { version: '2.7.18', pylint, sdk: '1.0' } } })
     const status = await service.status()
@@ -148,7 +148,7 @@ describe('python environment detection', () => {
   })
 
   it('reports missing modules as incomplete', async () => {
-    const py27 = await exe('Python27')
+    const py27 = exe('Python27')
     const { service } = setup({ pythons: { [py27]: { version: '2.7.18' } } })
     const status = await service.status()
     expect(status).toMatchObject({ state: 'incomplete', pip: true })
@@ -159,7 +159,7 @@ describe('python environment detection', () => {
   })
 
   it('reports the stub as unknown and pip as missing when pip cannot run', async () => {
-    const py27 = await exe('Python27')
+    const py27 = exe('Python27')
     const { service } = setup({
       pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_195, sdk: 'noPip' } }
     })
@@ -172,7 +172,7 @@ describe('python environment detection', () => {
   })
 
   it('keeps the last output line when pylint or pip fails for another reason', async () => {
-    const py27 = await exe('Python27')
+    const py27 = exe('Python27')
     const { service, run } = setup({ pythons: { [py27]: { version: '2.7.18' } } })
     run.mockImplementation(async (_file, args) => {
       if (args.includes('-c')) return done('2.7.18\n')
@@ -187,8 +187,8 @@ describe('python environment detection', () => {
   })
 
   it('reports the Python found when none of them is 2.7, and skips store aliases', async () => {
-    const py3 = await exe('py312')
-    const alias = join(root, 'Microsoft', 'WindowsApps', 'python.exe')
+    const py3 = exe('py312')
+    const alias = 'C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps\\python.exe'
     const { service, run } = setup({
       pythons: { [py3]: { version: '3.12.1' } },
       onPath: [alias, py3]
@@ -206,8 +206,8 @@ describe('python environment detection', () => {
   })
 
   it('finds 2.7 through the py launcher list', async () => {
-    const py3 = await exe('py312')
-    const py27 = await exe('Other27')
+    const py3 = exe('py312')
+    const py27 = exe('Other27')
     const { service } = setup({
       pythons: { [py3]: { version: '3.12.1' }, [py27]: { version: '2.7.10', sdk: '1.0' } },
       onPath: [py3],
@@ -221,7 +221,7 @@ describe('python environment detection', () => {
   })
 
   it('runs every probe isolated in one fresh empty temp folder with an empty rcfile', async () => {
-    const py27 = await exe('Python27')
+    const py27 = exe('Python27')
     const { service, run } = setup({
       pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_195, sdk: '1.0' } }
     })
@@ -247,7 +247,7 @@ describe('python environment detection', () => {
   })
 
   it('caches the result until detecting again', async () => {
-    const py27 = await exe('Python27')
+    const py27 = exe('Python27')
     const { service, run } = setup({
       pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_195 } }
     })
@@ -256,14 +256,14 @@ describe('python environment detection', () => {
     expect(run).toHaveBeenCalledTimes(3)
     await service.detect()
     expect(run).toHaveBeenCalledTimes(6)
-    await rm(py27)
+    files.delete(py27)
     expect((await service.status()).state).toBe('missing')
   })
 })
 
 describe('python interpreter choice', () => {
   it('saves a chosen 2.7 and returns to automatic detection on reset', async () => {
-    const chosen = await exe('Custom27')
+    const chosen = exe('Custom27')
     const { service, choose, saved } = setup({
       pythons: { [chosen]: { version: '2.7.18', pylint: PYLINT_195, sdk: '1.0' } }
     })
@@ -279,7 +279,7 @@ describe('python interpreter choice', () => {
   })
 
   it('refuses a Python that is not 2.7 or cannot run, without saving it', async () => {
-    const py3 = await exe('py312')
+    const py3 = exe('py312')
     const { service, choose, saved } = setup({ pythons: { [py3]: { version: '3.12.1' } } })
     choose.mockResolvedValueOnce(ok(py3))
     const wrong = await service.choosePath()
@@ -293,11 +293,11 @@ describe('python interpreter choice', () => {
   })
 
   it('reports a saved path that no longer runs as invalid', async () => {
-    const chosen = await exe('Custom27')
+    const chosen = exe('Custom27')
     const { service, choose } = setup({ pythons: { [chosen]: { version: '2.7.18' } } })
     choose.mockResolvedValueOnce(ok(chosen))
     await service.choosePath()
-    await rm(chosen)
+    files.delete(chosen)
     expect(await service.status()).toMatchObject({
       state: 'invalid',
       source: 'custom',
@@ -309,7 +309,7 @@ describe('python interpreter choice', () => {
 
 describe('runIsolated', () => {
   it('runs the detected 2.7 with -E in a fresh folder with PYLINTRC and PYLINTHOME, and refuses without a 2.7', async () => {
-    const py27 = await exe('Python27')
+    const py27 = exe('Python27')
     const { service, stream } = setup({
       pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_195, sdk: '1.0' } }
     })
@@ -334,7 +334,7 @@ describe('runIsolated', () => {
   })
 
   it('does not re-detect on every status call when the chosen file is already known to be invalid', async () => {
-    const { service, run } = setup({ custom: join(root, 'gone', 'python.exe') })
+    const { service, run } = setup({ custom: 'C:\\gone\\python.exe' })
     expect((await service.status()).state).toBe('invalid')
     await service.status()
     await service.status()

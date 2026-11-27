@@ -1,20 +1,10 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { describe, expect, it, vi, type Mock } from 'vitest'
 import { fail, isOk } from '@workbench/shared'
 import type { ProcessResult, ProcessRunner, StreamingRunner } from '../../infra/process-runner'
 import { createPythonEnvService, type PythonEnvDeps } from './python-env.service'
-
-let root: string
-
-beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'nw-python-test-'))
-})
-afterEach(async () => {
-  await rm(root, { recursive: true, force: true })
-})
 
 const PYLINT_195 = 'pylint 1.9.5, \nastroid 1.6.6\n'
 const SDK = 'mc-netease-sdk'
@@ -25,11 +15,13 @@ function result(code: number | null, extra: Partial<ProcessResult> = {}): Proces
   return { code, stdout: '', stderr: '', error: null, ...extra }
 }
 
-/** 默认安装位置放一个解释器；模块的探测结果由 state 决定（null 为没有安装）。 */
+/**
+ * 默认安装位置有一个解释器（Windows 路径，文件是否存在由假的 isFile 回答，不依赖主机的文件系统）；
+ * 模块的探测结果由 state 决定（null 为没有安装）。
+ */
 async function setup(o: { version?: string } = {}) {
-  const python = join(root, 'Python27', 'python.exe')
-  await mkdir(dirname(python), { recursive: true })
-  await writeFile(python, '')
+  const python = 'C:\\Python27\\python.exe'
+  const files = new Set([python])
   const state: { pylint: string | null; sdk: string | null } = { pylint: null, sdk: null }
   const run = vi.fn<ProcessRunner>(async (_file, args) => {
     if (args.includes('-c')) return result(0, { stdout: `${o.version ?? '2.7.18'}\n` })
@@ -48,11 +40,14 @@ async function setup(o: { version?: string } = {}) {
     stream,
     output,
     find: vi.fn<PythonEnvDeps['find']>(async () => []),
-    host: { platform: 'win32', env: { SystemDrive: root } },
+    host: { platform: 'win32', env: { SystemDrive: 'C:' } },
+    isFile: async (path) => files.has(path),
     customPath: { get: async () => null, set: async () => undefined },
     choose: async () => fail('invalid', '已取消', { code: 'cancelled' })
   }
-  return { service: createPythonEnvService(deps), python, stream, output, state }
+  // 解释器被删除：从文件表里去掉
+  const remove = (): boolean => files.delete(python)
+  return { service: createPythonEnvService(deps), python, remove, stream, output, state }
 }
 
 /** 第 n 次安装调用的工作目录与选项。 */
@@ -147,11 +142,11 @@ describe('python module install', () => {
   })
 
   it('never runs pip unless a Python 2.7 was detected', async () => {
-    const { service, python, stream } = await setup({ version: '3.12.1' })
+    const { service, remove, stream } = await setup({ version: '3.12.1' })
     expect(await service.install('pylint')).toMatchObject({ code: 'python_not_ready' })
     expect(await service.install('sdk')).toMatchObject({ code: 'python_not_ready' })
     expect(await service.ensurePip()).toMatchObject({ code: 'python_not_ready' })
-    await rm(python)
+    remove()
     expect(await service.install('pylint')).toMatchObject({ code: 'python_not_ready' })
     expect(stream).not.toHaveBeenCalled()
   })

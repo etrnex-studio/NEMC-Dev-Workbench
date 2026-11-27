@@ -3,7 +3,6 @@ import { fail, isOk, ok, type Result } from '@workbench/shared'
 import type { PythonEnvStatus, PythonModuleId } from '../../../shared/dto/python-env'
 import type { ProcessResult } from '../../infra/process-runner'
 import { tmpdir } from 'node:os'
-import { isFile } from '../../infra/fs-probe'
 import { sweepTemp } from '../../infra/fs-tree'
 import { createPipInstaller, type PipDeps } from './python-env.install'
 import { candidates, type LocateDeps } from './python-env.locate'
@@ -121,7 +120,7 @@ export function createPythonEnvService(deps: PythonEnvDeps): PythonEnvService {
     const current = await (cached ?? detect())
     // 指定的文件本来就无效时重新检测也是同样的结果，不必每次都运行
     const settled = current.source === 'custom' && current.state === 'invalid'
-    return current.path && !settled && !(await isFile(current.path)) ? detect() : current
+    return current.path && !settled && !(await deps.isFile(current.path)) ? detect() : current
   }
   const pip = createPipInstaller(deps, { status, detect })
 

@@ -8,6 +8,7 @@ import { app } from 'electron'
 import type { McdkPathTarget } from '../shared/dto/mcdk'
 import { createFileDownloader } from './infra/download-file'
 import { findExecutable, hostInfo } from './infra/executables'
+import { isFile } from './infra/fs-probe'
 import type { FileDialogs } from './infra/file-dialogs'
 import { createJsonStore } from './infra/json-store'
 import { launchDetached } from './infra/launch-detached'
@@ -130,6 +131,7 @@ function createPythonEnv(deps: ToolkitPorts) {
     output: (line) => deps.publish('python-env:install-output', { line }),
     find: findExecutable,
     host: hostInfo(),
+    isFile,
     customPath: {
       get: async () => (await deps.settings.get()).pythonPath,
       set: async (pythonPath) => void (await deps.settings.update({ pythonPath }))

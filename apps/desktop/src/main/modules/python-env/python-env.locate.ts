@@ -1,13 +1,17 @@
-/** 自动检测的候选解释器：Python 2.7 的默认安装位置、PATH，以及 py 启动器登记的解释器。 */
-import { join } from 'node:path'
+/**
+ * 自动检测的候选解释器：Python 2.7 的默认安装位置、PATH，以及 py 启动器登记的解释器。
+ * 这些都是 Windows 的约定，路径一律按 Windows 的写法拼接（win32），在其他系统上运行测试时结果相同。
+ */
+import { win32 } from 'node:path'
 import type { ExecutableFinder, HostInfo } from '../../infra/executables'
 import type { ProcessRunner } from '../../infra/process-runner'
-import { isFile } from '../../infra/fs-probe'
 
 export interface LocateDeps {
   readonly run: ProcessRunner
   readonly find: ExecutableFinder
   readonly host: HostInfo
+  /** 文件是否存在：默认位置的解释器，以及上次结果所指的文件。 */
+  readonly isFile: (path: string) => Promise<boolean>
 }
 
 /** 每个候选都要运行一次确认版本，数量有上限。 */
@@ -18,10 +22,10 @@ const LAUNCHER_TIMEOUT = 5000
 function commonDirs({ platform, env }: HostInfo): string[] {
   if (platform !== 'win32') return []
   return [
-    `${env['SystemDrive'] ?? 'C:'}\\Python27`,
-    env['ProgramFiles'] && join(env['ProgramFiles'], 'Python27'),
-    env['ProgramFiles(x86)'] && join(env['ProgramFiles(x86)'], 'Python27'),
-    env['LOCALAPPDATA'] && join(env['LOCALAPPDATA'], 'Programs', 'Python', 'Python27')
+    win32.join(`${env['SystemDrive'] ?? 'C:'}\\`, 'Python27'),
+    env['ProgramFiles'] && win32.join(env['ProgramFiles'], 'Python27'),
+    env['ProgramFiles(x86)'] && win32.join(env['ProgramFiles(x86)'], 'Python27'),
+    env['LOCALAPPDATA'] && win32.join(env['LOCALAPPDATA'], 'Programs', 'Python', 'Python27')
   ].filter((d): d is string => Boolean(d))
 }
 
@@ -41,16 +45,16 @@ async function fromLauncher(deps: LocateDeps, cwd: string): Promise<string[]> {
   return listed.code === 0 ? parseLauncherList(listed.stdout) : []
 }
 
-async function fromCommonDirs(host: HostInfo): Promise<string[]> {
-  const paths = commonDirs(host).map((dir) => join(dir, 'python.exe'))
-  const found = await Promise.all(paths.map(async (p) => ((await isFile(p)) ? p : null)))
+async function fromCommonDirs(deps: LocateDeps): Promise<string[]> {
+  const paths = commonDirs(deps.host).map((dir) => win32.join(dir, 'python.exe'))
+  const found = await Promise.all(paths.map(async (p) => ((await deps.isFile(p)) ? p : null)))
   return found.filter((p): p is string => p !== null)
 }
 
 /** 去重（不区分大小写）、去掉商店别名后的候选，按默认位置 → PATH → py 启动器的顺序；各来源同时查找。 */
 export async function candidates(deps: LocateDeps, cwd: string): Promise<string[]> {
   const sources = await Promise.all([
-    fromCommonDirs(deps.host),
+    fromCommonDirs(deps),
     deps.find('python2', []),
     deps.find('python', []),
     fromLauncher(deps, cwd)
