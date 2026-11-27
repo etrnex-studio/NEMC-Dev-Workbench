@@ -1,0 +1,242 @@
+/** 设置页的界面文本（简体中文，源语言）。 */
+export default {
+  tabs: { general: '通用', tools: '开发套件', vcs: '版本控制', about: '关于' },
+  library: {
+    title: '资源库',
+    help: '项目、构建产物、测试数据与缓存都放在资源库里。可以放在空间大的盘上，不在安装目录内，卸载与更新不会修改。\n换到其他位置后，原资源库中的项目不会自动迁移。',
+    ready: '已设置',
+    unset: '未设置',
+    path: '路径',
+    suggested: '建议路径',
+    useSuggested: '使用这个位置',
+    choose: '选择其他位置…',
+    open: '打开文件夹'
+  },
+  mcdk: {
+    title: 'MCDK',
+    help: '开发测试由 MCDK 驱动（启动开发包、多开、日志与重载），是必需的组件。工作台会自动扫描查找。\n从上游发布页下载，并按发布页给出的 SHA256 校验。',
+    states: {
+      found: '可用',
+      unknown: '可用（版本未知）',
+      outdated: '版本过低',
+      invalid: '路径不可用',
+      missing: '未找到'
+    },
+    missingHint: '没有找到 MCDK。可以下载最新版，或手动指定已有的 mcdk.exe。',
+    outdatedHint:
+      '需要 {minimum} 或更高版本才能用于开发测试（同目录下应有多开组件 mcdev-lane-shim.dll）。',
+    searching: '正在查找 MCDK（首次需要扫描常见位置，可能要几秒）…',
+    unknownHint: '这个版本不能输出版本号，按命令行判断不低于最低版本，可以使用。',
+    invalidHint: '手动指定的文件不可用。请重新选择，或恢复自动查找。',
+    noLane: '同目录下缺少多开组件 mcdev-lane-shim.dll（可能被杀毒软件隔离），开发测试无法启动。',
+    newer: 'MCDK 有新版本 {latest}（当前 {current}），可以点“下载最新版”更新。',
+    path: '路径',
+    version: '版本',
+    versionValue: '{version}（需要 {minimum} 或更高）',
+    versionUnknown: '未知',
+    sourceHint: '来源：{source}',
+    sources: {
+      custom: '手动指定',
+      env: '环境变量 MCDK_PATH',
+      path: '系统 PATH',
+      downloaded: '工作台下载',
+      scanned: '扫描常见位置'
+    },
+    parts: '组件',
+    lane: '多开',
+    profiler: 'Native 性能分析',
+    download: '下载最新版',
+    downloaded: '已下载并安装',
+    preparing: '正在读取发布页…',
+    progress: '已下载 {received} / {total}',
+    detect: '重新检测',
+    choose: '手动指定',
+    reset: '恢复自动查找',
+    openFolder: '打开所在目录'
+  },
+  tracy: {
+    title: 'Tracy Profiler',
+    help: '查看 Native 性能分析的完整时间线：逐帧的函数调用、各线程并排、任意时间段的统计。可选组件；性能分析窗口可以直接用它打开某次采集。\n版本固定，从上游发布页下载并按内置的 SHA256 校验。',
+    states: { found: '可用', invalid: '路径不可用', missing: '未安装' },
+    missingHint:
+      '还没有 Tracy Profiler。可以下载 {version}（与 MCDK 采集用的协议一致），或手动指定已有的 tracy-profiler.exe。',
+    invalidHint: '指定的文件不存在，或不是 tracy-profiler.exe。',
+    path: '路径',
+    version: '版本',
+    customVersion: '手动指定（需要 {version}，其他版本可能打不开采集文件）',
+    launch: '启动',
+    download: '下载 {version}',
+    downloaded: '已下载并安装',
+    preparing: '正在连接发布页…',
+    choose: '手动指定',
+    reset: '恢复使用下载的版本',
+    openFolder: '打开所在目录'
+  },
+  python: {
+    title: 'Python 环境',
+    help: '模拟审查使用这个 Python 2.7 环境。',
+    states: { ready: '可用', incomplete: '缺少模块', invalid: '不可用', missing: '未找到' },
+    missingHint: '没有找到 Python 2.7。安装任意 2.7.x 版本后重新检测，或选择它的 python.exe。',
+    wrongVersion:
+      '找到的是 Python {version}，需要 Python 2.7。请安装 2.7.x，或选择它的 python.exe。',
+    invalidHint: '指定的文件无法作为 Python 运行。请重新选择，或恢复自动检测。',
+    path: '解释器',
+    sourceHint: '来源：{source}',
+    sources: { custom: '手动指定', auto: '自动检测' },
+    version: '版本',
+    moduleStates: {
+      installed: '已安装',
+      outdated: '建议 {version}',
+      missing: '未安装',
+      unknown: '未知',
+      running: '正在安装'
+    },
+    install: '安装',
+    update: '更新',
+    confirmPinned: '用 {path} 的 pip 安装 {name} {version}。',
+    confirmLatest: '用 {path} 的 pip 安装 {name} 的最新版本。',
+    confirmPip: '用 {path} 运行 ensurepip，安装 pip。',
+    installed: '已安装 {name}',
+    download: 'Python 2.7 下载页',
+    detect: '重新检测',
+    choose: '选择 python.exe',
+    reset: '恢复自动检测'
+  },
+  storage: {
+    title: '存储',
+    help: '测试存档（每个存档独享的世界与包目录）、运行日志与下载的开发套件（toolkits）放在这里，默认在资源库中；迁移时一起搬走。项目可以在概览里为测试数据单独指定位置。',
+    path: '路径',
+    library: '资源库',
+    custom: '自定义位置',
+    needsLibrary: '设置资源库之后，这里显示存储位置与各类占用。',
+    open: '打开',
+    move: '迁移到…',
+    reset: '迁回资源库',
+    moved: '已迁移',
+    categories: {
+      saves: '测试存档',
+      logs: '运行日志',
+      cache: '缓存',
+      appLogs: '应用日志',
+      toolkits: '开发套件'
+    },
+    clean: { logs: '清理', cache: '清理', appLogs: '清理' },
+    confirm: {
+      logs: '删除全部测试存档的运行日志。',
+      cache: '清空开发文档等缓存与浏览器缓存，之后会按需重新下载。',
+      appLogs: '删除应用自身的旧日志（保留今天的）。'
+    },
+    savesNote: '在项目中逐个删除',
+    toolkitsNote: '在开发套件页管理',
+    cleaned: '已清理',
+    busy: '有测试正在运行，结束后才能迁移或清理运行日志。'
+  },
+  git: {
+    title: 'Git',
+    help: '项目默认是 Git 仓库。工作台使用本机已安装的 Git，不会自动安装或修改全局配置。',
+    states: {
+      found: '已就绪',
+      outdated: '版本过低',
+      invalid: '指定的路径不可用',
+      missing: '未检测到 Git'
+    },
+    path: '路径',
+    version: '版本',
+    versionValue: '{version}（最低 {minimum}）',
+    sourceHint: '来源：{source}',
+    sources: { custom: '手动指定', path: '系统 PATH', common: '常见安装位置' },
+    identity: '提交身份',
+    identityMissing: '未设置全局身份（git config --global user.name / user.email）',
+    missingHint: '没有找到 Git。安装后点“重新检测”；也可以手动指定 git 可执行文件的位置。',
+    outdatedHint: '当前版本低于 {minimum}，部分功能（例如新建仓库时指定分支）不可用，建议升级。',
+    insecureHint:
+      'Git {version} 有已公开的安全漏洞（例如克隆含子模块的仓库时可能执行代码），建议升级到 {recommended} 或更高版本。',
+    invalidHint: '手动指定的文件不能运行。请重新选择，或恢复自动查找。',
+    download: '前往 Git 官网下载',
+    detect: '重新检测',
+    choose: '手动指定…',
+    reset: '恢复自动查找'
+  },
+  github: {
+    title: 'GitHub',
+    help: '登录后可以克隆私有仓库、创建远程仓库并推送项目。令牌只保存在本机并加密。',
+    notConfigured: '此构建未配置 GitHub 应用，暂时不能登录。配置方法见 docs/dev/github-oauth.md。',
+    signedOut: '尚未登录',
+    login: '登录 GitHub',
+    codeTitle: '在浏览器中输入下面的用户码',
+    codeHint: '已打开 {url}。输入用户码并确认授权后，这里会自动完成登录。',
+    copy: '复制用户码',
+    copied: '已复制',
+    reopen: '重新打开验证页',
+    cancel: '取消',
+    expiresAt: '{time} 前有效',
+    scopes: '已授予的权限',
+    logout: '退出登录',
+    revoke: '在 GitHub 上吊销授权',
+    loggedIn: '已登录 GitHub',
+    notPersistent: '系统没有可用的加密服务，令牌只在本次运行有效，重启后需要重新登录。',
+    expired: 'GitHub 授权已失效（可能已被吊销），请重新登录。',
+    unreachable: '暂时连不上 GitHub，稍后再试。'
+  },
+  language: {
+    label: '界面语言',
+    zh: '简体中文',
+    en: 'English',
+    machineTag: '机器翻译'
+  },
+  theme: {
+    label: '界面主题',
+    dark: '深色',
+    light: '浅色',
+    moss: '苔藓',
+    system: '跟随系统'
+  },
+  about: {
+    tagline: '[非官方] 网易我的世界（基岩版）模组开发者的本地工作台',
+    runtime: '运行时',
+    license: '本项目许可',
+    copyright: '版权',
+    thirdParty: '第三方开源许可',
+    thirdPartyHelp: '随应用分发的依赖及其许可。点击一行查看许可正文。',
+    incomplete: '开发模式下渲染进程未打包，清单不完整。运行 pnpm build 后可查看完整清单。',
+    loadFailed: '许可清单加载失败',
+    noText: '该依赖未附带许可正文。',
+    repository: '项目主页',
+    columns: { name: '名称', version: '版本', license: '许可' }
+  },
+  updates: {
+    title: '软件更新',
+    help: '从本项目的 GitHub 发布页检查新版本。发现新版本后由你决定是否下载；下载完成后点“重启并更新”，或在退出应用时自动安装。',
+    states: {
+      unsupported: '不可用',
+      idle: '未检查',
+      checking: '正在检查',
+      available: '有新版本',
+      notAvailable: '已是最新版本',
+      downloading: '正在下载',
+      downloaded: '已下载',
+      checkFailed: '无法检查更新',
+      downloadFailed: '下载未完成'
+    },
+    unsupported: {
+      dev: '开发模式下不检查更新，安装版中可用。',
+      platform: '应用内更新只支持 Windows 安装版。'
+    },
+    current: '当前版本',
+    latest: '新版本',
+    autoCheck: '自动检查',
+    autoCheckHint: '启动约 10 秒后检查一次。关闭后只在这里手动检查。',
+    progress: '已下载 {percent}%',
+    check: '检查更新',
+    download: '下载更新',
+    restart: '重启并更新',
+    notice: {
+      availableTitle: '发现新版本 {version}',
+      availableBody: '可以现在下载，下载完成后重启即可更新。',
+      details: '查看',
+      downloadedTitle: '新版本 {version} 已下载',
+      downloadedBody: '重启即可完成更新；也可以稍后，退出应用时会自动安装。',
+      later: '稍后'
+    }
+  }
+}

@@ -1,0 +1,63 @@
+name: 机审结果对照
+description: 模拟审查的结果与平台机审的返回不一致
+labels: ['类型: 机审对照', '状态: 待确认']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        机审的每一次实际返回都能帮模拟审查校准规则。请贴出平台返回与本地结果，**路径里的账号名、组件 ID 请先打码**。
+  - type: input
+    id: version
+    attributes:
+      label: 工作台版本
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python 环境
+      description: 审查结果卡片“脚本检查”一行，例如 Python 2.7.18 · pylint 1.9.5 · mc-netease-sdk 3.10.0.81573
+  - type: dropdown
+    id: type
+    attributes:
+      label: 项目类型
+      options:
+        - 附加包
+        - 材质包
+        - 地图
+        - 联机大厅
+    validations:
+      required: true
+  - type: input
+    id: code
+    attributes:
+      label: 机审的错误码
+      description: 站内邮件或机审自测给出的错误码
+  - type: textarea
+    id: platform
+    attributes:
+      label: 平台的返回
+      description: 机审返回的原文（JSON 或文字，已打码）
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: local
+    attributes:
+      label: 模拟审查的结果
+      description: 审查结果卡片的“复制报告”
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: code-snippet
+    attributes:
+      label: 相关的代码或文件
+      description: 触发差异的最小写法，例如一行 import 或一个 JSON 文件的开头
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 内容里没有账号、真实组件 ID 等敏感信息
+          required: true

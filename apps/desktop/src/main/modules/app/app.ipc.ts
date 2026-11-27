@@ -1,0 +1,24 @@
+import { z } from 'zod'
+import { ok } from '@workbench/shared'
+import { defineRoute, type AnyRoute } from '../../ipc/router'
+import type { AppService } from './app.service'
+
+export function appRoutes(service: AppService): AnyRoute[] {
+  return [
+    defineRoute({
+      channel: 'app:get-info',
+      schema: z.null(),
+      handle: () => ok(service.getInfo())
+    }),
+    defineRoute({
+      channel: 'app:get-licenses',
+      schema: z.null(),
+      handle: async () => ok(await service.getLicenses())
+    }),
+    defineRoute({
+      channel: 'app:open-external',
+      schema: z.object({ url: z.string().max(2048) }),
+      handle: ({ url }) => service.openExternal(url)
+    })
+  ]
+}

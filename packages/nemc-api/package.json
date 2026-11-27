@@ -1,0 +1,19 @@
+{
+  "name": "@workbench/nemc-api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "网易我的世界开发者平台网页接口的 TypeScript 客户端（非官方）",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./demo": "./src/demo/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@workbench/shared": "workspace:*"
+  }
+}

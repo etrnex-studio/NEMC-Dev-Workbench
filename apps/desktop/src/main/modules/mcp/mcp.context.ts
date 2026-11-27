@@ -1,0 +1,121 @@
+/** MCP 服务的运行状态与装配：设置在内存里保留一份（改动时写回），令牌按需读取或生成，监听按设置启停。 */
+import { randomBytes } from 'node:crypto'
+import { createMcpServer, MCP_PATH } from '@workbench/mcp-server'
+import type { McpCallView, McpOverview } from '../../../shared/dto/mcp'
+import { createApprovals, type Approvals } from './mcp.approval'
+import { createToolHost } from './mcp.host'
+import { MCP_INSTRUCTIONS, mcpServerInfo } from './mcp.instructions'
+import { permissionOf } from './mcp.permissions'
+import type { McpDeps } from './mcp.ports'
+import { createRuntime, type McpRuntime } from './mcp.runtime'
+import { emptyMcpFile, type McpFile } from './mcp.schema'
+import { MCP_TOOLS } from './tools'
+
+const TOKEN_KEY = 'mcp.token'
+const APPROVAL_TIMEOUT_MS = 120_000
+const APPROVAL_LIMIT = 10
+/** 保留的调用记录条数（只在内存里，退出即清空）。 */
+const CALL_LOG = 50
+/** 会话活动频繁时，界面的刷新合并到这个间隔里。 */
+const PUBLISH_DELAY_MS = 300
+
+interface McpState {
+  settings: McpFile
+  /** 空字符串表示还没读取；此时所有请求都通不过校验。 */
+  token: string
+  /** 最近的调用，新的在前。 */
+  calls: readonly McpCallView[]
+}
+
+export interface McpCtx {
+  readonly deps: McpDeps
+  readonly state: McpState
+  readonly approvals: Approvals
+  readonly runtime: McpRuntime
+}
+
+function debounce(ms: number, run: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  return () => {
+    timer ??= setTimeout(() => {
+      timer = null
+      run()
+    }, ms)
+  }
+}
+
+export function createMcpContext(deps: McpDeps): McpCtx {
+  const state: McpState = { settings: emptyMcpFile(), token: '', calls: [] }
+  const changed = debounce(PUBLISH_DELAY_MS, () => deps.publish('mcp:changed', overviewOf(ctx)))
+  const approvals = createApprovals({
+    changed: (views) => deps.publish('mcp:approvals-changed', views),
+    focus: deps.focusWindow,
+    timeoutMs: APPROVAL_TIMEOUT_MS,
+    limit: APPROVAL_LIMIT
+  })
+  const host = createToolHost({
+    tools: MCP_TOOLS,
+    permission: (tool) => permissionOf(tool, state.settings.permissions),
+    approvals,
+    identity: deps.identity,
+    ctx: { call: deps.call },
+    record: (call) => {
+      state.calls = [call, ...state.calls].slice(0, CALL_LOG)
+      changed()
+    },
+    logger: deps.logger
+  })
+  const runtime = createRuntime({
+    server: createMcpServer({
+      info: mcpServerInfo(deps.appVersion),
+      instructions: MCP_INSTRUCTIONS,
+      tools: host.list,
+      callTool: host.call
+    }),
+    listen: deps.listen,
+    token: () => state.token,
+    changed,
+    logger: deps.logger
+  })
+  const ctx: McpCtx = { deps, state, approvals, runtime }
+  return ctx
+}
+
+export const urlOf = (ctx: McpCtx): string =>
+  `http://127.0.0.1:${ctx.state.settings.port}${MCP_PATH}`
+
+export const overviewOf = (ctx: McpCtx): McpOverview => ({
+  enabled: ctx.state.settings.enabled,
+  port: ctx.state.settings.port,
+  url: urlOf(ctx),
+  ...ctx.runtime.status(),
+  clients: ctx.runtime.clients(),
+  calls: ctx.state.calls
+})
+
+export async function ensureToken(ctx: McpCtx): Promise<string> {
+  if (ctx.state.token) return ctx.state.token
+  const saved = await ctx.deps.secrets.get(TOKEN_KEY)
+  ctx.state.token = saved ?? randomBytes(32).toString('base64url')
+  if (!saved) await ctx.deps.secrets.set(TOKEN_KEY, ctx.state.token)
+  return ctx.state.token
+}
+
+export async function renewToken(ctx: McpCtx): Promise<void> {
+  ctx.state.token = randomBytes(32).toString('base64url')
+  await ctx.deps.secrets.set(TOKEN_KEY, ctx.state.token)
+}
+
+export async function saveSettings(ctx: McpCtx, change: (file: McpFile) => McpFile): Promise<void> {
+  ctx.state.settings = change(ctx.state.settings)
+  await ctx.deps.store.write(ctx.state.settings)
+}
+
+/** 按设置启停监听；关闭时回绝全部等待确认的调用。 */
+export async function applySettings(ctx: McpCtx): Promise<McpOverview> {
+  const { settings } = ctx.state
+  if (settings.enabled) await ensureToken(ctx)
+  else ctx.approvals.clear()
+  await ctx.runtime.apply(settings)
+  return overviewOf(ctx)
+}

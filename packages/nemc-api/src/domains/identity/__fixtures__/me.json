@@ -1,0 +1,14 @@
+{
+  "status": "ok",
+  "msg": "",
+  "data": {
+    "user_id": "10001",
+    "nickname": "示例开发者",
+    "urs": "developer@example.test",
+    "is_oversea": false,
+    "is_sub_developer": false,
+    "official": 0,
+    "role": 1,
+    "unknown_field": { "nested": true }
+  }
+}

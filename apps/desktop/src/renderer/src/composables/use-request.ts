@@ -1,0 +1,88 @@
+import { ref, shallowRef, type Ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useMessage } from 'naive-ui'
+import { isOk, type Failure, type Result } from '@workbench/shared'
+
+/** 平台失败没有对应说明时，按类别显示的说明。 */
+const KIND_KEYS: Readonly<Partial<Record<Failure['kind'], string>>> = {
+  unauthenticated: 'errors.unauthenticated',
+  unknown: 'errors.unknown',
+  internal: 'errors.internal'
+}
+
+/** 要说明的失败：IPC 调用的失败，或记在数据里的失败（没有类别）。 */
+type FailureLike = Pick<Failure, 'message' | 'code' | 'params'> & { kind?: Failure['kind'] }
+
+/**
+ * 统一的请求与提示。失败的说明依次取：取消操作不提示；平台或工具的业务拒绝显示原文；
+ * 失败码有本地化说明时用它（填入 params）；平台失败按类别说明；其余显示主进程给出的原文。
+ */
+export function useRequest() {
+  const message = useMessage()
+  const { t, te } = useI18n()
+
+  function failureText(failure: FailureLike): string | null {
+    if (failure.code === 'cancelled') return null
+    if (failure.kind === 'rejected') return failure.message || t('errors.unknown')
+    const codeKey = failure.code ? `errors.codes.${failure.code}` : ''
+    if (codeKey && te(codeKey)) return t(codeKey, { ...failure.params })
+    const kindKey = failure.kind ? KIND_KEYS[failure.kind] : undefined
+    if (kindKey) return t(kindKey)
+    return failure.message || t('errors.unknown')
+  }
+
+  async function run<T>(call: () => Promise<Result<T>>, success?: string): Promise<T | undefined> {
+    const result = await call()
+    if (isOk(result)) {
+      if (success) message.success(success)
+      return result.value
+    }
+    const text = failureText(result)
+    if (text) message.error(text)
+    return undefined
+  }
+
+  return { run, failureText }
+}
+
+/**
+ * 列表与详情的加载状态；load 返回 false 表示失败（已提示）。
+ * 只采用最后一次 load 的结果：更早的响应与 reset（切换账号）之前发出的响应直接丢弃、不提示，
+ * 它们的 load 跟随最后一次的结果。
+ */
+export function useLoader<T>(call: () => Promise<Result<T>>) {
+  const { run } = useRequest()
+  const data = shallowRef<T | null>(null) as Ref<T | null>
+  const loading = ref(false)
+  let generation = 0
+  let latest: Promise<boolean> = Promise.resolve(false)
+
+  async function fetch(current: number): Promise<boolean> {
+    try {
+      const result = await call()
+      if (current !== generation) return await latest
+      const value = await run(async () => result)
+      if (value === undefined) return false
+      data.value = value
+      return true
+    } finally {
+      if (current === generation) loading.value = false
+    }
+  }
+
+  function load(): Promise<boolean> {
+    loading.value = true
+    latest = fetch(++generation)
+    return latest
+  }
+
+  /** 清空数据并丢弃进行中的请求。 */
+  function reset(): void {
+    generation += 1
+    latest = Promise.resolve(false)
+    data.value = null
+    loading.value = false
+  }
+
+  return { data, loading, load, reset }
+}

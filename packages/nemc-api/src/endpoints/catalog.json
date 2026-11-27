@@ -1,0 +1,3162 @@
+[
+  {
+    "board": "commerce",
+    "name": "applyReviewActivity",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"activities/pe-review-activities/\"+e+\"/modules/\"+t+\"/join/\""
+  },
+  {
+    "board": "commerce",
+    "name": "cancelJoinDiscountActivity",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"activities/discount_activities/cancel_join/\""
+  },
+  {
+    "board": "commerce",
+    "name": "confirmBatchGiftPay",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"batch-gift/orders/\"+e+\"/pay\""
+  },
+  {
+    "board": "commerce",
+    "name": "createBatchGiftOrder",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"batch-gift/upload\""
+  },
+  {
+    "board": "commerce",
+    "name": "deleteBatchGiftOrder",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"batch-gift/orders/\"+e+\"/delete\""
+  },
+  {
+    "board": "commerce",
+    "name": "getAuctionHistoryData",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"promotion-banner/auction/\"+e+\"/history_data/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getBatchGiftDetail",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"batch-gift/orders/\"+e"
+  },
+  {
+    "board": "commerce",
+    "name": "getBatchGiftList",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"batch-gift/orders\""
+  },
+  {
+    "board": "commerce",
+    "name": "getBatchGiftReport",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"batch-gift/orders/\"+e+\"/report\""
+  },
+  {
+    "board": "commerce",
+    "name": "getBatchGiftTemplate",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"batch-gift/template\""
+  },
+  {
+    "board": "commerce",
+    "name": "getCouponActivity",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"activities/coupon_activities/current/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getCouponDetail",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"promotion-coupon/detail/\"+e+\"/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getDataReport",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"promotion-banner/auction/use_data/\"+e+\"/detail\""
+  },
+  {
+    "board": "commerce",
+    "name": "getDiscountActivity",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"activities/discount_activities/current/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getDiscountActivityCandidate",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"activities/discount_activities/candidates/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getDiscountActivityItems",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"activities/discount_activities/current/modules/\"+e+\"/items/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getGoodGroups",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"goods/multi/\"+e+\"/groups/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getGoodGroupsByGameType",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"goods/\"+e+\"/\"+t+\"/groups/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getGoodsDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"goods/multi/\"+e+\"/gid/\"+t"
+  },
+  {
+    "board": "commerce",
+    "name": "getGoodsDetailByGameType",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"goods/\"+e+\"/\"+t+\"/gid/\"+n"
+  },
+  {
+    "board": "commerce",
+    "name": "getGoodsInfo",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"goods/\"+e+\"/goods_info/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getGoodsList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"goods/multi/\"+e+(t?\"/show-window\":\"/\")"
+  },
+  {
+    "board": "commerce",
+    "name": "getGoodsListByGameType",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"goods/\"+e+\"/\"+t+(n?\"/show-window\":\"/\")"
+  },
+  {
+    "board": "commerce",
+    "name": "getGoodsSummary",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"goods/\"+e+\"/summary\""
+  },
+  {
+    "board": "commerce",
+    "name": "getIncentAcDetail",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"incentive_fund/activity/\"+e+\"/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getIncentiveActivityList",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"incentive_fund/activity_list\""
+  },
+  {
+    "board": "commerce",
+    "name": "getIncentiveFundConfig",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"incentive_fund/get_incentive_fund_config\""
+  },
+  {
+    "board": "commerce",
+    "name": "getIncentiveHistoryList",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"incentive_fund/detail\""
+  },
+  {
+    "board": "commerce",
+    "name": "getIncomes",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"incomes/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getIncomesDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"incomes/\"+e"
+  },
+  {
+    "board": "commerce",
+    "name": "getModuleActivity",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"activities/pe-review-activities/\"+e+\"/modules/\"+t+\"/candidates/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getModuleActivityDetail",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"activities/pe-review-activities/\"+e+\"/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getMyApplyList",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"promotion-banner/user-applications/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getPositon",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"promotion-banner/positions/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getPromotionCoupon",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"promotion-coupon/total_promotion_coupons/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getPromotionCouponRecord",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"promotion-coupon/used_promotion_coupons/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getReviewActivity",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"activities/pe-review-activities/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getServerActivity",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"activities/game_gift_activities/current/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getServerActivityApplyList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"activities/game_gift_activities/\"+e+\"/applies/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getSwitch",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"promotion-banner/setting/\""
+  },
+  {
+    "board": "commerce",
+    "name": "getVaildItems",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"incentive_fund/activity_valid_item/\"+e"
+  },
+  {
+    "board": "commerce",
+    "name": "gotModuleActivity",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"activities/pe-review-activities/\"+e+\"/modules/\"+t+\"/items/\""
+  },
+  {
+    "board": "commerce",
+    "name": "handleDeleteGood",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"goods/\"+e+\"/\"+t+\"/delete_goods/\""
+  },
+  {
+    "board": "commerce",
+    "name": "handleGood",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"goods/multi/\"+e+\"/\"+(t||\"\")"
+  },
+  {
+    "board": "commerce",
+    "name": "handleGoodByGameType",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"goods/\"+e+\"/\"+t+\"/\"+(n||\"\")"
+  },
+  {
+    "board": "commerce",
+    "name": "joinCouponActivity",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"activities/coupon_activities/join/\""
+  },
+  {
+    "board": "commerce",
+    "name": "joinDiscountActivityItem",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"activities/discount_activities/join/\""
+  },
+  {
+    "board": "commerce",
+    "name": "joinServerActivity",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"activities/game_gift_activities/\"+e+\"/join/\""
+  },
+  {
+    "board": "commerce",
+    "name": "operateGroup",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"goods/multi/\"+e+\"/groups/\"+(t||\"\")"
+  },
+  {
+    "board": "commerce",
+    "name": "operateGroupByGameType",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"goods/\"+e+\"/\"+t+\"/groups/\"+(n||\"\")"
+  },
+  {
+    "board": "commerce",
+    "name": "payAuction",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"promotion-banner/pay-auction/\""
+  },
+  {
+    "board": "commerce",
+    "name": "postApplyInvoice",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"promotion-banner/apply-invoice/\""
+  },
+  {
+    "board": "commerce",
+    "name": "postApplyToAuction",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"promotion-banner/apply/\"+e+\"/to_auction\""
+  },
+  {
+    "board": "commerce",
+    "name": "postAuctionDeposit",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"promotion-banner/deposit/\""
+  },
+  {
+    "board": "commerce",
+    "name": "postDepositCreate",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"deposits/create\""
+  },
+  {
+    "board": "commerce",
+    "name": "postEInvoiceUoload",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"incomes/update_invoice\""
+  },
+  {
+    "board": "commerce",
+    "name": "postGoods",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "POST/PUT*",
+    "expression": "\"goods/multi/\"+e+(t?\"/gid/\"+t:\"/\")"
+  },
+  {
+    "board": "commerce",
+    "name": "postGoodsByGameType",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"goods/\"+e+\"/\"+t+(n?\"/gid/\"+n:\"/\")"
+  },
+  {
+    "board": "commerce",
+    "name": "postGoodsList",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"goods/multi/\"+e+\"/show-window/\"+t"
+  },
+  {
+    "board": "commerce",
+    "name": "postGoodsListByGameType",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"goods/\"+e+\"/\"+t+\"/show-window/\"+n"
+  },
+  {
+    "board": "commerce",
+    "name": "postHotItemApply",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"promotion-banner/hot_item/apply\""
+  },
+  {
+    "board": "commerce",
+    "name": "postRecharge",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"bills/create\""
+  },
+  {
+    "board": "commerce",
+    "name": "postUseCoupon",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"promotion-coupon/use_promotion_coupons/\""
+  },
+  {
+    "board": "commerce",
+    "name": "promotionCanApply",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"promotion-banner/\"+e+\"/can_apply/\""
+  },
+  {
+    "board": "commerce",
+    "name": "promotionCanAuction",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"promotion-banner/\"+e+\"/can_auction/\""
+  },
+  {
+    "board": "commerce",
+    "name": "promotionPositionApply",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"promotion-banner/apply/\""
+  },
+  {
+    "board": "commerce",
+    "name": "promotionPositionDetail",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"promotion-banner/applications/\""
+  },
+  {
+    "board": "commerce",
+    "name": "putIncomesAppeal",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"incomes/\"+e+\"/appeal\""
+  },
+  {
+    "board": "commerce",
+    "name": "putIncomesApply",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"incomes/apply\""
+  },
+  {
+    "board": "commerce",
+    "name": "putIncomesExpress",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"incomes/\"+e+\"/upload_express_id\""
+  },
+  {
+    "board": "commerce",
+    "name": "refundDeposit",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"promotion-banner/refund-deposit/\""
+  },
+  {
+    "board": "commerce",
+    "name": "sendBatchGiftPayCode",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"batch-gift/orders/\"+e+\"/send-code\""
+  },
+  {
+    "board": "commerce",
+    "name": "signUpActivity",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"incentive_fund/sign_up_activity/\"+e"
+  },
+  {
+    "board": "commerce",
+    "name": "sortGroup",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"goods/multi/\"+e+\"/groups/\""
+  },
+  {
+    "board": "commerce",
+    "name": "sortGroupByGameType",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"goods/\"+e+\"/\"+t+\"/groups/\""
+  },
+  {
+    "board": "commerce",
+    "name": "submitActivityItem",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"incentive_fund/submit_activity_item/\"+e"
+  },
+  {
+    "board": "commerce",
+    "name": "updateApplyRecord",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"promotion-banner/apply/modify/\"+e"
+  },
+  {
+    "board": "commerce",
+    "name": "updateHotItemApply",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"promotion-banner/hot_item/apply/modify/\"+e"
+  },
+  {
+    "board": "commerce",
+    "name": "updateServerActivity",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"activities/game_gift_activities/\"+e+\"/applies/\"+t+\"/update\""
+  },
+  {
+    "board": "content",
+    "name": "addContentItem",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"resource/component/upload\""
+  },
+  {
+    "board": "content",
+    "name": "addRelate",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"collection/\"+e+\"/add_relate\""
+  },
+  {
+    "board": "content",
+    "name": "applyUrgent",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/urgent-admin\""
+  },
+  {
+    "board": "content",
+    "name": "cancelRelate",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"collection/\"+e+\"/cancel_relate\""
+  },
+  {
+    "board": "content",
+    "name": "changeCombineStatus",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"resource/combine/pack/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "changeContentStatus",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"resource/component/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "changeItemStatus",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/\"+n"
+  },
+  {
+    "board": "content",
+    "name": "changeSuitStatus",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"items/persona-suit/pe/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "commentReply",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"/items/comment/pe/\"+e+\"/reply\""
+  },
+  {
+    "board": "content",
+    "name": "createCombine",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"resource/combine/pack/create\""
+  },
+  {
+    "board": "content",
+    "name": "deleteCollection",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"collection/\"+e+\"/delete\""
+  },
+  {
+    "board": "content",
+    "name": "deleteItem",
+    "method": "DELETE",
+    "methodVerified": false,
+    "methodLabel": "DELETE*",
+    "expression": "\"items/categories/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "feedbackReply",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"items/feedback/pe/\"+e+\"/reply\""
+  },
+  {
+    "board": "content",
+    "name": "getAchievementPermission",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/achievement_permit/ \""
+  },
+  {
+    "board": "content",
+    "name": "getAdvDailyLimit",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/item-advertisement/pe/daily-limit\""
+  },
+  {
+    "board": "content",
+    "name": "getApplyContent",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"items/categories/\"+e+\"/\""
+  },
+  {
+    "board": "content",
+    "name": "getCategory",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"items/categories/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "getCollectionDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"collection/\"+e"
+  },
+  {
+    "board": "content",
+    "name": "getCollectionList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"collection\""
+  },
+  {
+    "board": "content",
+    "name": "getCollectionRelateList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/pe/collection/\"+e"
+  },
+  {
+    "board": "content",
+    "name": "getCollectionSwith",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"pe_collection_switch\""
+  },
+  {
+    "board": "content",
+    "name": "getCombineDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"resource/combine/pack/\"+e"
+  },
+  {
+    "board": "content",
+    "name": "getCombineList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"resource/combine/pack/\""
+  },
+  {
+    "board": "content",
+    "name": "getComboFeedback",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"resource/combine/pack/\"+e+\"/feedback\""
+  },
+  {
+    "board": "content",
+    "name": "getCommentsList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/comment/pe/\""
+  },
+  {
+    "board": "content",
+    "name": "getCommercialList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/\"+n+\"/\""
+  },
+  {
+    "board": "content",
+    "name": "getContentDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"resource/component/\"+e+\"/detail\""
+  },
+  {
+    "board": "content",
+    "name": "getContentList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"resource/component/get_list\""
+  },
+  {
+    "board": "content",
+    "name": "getCraftsAvailableSubjects",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"crafts/available_subjects/\""
+  },
+  {
+    "board": "content",
+    "name": "getCraftsPlans",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"crafts/plans/\"+e"
+  },
+  {
+    "board": "content",
+    "name": "getCraftsPlansList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"crafts/plans/\""
+  },
+  {
+    "board": "content",
+    "name": "getCurrentSubject",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"crafts/current_subject\""
+  },
+  {
+    "board": "content",
+    "name": "getFeedbackList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/feedback/pe/\""
+  },
+  {
+    "board": "content",
+    "name": "getFeedbackLogFile",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"items/feedback/pe/\"+e+\"/log_file_download\""
+  },
+  {
+    "board": "content",
+    "name": "getFeedbacks",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/feedbacks/\""
+  },
+  {
+    "board": "content",
+    "name": "getGlobalPermission",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"/items/global_developer_configs\""
+  },
+  {
+    "board": "content",
+    "name": "getIncomesList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/incomes/\""
+  },
+  {
+    "board": "content",
+    "name": "getIPInfo",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/\"+t+\"/\"+e+\"/ip_info\""
+  },
+  {
+    "board": "content",
+    "name": "getItemGuide",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/guide/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "getJavaPermission",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/java_permit/\""
+  },
+  {
+    "board": "content",
+    "name": "getLobbyIncomesList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/pe/\"+t+\"/\"+e+\"/\""
+  },
+  {
+    "board": "content",
+    "name": "getLotteryList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/pe/lotteries/\""
+  },
+  {
+    "board": "content",
+    "name": "getMcConstants",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"items/mc_consts/\""
+  },
+  {
+    "board": "content",
+    "name": "getOfficialLinkage",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/pe/get_joint_activity\""
+  },
+  {
+    "board": "content",
+    "name": "getOrderDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/get_order/\"+n+\"/\""
+  },
+  {
+    "board": "content",
+    "name": "getPersonaList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/persona-suit/pe/\""
+  },
+  {
+    "board": "content",
+    "name": "getPersonaSuit",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/persona-suit/pe/\"+e"
+  },
+  {
+    "board": "content",
+    "name": "getPETagList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"item-tag/\""
+  },
+  {
+    "board": "content",
+    "name": "getPremiumApplication",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/\"+e+\"/premium_application/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "getQueueLength",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/machine_check_queue_length/\""
+  },
+  {
+    "board": "content",
+    "name": "getRequirements",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/\"+e+\"/requirements\""
+  },
+  {
+    "board": "content",
+    "name": "getReviewFeedback",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/feedback\""
+  },
+  {
+    "board": "content",
+    "name": "getSignByGameType",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/get_sign\""
+  },
+  {
+    "board": "content",
+    "name": "getTableList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"items/categories/\"+e+\"/\""
+  },
+  {
+    "board": "content",
+    "name": "getTutorial",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"items/tutorial/\""
+  },
+  {
+    "board": "content",
+    "name": "itemPerfReviewPassApply",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"items/apply-exempt-perf-review\""
+  },
+  {
+    "board": "content",
+    "name": "itemPerfServiceApply",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"items/performance_service/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "operateCollection",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"collection/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "operateCollectionComp",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"collection/\"+e+\"/op_item/\"+t+\"/\"+n"
+  },
+  {
+    "board": "content",
+    "name": "postCandidates",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"items/persona-suit/pe/candidates\""
+  },
+  {
+    "board": "content",
+    "name": "postCategory",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"items/categories/\"+e+\"/\"+(t?t+\"/update\":\"upload\")"
+  },
+  {
+    "board": "content",
+    "name": "postCollectionCreate",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"collection/create\""
+  },
+  {
+    "board": "content",
+    "name": "postCommercial",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/\"+n+\"/\"+i"
+  },
+  {
+    "board": "content",
+    "name": "postCraftsPlans",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"crafts/plans/\"+(e||\"create\")"
+  },
+  {
+    "board": "content",
+    "name": "postFlashSaleApply",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"items/apply_flashsale\""
+  },
+  {
+    "board": "content",
+    "name": "postFlashSaleHistory",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"items/apply_flashsale_history\""
+  },
+  {
+    "board": "content",
+    "name": "postFlashSaleNum",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"items/apply_flashsale_num\""
+  },
+  {
+    "board": "content",
+    "name": "postItemCopy",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"/items/categories/\"+e+\"/copy\""
+  },
+  {
+    "board": "content",
+    "name": "postItemGuide",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"items/guide/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "postItemPrice",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/change_price\""
+  },
+  {
+    "board": "content",
+    "name": "postlobbyConfig",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"items/categories/pe/\"+e+\"/lobby_set_op_config\""
+  },
+  {
+    "board": "content",
+    "name": "postPersonaSuit",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"items/persona-suit/pe/\"+(e?e+\"/update\":\"upload\")"
+  },
+  {
+    "board": "content",
+    "name": "postPlayPlanByIds",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"items/batch-add-play-plan/\""
+  },
+  {
+    "board": "content",
+    "name": "postStorageKey",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"items/categories/pe/\"+e+\"/\"+t+\"/lobby_op_sort_key\""
+  },
+  {
+    "board": "content",
+    "name": "putCombineToUnion",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"resource/combine/pack/trans_union_pack/\"+e"
+  },
+  {
+    "board": "content",
+    "name": "putComboExemptReview",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"resource/combine/pack/\"+e+\"/exempt_review\""
+  },
+  {
+    "board": "content",
+    "name": "putCraftsPlansReview",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"crafts/plans/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "putExemptReview",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"items/categories/\"+t+\"/\"+e+\"/exempt_review\""
+  },
+  {
+    "board": "content",
+    "name": "putMulti",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"items/categories/multi/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "putMultiSwitch",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/switch\""
+  },
+  {
+    "board": "content",
+    "name": "putOwnerUnion",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"resource/combine/pack/union_owner/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "putPartnerUnion",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"resource/combine/pack/union_partner/\"+e+\"/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "putRefreshUnionToken",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"resource/combine/pack/refresh_union_pack_token/\"+e"
+  },
+  {
+    "board": "content",
+    "name": "putServerKey",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"items/categories/pe_multi/\"+e+\"/update_public_key\""
+  },
+  {
+    "board": "content",
+    "name": "resetSignByGameType",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/reset_sign\""
+  },
+  {
+    "board": "content",
+    "name": "searchSuitSubs",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"items/categories/pe/search-by-ids\""
+  },
+  {
+    "board": "content",
+    "name": "submitPremiumApplication",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"items/categories/\"+e+\"/premium_application/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "updateCollectionCreate",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"collection/\"+e+\"/update\""
+  },
+  {
+    "board": "content",
+    "name": "updateCombine",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"resource/combine/pack/\"+e+\"/update\""
+  },
+  {
+    "board": "content",
+    "name": "updateContentItem",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"resource/component/\"+e+\"/update\""
+  },
+  {
+    "board": "content",
+    "name": "updatePremiumApplication",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"items/categories/\"+e+\"/premium_application/\"+t"
+  },
+  {
+    "board": "content",
+    "name": "updatePublicKey",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"items/categories/\"+e+\"/\"+t+\"/update_public_key\""
+  },
+  {
+    "board": "files",
+    "name": "getFilepick",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST（上传目标）",
+    "expression": "e ? \"https://pfp.ps.netease.com/x19s/file/new/\" : \"//fp.ps.netease.com/x19/file/new/\""
+  },
+  {
+    "board": "files",
+    "name": "getFilepickToken",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"filepicker/tmp_file_token\""
+  },
+  {
+    "board": "files",
+    "name": "getFpToken",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET（store 调用）",
+    "expression": "\"filepicker/file_token\""
+  },
+  {
+    "board": "files",
+    "name": "getPrivate",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"filepicker/secure-link?link=\"+e"
+  },
+  {
+    "board": "files",
+    "name": "getWikiMod",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"https://api.mcmod.cn/netease/json/mod/getModAdvanced/\""
+  },
+  {
+    "board": "hosting",
+    "name": "addServerIp",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"server_white_list/add_white_list\""
+  },
+  {
+    "board": "hosting",
+    "name": "applyConsole",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"dbs/\"+e+\"/apply_console\""
+  },
+  {
+    "board": "hosting",
+    "name": "changePeApplicationStatus",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"applications/\"+e+\"/\"+t"
+  },
+  {
+    "board": "hosting",
+    "name": "copyToWorlds",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"servers/\"+e+\"/cross-world-copy/\"+t"
+  },
+  {
+    "board": "hosting",
+    "name": "deleteApply",
+    "method": "DELETE",
+    "methodVerified": false,
+    "methodLabel": "DELETE*",
+    "expression": "\"machine/delete_machine_apply/\"+e+\"/\""
+  },
+  {
+    "board": "hosting",
+    "name": "deleteWorld",
+    "method": "DELETE",
+    "methodVerified": false,
+    "methodLabel": "DELETE*",
+    "expression": "\"servers/\"+e+\"/world/\"+t"
+  },
+  {
+    "board": "hosting",
+    "name": "deleteWorldGroup",
+    "method": "DELETE",
+    "methodVerified": false,
+    "methodLabel": "DELETE*",
+    "expression": "\"/servers/\"+e+\"/groups/\"+t"
+  },
+  {
+    "board": "hosting",
+    "name": "getApply",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"machine/categories/\"+e+\"/get_machine_apply/\"+t+\"/\""
+  },
+  {
+    "board": "hosting",
+    "name": "getAuthInfo",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"servers/auth_info\""
+  },
+  {
+    "board": "hosting",
+    "name": "getCloudServerSpecs",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"machine/cloud_server_specs\""
+  },
+  {
+    "board": "hosting",
+    "name": "getCommands",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"servers/\"+e+\"/world/\"+t+\"/console/commands/\""
+  },
+  {
+    "board": "hosting",
+    "name": "getConsole",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"servers/\"+e+\"/world/\"+t+\"/console\""
+  },
+  {
+    "board": "hosting",
+    "name": "getConsoleUrl",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"dbs/\"+e+\"/navicat-tunnel-url\""
+  },
+  {
+    "board": "hosting",
+    "name": "getDbTable",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"dbs/\"+e+\"/databases/\"+t+\"/tables/\"+n"
+  },
+  {
+    "board": "hosting",
+    "name": "getDeleteWorldAuthcode",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"servers/\"+e+\"/world/\"+t+\"/delete-authcode\""
+  },
+  {
+    "board": "hosting",
+    "name": "getDownloadKey",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"servers/download_key\""
+  },
+  {
+    "board": "hosting",
+    "name": "getLocalIp",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"server_white_list/get_ip_info\""
+  },
+  {
+    "board": "hosting",
+    "name": "getMachineConfig",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"machine/rental_config\""
+  },
+  {
+    "board": "hosting",
+    "name": "getMainWorld",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"servers/\"+e+\"/main-world\""
+  },
+  {
+    "board": "hosting",
+    "name": "getMenus",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"servers/\"+e+\"/menu\""
+  },
+  {
+    "board": "hosting",
+    "name": "getMiniMachine",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"applications/categories/get_mini_machine/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "getPeServerApplications",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"applications/\""
+  },
+  {
+    "board": "hosting",
+    "name": "getPeServerApplicationServerInfo",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"applications/server_info\""
+  },
+  {
+    "board": "hosting",
+    "name": "getPublicKey",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"machine/categories/\"+e+\"/\"+t+\"/public_key\""
+  },
+  {
+    "board": "hosting",
+    "name": "getServerDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"machine/categories/\"+e+\"/get_machine_info/\"+t"
+  },
+  {
+    "board": "hosting",
+    "name": "getServeRentList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"machine/rental_machine_order/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "getServerIpList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"server_white_list/get_white_list\""
+  },
+  {
+    "board": "hosting",
+    "name": "getServers",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"servers/\""
+  },
+  {
+    "board": "hosting",
+    "name": "getServersChargeInfo",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"servers/charge_info\""
+  },
+  {
+    "board": "hosting",
+    "name": "getServersResources",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"servers/resources/\""
+  },
+  {
+    "board": "hosting",
+    "name": "getServerUsage",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"machine/categories/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "getServerUseData",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"machine/categories/\"+e+\"/get_usage\""
+  },
+  {
+    "board": "hosting",
+    "name": "getWorlds",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"servers/\"+e+\"/world/\""
+  },
+  {
+    "board": "hosting",
+    "name": "netServerReviewDateInfo",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"applications/review_date_info\""
+  },
+  {
+    "board": "hosting",
+    "name": "postApplyMachine",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"machine/categories/\"+e+\"/apply_machine/\"+t"
+  },
+  {
+    "board": "hosting",
+    "name": "postChangePCApplications",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"applications/pc/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "postChangeThirdPartyApplications",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"applications/third-party/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "postCloneWorld",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"servers/\"+e+\"/world/\"+t+\"/clone\""
+  },
+  {
+    "board": "hosting",
+    "name": "postConsole",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"servers/\"+e+\"/world/\"+t+\"/console\""
+  },
+  {
+    "board": "hosting",
+    "name": "postCreateApplications",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"applications/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "postCreatePCApplications",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"applications/create-pc\""
+  },
+  {
+    "board": "hosting",
+    "name": "postCreatThirdPartyApplications",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"applications/create-third-party\""
+  },
+  {
+    "board": "hosting",
+    "name": "postMachineRefund",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"machine/refund_rental_machine/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "postMachineRent",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"machine/rental_bill/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "postMachineRentDefer",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"/machine/renewal_rental_machine/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "postPeApplication",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"applications/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "postScheduledJobs",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"servers/\"+e+\"/world/\"+t+\"/scheduled-jobs/\""
+  },
+  {
+    "board": "hosting",
+    "name": "postServersCreate",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"servers/create\""
+  },
+  {
+    "board": "hosting",
+    "name": "postSubsession",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"servers/\"+e+\"/subsession\""
+  },
+  {
+    "board": "hosting",
+    "name": "postWorld",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"servers/\"+e+\"/world/\""
+  },
+  {
+    "board": "hosting",
+    "name": "postWorldGroup",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"/servers/\"+e+\"/groups/\""
+  },
+  {
+    "board": "hosting",
+    "name": "putAppeal",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"machine/categories/\"+e+\"/machine_argue/\"+t+\"/\"+n"
+  },
+  {
+    "board": "hosting",
+    "name": "putCancelReturn",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"machine/categories/delete_recover_machine/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "putMainWorld",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"servers/\"+e+\"/main-world\""
+  },
+  {
+    "board": "hosting",
+    "name": "putServer",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"servers/\"+e+\"/item_id\""
+  },
+  {
+    "board": "hosting",
+    "name": "putServersCancel",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"servers/\"+e+\"/cancel\""
+  },
+  {
+    "board": "hosting",
+    "name": "putServersChange",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"servers/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "putServerstate",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"servers/\"+e+\"/world/\"+t+\"/server-state\""
+  },
+  {
+    "board": "hosting",
+    "name": "putToReturn",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"machine/categories/recover_machine/\"+e"
+  },
+  {
+    "board": "hosting",
+    "name": "putWorldAlias",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"servers/\"+e+\"/world/\"+t+\"/alias\""
+  },
+  {
+    "board": "hosting",
+    "name": "putWorldGroup",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"servers/\"+e+\"/world/\"+t+\"/group_id\""
+  },
+  {
+    "board": "hosting",
+    "name": "removeServerIp",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"server_white_list/remove_white_list\""
+  },
+  {
+    "board": "identity",
+    "name": "addMember",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"members/add\""
+  },
+  {
+    "board": "identity",
+    "name": "applyEnterpriseChange",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"users/enterprise-change/apply\""
+  },
+  {
+    "board": "identity",
+    "name": "applyIndividualChange",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"users/individual-change/apply\""
+  },
+  {
+    "board": "identity",
+    "name": "AuctionAgreement",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"users/read_agreement\""
+  },
+  {
+    "board": "identity",
+    "name": "cancelEnterpriseChange",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"users/enterprise-change/apply/\"+e+\"/cancel\""
+  },
+  {
+    "board": "identity",
+    "name": "cancelIndividualChange",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"users/individual-change/apply/\"+e+\"/cancel\""
+  },
+  {
+    "board": "identity",
+    "name": "deleteBindGameAccount",
+    "method": "DELETE",
+    "methodVerified": false,
+    "methodLabel": "DELETE*",
+    "expression": "\"users/unbind\""
+  },
+  {
+    "board": "identity",
+    "name": "deleteMember",
+    "method": "DELETE",
+    "methodVerified": false,
+    "methodLabel": "DELETE*",
+    "expression": "\"members/\"+e"
+  },
+  {
+    "board": "identity",
+    "name": "downloadEnterpriseChangeTemplate",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"users/enterprise-change/template\""
+  },
+  {
+    "board": "identity",
+    "name": "downloadIndividualChangeTemplate",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"users/individual-change/template\""
+  },
+  {
+    "board": "identity",
+    "name": "getAgreement",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"users/agreement\""
+  },
+  {
+    "board": "identity",
+    "name": "getAuthcode",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/register/authcode\""
+  },
+  {
+    "board": "identity",
+    "name": "getChecknickname",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/register/check_nickname\""
+  },
+  {
+    "board": "identity",
+    "name": "getDownload",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/get/download/\"+e"
+  },
+  {
+    "board": "identity",
+    "name": "getEmailAuthcode",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/oversea/send-mail-code\""
+  },
+  {
+    "board": "identity",
+    "name": "getEnterpriseChangeApply",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/enterprise-change/apply/\""
+  },
+  {
+    "board": "identity",
+    "name": "getIncomeInfo2",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/update-income-info/apply\""
+  },
+  {
+    "board": "identity",
+    "name": "getIndividualChangeApply",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/individual-change/apply/\""
+  },
+  {
+    "board": "identity",
+    "name": "getJudgeToken",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/oversea/verify_register_token\""
+  },
+  {
+    "board": "identity",
+    "name": "getLogoffInfo",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/logoff_info\""
+  },
+  {
+    "board": "identity",
+    "name": "getMembers",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"members/\""
+  },
+  {
+    "board": "identity",
+    "name": "getPeVersion",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/get/download-version\""
+  },
+  {
+    "board": "identity",
+    "name": "getPrivateEmailList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"private-email/list\""
+  },
+  {
+    "board": "identity",
+    "name": "getRegisterInfo",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"/users/get-register-info \""
+  },
+  {
+    "board": "identity",
+    "name": "getUserAuthInfo",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/author_info\""
+  },
+  {
+    "board": "identity",
+    "name": "getUserInfo",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"users/me\""
+  },
+  {
+    "board": "identity",
+    "name": "getUserLogoffAuthCode",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/authcode\""
+  },
+  {
+    "board": "identity",
+    "name": "getUserTypeApply",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"users/enterprise-apply/user_type_modify\""
+  },
+  {
+    "board": "identity",
+    "name": "postAgreementReaded",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"users/read_agreement\""
+  },
+  {
+    "board": "identity",
+    "name": "postAgreementView",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"users/view_agreement\""
+  },
+  {
+    "board": "identity",
+    "name": "postApplyTestMoney",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/apply_test_money\""
+  },
+  {
+    "board": "identity",
+    "name": "postBindGameAccount",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/bind\""
+  },
+  {
+    "board": "identity",
+    "name": "postCompanyTax",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/check_company_tax\\n      \""
+  },
+  {
+    "board": "identity",
+    "name": "postEnterpriseApply",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/enterprise-apply\""
+  },
+  {
+    "board": "identity",
+    "name": "postIncomeInfo",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/update-income-info\""
+  },
+  {
+    "board": "identity",
+    "name": "postIncomeInfo2",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/update-income-info/apply\""
+  },
+  {
+    "board": "identity",
+    "name": "postPrepareAuth",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/register-detail\""
+  },
+  {
+    "board": "identity",
+    "name": "postPrepareUpAuth",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/uploader/register-detail\""
+  },
+  {
+    "board": "identity",
+    "name": "postPrivateEmailBind",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"private-email/bind\""
+  },
+  {
+    "board": "identity",
+    "name": "postPrivateEmailSendVerifyCode",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"private-email/send-verify-code\""
+  },
+  {
+    "board": "identity",
+    "name": "postPrivateEmailUnbind",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"private-email/unbind\""
+  },
+  {
+    "board": "identity",
+    "name": "postRegister",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/pre-register\""
+  },
+  {
+    "board": "identity",
+    "name": "postRegisterOversea",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/oversea/register\""
+  },
+  {
+    "board": "identity",
+    "name": "postReRegister",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/re-register\""
+  },
+  {
+    "board": "identity",
+    "name": "postReRegisterOversea",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/oversea/modify-info\""
+  },
+  {
+    "board": "identity",
+    "name": "postSubAccountAuthInfo",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"members/real_name_info_auth\""
+  },
+  {
+    "board": "identity",
+    "name": "postUpdateAuthorInfo",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/update_author_info\""
+  },
+  {
+    "board": "identity",
+    "name": "postUpdateCdkCode",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/uploader/set_cdk_code\""
+  },
+  {
+    "board": "identity",
+    "name": "postUpdateMobile",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/update_mobile\""
+  },
+  {
+    "board": "identity",
+    "name": "postUpdateQQ",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/update_qq\""
+  },
+  {
+    "board": "identity",
+    "name": "postUpdateUserInfo",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/update_info\""
+  },
+  {
+    "board": "identity",
+    "name": "postUploaderRegister",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/uploader/pre-register\""
+  },
+  {
+    "board": "identity",
+    "name": "postUploaderReRegister",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/uploader/re-register\""
+  },
+  {
+    "board": "identity",
+    "name": "postUserLogin",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/login\""
+  },
+  {
+    "board": "identity",
+    "name": "postUserLoginOversea",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/oversea/login_check\""
+  },
+  {
+    "board": "identity",
+    "name": "postUserLogoff",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/logoff\""
+  },
+  {
+    "board": "identity",
+    "name": "postUserLogoffValidation",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/logoff/validation\""
+  },
+  {
+    "board": "identity",
+    "name": "postUserLogout",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/logout\""
+  },
+  {
+    "board": "identity",
+    "name": "postUserTypeApply",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"users/enterprise-apply/user_type_modify\""
+  },
+  {
+    "board": "identity",
+    "name": "putSubAccountAuth",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"members/\"+e+\"/auth_apply\""
+  },
+  {
+    "board": "identity",
+    "name": "putSubAuthCode",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"members/send_auth_code\""
+  },
+  {
+    "board": "identity",
+    "name": "putUserType",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"users/enterprise-apply/user_type_modify/\"+e+\"/cancel\""
+  },
+  {
+    "board": "identity",
+    "name": "putWithholdAuthFile",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"users/update_withhold_authorization\""
+  },
+  {
+    "board": "identity",
+    "name": "searchMembers",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"members/search\""
+  },
+  {
+    "board": "identity",
+    "name": "setBetaLoginPermission",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"members/\"+e+\"/set_beta_login_permission\""
+  },
+  {
+    "board": "identity",
+    "name": "setCoreSwitch",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"users/self_core_developer\""
+  },
+  {
+    "board": "identity",
+    "name": "setMemberPermission",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"members/\"+e+\"/set_permission\""
+  },
+  {
+    "board": "identity",
+    "name": "setMemberRole",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"members/\"+e+\"/\"+t"
+  },
+  {
+    "board": "jobs",
+    "name": "cancelOverseasReview",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"international/developer/ms_item/\"+e+\"/cancel_review\""
+  },
+  {
+    "board": "jobs",
+    "name": "getAgreements",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"jobs/job_agreement_list/\""
+  },
+  {
+    "board": "jobs",
+    "name": "getJobAllCount",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"uploader/job/all_counts\""
+  },
+  {
+    "board": "jobs",
+    "name": "getJobDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"jobs/\"+e"
+  },
+  {
+    "board": "jobs",
+    "name": "getJobList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"jobs/job_list\""
+  },
+  {
+    "board": "jobs",
+    "name": "getJobWantedList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"uploader/job/wanted_list\""
+  },
+  {
+    "board": "jobs",
+    "name": "getJobWhiteList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"jobs/permission/\""
+  },
+  {
+    "board": "jobs",
+    "name": "getMSReviewDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"international/developer/ms_item/\"+e+\"/get_ms_review_report\""
+  },
+  {
+    "board": "jobs",
+    "name": "getOverseasList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"international/developer/ms_item_list/\""
+  },
+  {
+    "board": "jobs",
+    "name": "getOverseasOptions",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"international/developer/ms_item/get_default_model/\""
+  },
+  {
+    "board": "jobs",
+    "name": "getOverseasRowDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"international/developer/ms_item/\"+e+\"/detail\""
+  },
+  {
+    "board": "jobs",
+    "name": "getUploaderIncome",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"uploader/income\""
+  },
+  {
+    "board": "jobs",
+    "name": "getUploaderIncomesDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"uploader/income/\"+e"
+  },
+  {
+    "board": "jobs",
+    "name": "getUploaderIncomesList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"uploader/job/\"+e+\"/incomes\""
+  },
+  {
+    "board": "jobs",
+    "name": "getUploaderJobList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"uploader/job/job_list\""
+  },
+  {
+    "board": "jobs",
+    "name": "getValidatorFileList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"international/developer/validator_files/\""
+  },
+  {
+    "board": "jobs",
+    "name": "getValidatorFileRes",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"international/developer/get_validator_res/\"+e"
+  },
+  {
+    "board": "jobs",
+    "name": "postAdoptJob",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"jobs/adopt/\"+e+\"/\"+t"
+  },
+  {
+    "board": "jobs",
+    "name": "postClaimJob",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"uploader/job/claim/\"+e"
+  },
+  {
+    "board": "jobs",
+    "name": "postCreateJob",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"jobs/create_job\""
+  },
+  {
+    "board": "jobs",
+    "name": "postOverseasWork",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"international/developer/ms_item/upload\""
+  },
+  {
+    "board": "jobs",
+    "name": "putJobAppeal",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"jobs/appeal/\"+e"
+  },
+  {
+    "board": "jobs",
+    "name": "putOverseasOnline",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"international/developer/ms_item/\"+e+\"/online\\n    \""
+  },
+  {
+    "board": "jobs",
+    "name": "putOverseasReview",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"international/developer/ms_item/\"+e+\"/apply_review\""
+  },
+  {
+    "board": "jobs",
+    "name": "putOverseasWork",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"international/developer/ms_item/\"+e+\"/update\""
+  },
+  {
+    "board": "jobs",
+    "name": "putUpIncomesAppeal",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"uploader/income/\"+e+\"/appeal\""
+  },
+  {
+    "board": "jobs",
+    "name": "putUpIncomesApply",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"uploader/income/apply\""
+  },
+  {
+    "board": "jobs",
+    "name": "putUpIncomesExpress",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"uploader/income/\"+e+\"/upload_express_id\""
+  },
+  {
+    "board": "jobs",
+    "name": "putUploaderJobAppeal",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"uploader/job/appeal/\"+e"
+  },
+  {
+    "board": "jobs",
+    "name": "putUploadRecord",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"international/developer/upload_validator_file/\""
+  },
+  {
+    "board": "jobs",
+    "name": "putValidatPack",
+    "method": "PUT",
+    "methodVerified": false,
+    "methodLabel": "PUT*",
+    "expression": "\"international/developer/ms_item/\"+e+\"/validator\""
+  },
+  {
+    "board": "jobs",
+    "name": "updateAgrtJobStatus",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"jobs/update_agreement_job_status/\"+e+\"/\"+t"
+  },
+  {
+    "board": "jobs",
+    "name": "updateJobInfo",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"jobs/update_job/\"+e"
+  },
+  {
+    "board": "jobs",
+    "name": "updateJobStatus",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"jobs/update_job_status/\"+e+\"/\"+t"
+  },
+  {
+    "board": "operations",
+    "name": "continueFeedback",
+    "method": "PUT",
+    "methodVerified": true,
+    "methodLabel": "PUT",
+    "expression": "\"developer/feedback/\"+e+\"/continue_feedback\""
+  },
+  {
+    "board": "operations",
+    "name": "deleteMail",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"mailbox/delete_many/\""
+  },
+  {
+    "board": "operations",
+    "name": "getAgainstCheat",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"setting/custom/?name=anti_cheat_doc\""
+  },
+  {
+    "board": "operations",
+    "name": "getBgBlackSwitch",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"setting/bg_black_switch/\""
+  },
+  {
+    "board": "operations",
+    "name": "getCommonConfig",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"setting/common/?name=\"+e"
+  },
+  {
+    "board": "operations",
+    "name": "getContributionNetGameRank",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"new_level/contribution_rank/netgame/\""
+  },
+  {
+    "board": "operations",
+    "name": "getContributionRank",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"new_level/contribution_rank/\""
+  },
+  {
+    "board": "operations",
+    "name": "getDay_summary",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis/day_summary/\""
+  },
+  {
+    "board": "operations",
+    "name": "getDayAnalysis",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis\"+e+\"day_detail/\""
+  },
+  {
+    "board": "operations",
+    "name": "getDaySumAnalysis",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis\"+e+\"day_aggregation/\""
+  },
+  {
+    "board": "operations",
+    "name": "getDayTopN",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis\"+e+\"day_top_N/\""
+  },
+  {
+    "board": "operations",
+    "name": "getDeveloper",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"developer\""
+  },
+  {
+    "board": "operations",
+    "name": "getDeveloperInfo",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"admin/user/\"+e"
+  },
+  {
+    "board": "operations",
+    "name": "getDeveloperInfoChangeSetting",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"setting/common/?name=developer_info_change_setting\""
+  },
+  {
+    "board": "operations",
+    "name": "getFansData",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis\"+e"
+  },
+  {
+    "board": "operations",
+    "name": "getFeedbackRecord",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"/developer/feedback/\"+e+\"/get_history\""
+  },
+  {
+    "board": "operations",
+    "name": "getFlowDayAnalysis",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis/flow_day_detail/\""
+  },
+  {
+    "board": "operations",
+    "name": "getFlowDaySumAnalysis",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis/flow_day_aggregation/\""
+  },
+  {
+    "board": "operations",
+    "name": "getGuideDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"/setting/international_guide/\"+e+\"/detail\""
+  },
+  {
+    "board": "operations",
+    "name": "getImageConfig",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"others/load-image-config\""
+  },
+  {
+    "board": "operations",
+    "name": "getIssues",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"issues/\""
+  },
+  {
+    "board": "operations",
+    "name": "getItemHotWeekRank",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"square/us_hot_item_week_rank/\""
+  },
+  {
+    "board": "operations",
+    "name": "getMailDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"mailbox/\"+e"
+  },
+  {
+    "board": "operations",
+    "name": "getMailList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"mailbox/\""
+  },
+  {
+    "board": "operations",
+    "name": "getMailNewCount",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"mailbox/unread/count\""
+  },
+  {
+    "board": "operations",
+    "name": "getMonthAnalysis",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis\"+e+\"month_detail/\""
+  },
+  {
+    "board": "operations",
+    "name": "getNewIssues",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"new_issue/\""
+  },
+  {
+    "board": "operations",
+    "name": "getNewLevelSetting",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"new_level/settings/\""
+  },
+  {
+    "board": "operations",
+    "name": "getOverseasGuideList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"setting/international_guides/\""
+  },
+  {
+    "board": "operations",
+    "name": "getOwnLevel",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"new_level/\""
+  },
+  {
+    "board": "operations",
+    "name": "getPEPerformance",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis/vega_data/\""
+  },
+  {
+    "board": "operations",
+    "name": "getRankList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"square/rank_list/\""
+  },
+  {
+    "board": "operations",
+    "name": "getRankList_us",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"square/us_rank_list/\""
+  },
+  {
+    "board": "operations",
+    "name": "getRankListInfo",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"square/rank_list_item_info/\""
+  },
+  {
+    "board": "operations",
+    "name": "getRedSpotCnt",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"others/red-spots\""
+  },
+  {
+    "board": "operations",
+    "name": "getRefundDayAnalysis",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis/refund_data/day_detail/\""
+  },
+  {
+    "board": "operations",
+    "name": "getRefundDayList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis/day_detail/\""
+  },
+  {
+    "board": "operations",
+    "name": "getRefundList",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis/refund_reason/\""
+  },
+  {
+    "board": "operations",
+    "name": "getRuleBreak",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"new_level/rule_break/\""
+  },
+  {
+    "board": "operations",
+    "name": "getShowDataAnalysis",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis/is_show/\""
+  },
+  {
+    "board": "operations",
+    "name": "getSquareAnalysis",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis/overview/\""
+  },
+  {
+    "board": "operations",
+    "name": "getSquareData",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"square/content/\""
+  },
+  {
+    "board": "operations",
+    "name": "getSquareNews",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"square/news/\""
+  },
+  {
+    "board": "operations",
+    "name": "getStudioDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"developer/feedback/get_detail/\""
+  },
+  {
+    "board": "operations",
+    "name": "getWishlistDayDetail",
+    "method": "GET",
+    "methodVerified": false,
+    "methodLabel": "GET*",
+    "expression": "\"data_analysis/wishlist/day_detail/\""
+  },
+  {
+    "board": "operations",
+    "name": "postComMatainList",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"mailbox/get_maintain_items\""
+  },
+  {
+    "board": "operations",
+    "name": "postFeedBack",
+    "method": "POST",
+    "methodVerified": false,
+    "methodLabel": "POST*",
+    "expression": "\"developer/feedback/add_feedback/\""
+  },
+  {
+    "board": "operations",
+    "name": "readMail",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"mailbox/read_mail/\""
+  },
+  {
+    "board": "operations",
+    "name": "readSportRemove",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"others/red-spots-remove\""
+  },
+  {
+    "board": "operations",
+    "name": "recordMailRead",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"mailbox/record_mail_read/\""
+  },
+  {
+    "board": "operations",
+    "name": "salog",
+    "method": "POST",
+    "methodVerified": true,
+    "methodLabel": "POST",
+    "expression": "\"salog/\""
+  },
+  {
+    "board": "operations",
+    "name": "showNewIssues",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"new_issue/show_new_version/\""
+  },
+  {
+    "board": "operations",
+    "name": "updateFeedbackInfo",
+    "method": null,
+    "methodVerified": false,
+    "methodLabel": "?",
+    "expression": "\"developer/feedback/update/\"+e"
+  },
+  {
+    "board": "content",
+    "name": "getAdvPlanList",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"items/adv_plan\""
+  },
+  {
+    "board": "commerce",
+    "name": "getAdvIncomesList",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"adv/item_income_list\""
+  }
+]

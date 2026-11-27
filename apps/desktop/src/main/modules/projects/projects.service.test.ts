@@ -1,0 +1,239 @@
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { isOk, ok } from '@workbench/shared'
+import { makeZip } from '../../infra/__fixtures__/zip'
+import {
+  cleanupTemps,
+  exists,
+  manifest,
+  readdirSafe,
+  setup,
+  temp,
+  trackTemp
+} from './__fixtures__/service-setup'
+import { createProjectsService } from './projects.service'
+
+afterEach(cleanupTemps)
+
+describe('项目：新建与登记', () => {
+  it('从模板新建：文件移入资源库、写标记、初始化仓库并登记', async () => {
+    const { root, repo, service } = await setup()
+    const input = {
+      name: '星露农场',
+      description: '',
+      type: 'addon' as const,
+      namespace: 'farm',
+      includeBehavior: true,
+      includeResource: true,
+      initGit: true,
+      world: null
+    }
+    const created = await service.create(input)
+    expect(created).toMatchObject({
+      kind: 'ok',
+      value: { name: '星露农场', health: 'ok', location: 'library', packCount: 2 }
+    })
+    if (!isOk(created)) return
+    expect(await exists(join(created.value.path, 'behavior_pack', 'manifest.json'))).toBe(true)
+    expect(created.value.path.startsWith(join(root, 'projects'))).toBe(true)
+    expect(repo.calls).toEqual(['init', 'commit'])
+    const overview = await service.overview()
+    expect(overview).toMatchObject({ kind: 'ok', value: { projects: [{ id: created.value.id }] } })
+  })
+
+  it('原位置登记：只写标记；标记丢失、目录移走时能检测到并修复', async () => {
+    const external = await temp('nw-ext-')
+    await mkdir(join(external, 'bp'))
+    await writeFile(join(external, 'bp', 'manifest.json'), manifest('data'))
+    const { service } = await setup(() => ok(external))
+    const plan = await service.planRegister()
+    expect(plan).toMatchObject({ kind: 'ok', value: { type: 'addon', alreadyProject: false } })
+    if (!isOk(plan)) return
+    const card = await service.register({
+      planId: plan.value.planId,
+      name: '已有项目',
+      initGit: false,
+      type: null
+    })
+    expect(card).toMatchObject({ kind: 'ok', value: { location: 'external', health: 'ok' } })
+    if (!isOk(card)) return
+    expect(JSON.parse(await readFile(join(external, '.mcwb', 'workbench.json'), 'utf8')).id).toBe(
+      card.value.id
+    )
+
+    await rm(join(external, '.mcwb', 'workbench.json'))
+    const lost = await service.overview()
+    expect(isOk(lost) && lost.value.projects[0]?.health).toBe('missing_marker')
+    expect(await service.repair(card.value.id)).toMatchObject({ kind: 'ok' })
+    expect(await exists(join(external, '.mcwb', 'workbench.json'))).toBe(true)
+
+    await rename(external, `${external}-moved`)
+    trackTemp(`${external}-moved`)
+    const moved = await service.overview()
+    expect(isOk(moved) && moved.value.projects[0]?.health).toBe('missing_dir')
+  })
+})
+
+describe('项目：MC Studio 导入与平台绑定', () => {
+  it('导入作品：跳过官方编辑器文件，写标记；关联组件记录当前账号', async () => {
+    const mcs = await temp('nw-mcs-')
+    const work = join(mcs, 'work', 'acct', 'Cpp', 'AddOn', 'abc')
+    await mkdir(join(work, 'behavior_pack'), { recursive: true })
+    await mkdir(join(work, '.mcs'), { recursive: true })
+    await writeFile(join(work, 'behavior_pack', 'manifest.json'), manifest('data'))
+    await writeFile(join(work, 'studio.json'), '{"Account":"x"}')
+    await writeFile(join(work, '.mcs', 'editorSave.json'), '{}')
+    await writeFile(
+      join(work, 'work.mcscfg'),
+      JSON.stringify({ UID: 'abc', Name: '机械动力', Type: 7, Language: 0 })
+    )
+    const { deps } = await setup(() => ok(mcs))
+    const service = createProjectsService({
+      ...deps,
+      locateMcStudio: async () => ({ downloadPath: mcs, source: 'registry', installPath: null })
+    })
+    const scan = await service.scanMcStudio(false)
+    expect(scan).toMatchObject({
+      kind: 'ok',
+      value: { works: [{ name: '机械动力', type: 'addon' }] }
+    })
+    if (!isOk(scan)) return
+    const result = await service.importMcStudio({
+      keys: [scan.value.works[0]!.key],
+      initGit: false
+    })
+    expect(result).toMatchObject({ kind: 'ok', value: { failed: [] } })
+    if (!isOk(result)) return
+    const project = result.value.imported[0]!
+    expect(await exists(join(project.path, 'behavior_pack', 'manifest.json'))).toBe(true)
+    expect(await exists(join(project.path, 'studio.json'))).toBe(false)
+    expect(await exists(join(project.path, '.mcs'))).toBe(false)
+    expect(await exists(join(project.path, 'work.mcscfg'))).toBe(false)
+
+    const bound = await service.bind(project.id, '123456')
+    expect(bound).toMatchObject({
+      kind: 'ok',
+      value: { bindings: [{ componentId: '123456', mine: true }] }
+    })
+    expect(await service.bind(project.id, '123456')).toMatchObject({ code: 'already_bound' })
+    expect(await service.unbind(project.id, '123456')).toMatchObject({
+      kind: 'ok',
+      value: { bindings: [] }
+    })
+  })
+})
+
+describe('项目：压缩包导入与从平台组件创建', () => {
+  const bp = (uuid: string) =>
+    JSON.stringify({
+      format_version: 2,
+      header: { name: 'BP', uuid, version: [1, 0, 0] },
+      modules: [{ type: 'data', uuid: `${uuid.slice(0, -1)}f`, version: [1, 0, 0] }]
+    })
+  const rp = (uuid: string) =>
+    JSON.stringify({
+      format_version: 2,
+      header: { name: 'RP', uuid, version: [1, 0, 0] },
+      modules: [{ type: 'resources', uuid: `${uuid.slice(0, -1)}f`, version: [1, 0, 0] }]
+    })
+
+  it('.mcaddon 中的 .mcpack 逐个解压，识别后移入资源库；临时目录不留下', async () => {
+    const addon = join(await temp('nw-src-'), 'a.mcaddon')
+    const { root, service } = await setup(undefined, { chooseFile: async () => ok(addon) })
+    const inner = makeZip([
+      { name: 'manifest.json', data: rp('33333333-3333-4333-8333-333333333333') }
+    ])
+    await writeFile(
+      addon,
+      makeZip([
+        { name: 'MyAddon/BP/manifest.json', data: bp('44444444-4444-4444-8444-444444444444') },
+        { name: 'MyAddon/res.mcpack', data: inner }
+      ])
+    )
+    const plan = await service.planArchive(null)
+    expect(plan).toMatchObject({ kind: 'ok', value: { type: 'addon', componentId: null } })
+    if (!isOk(plan)) return
+    expect(plan.value.packs.map((p) => p.kind).sort()).toEqual(['behavior', 'resource'])
+    const card = await service.importArchive({
+      planId: plan.value.planId,
+      name: '压缩包项目',
+      initGit: true,
+      type: null
+    })
+    expect(card).toMatchObject({
+      kind: 'ok',
+      value: { name: '压缩包项目', health: 'ok', packCount: 2 }
+    })
+    expect((await readdirSafe(join(root, 'tmp'))).length).toBe(0)
+  })
+
+  it('压缩包里已有工作台标记时沿用其 ID；本机已登记同一 ID 时换新 ID', async () => {
+    const id = '01JD7Q2V9K6Q3W8Y5N4M2R1T0S'
+    const zip = join(await temp('nw-src-'), 'p.zip')
+    const marker = JSON.stringify({
+      version: 1,
+      id,
+      name: '带标记',
+      description: '',
+      type: 'addon',
+      packs: [{ path: 'BP', kind: 'behavior' }],
+      tags: [],
+      createdWith: { method: 'template', workbench: '0.1.0' }
+    })
+    await writeFile(
+      zip,
+      makeZip([
+        { name: '.mcwb/workbench.json', data: marker },
+        { name: 'BP/manifest.json', data: bp('66666666-6666-4666-8666-666666666666') }
+      ])
+    )
+    const { service } = await setup(undefined, { chooseFile: async () => ok(zip) })
+    const ids: string[] = []
+    for (const name of ['第一份', '第二份']) {
+      const plan = await service.planArchive(null)
+      if (!isOk(plan)) throw new Error(plan.message)
+      const card = await service.importArchive({
+        planId: plan.value.planId,
+        name,
+        initGit: false,
+        type: null
+      })
+      if (!isOk(card)) throw new Error(card.message)
+      ids.push(card.value.id)
+    }
+    expect(ids[0]).toBe(id)
+    expect(ids[1]).not.toBe(id)
+  })
+
+  it('从平台组件创建：下载后识别，导入时自动关联该组件', async () => {
+    const { service } = await setup(undefined, {
+      platform: {
+        download: async (_id: string, dest: string) => {
+          await writeFile(
+            dest,
+            makeZip([{ name: 'manifest.json', data: bp('55555555-5555-4555-8555-555555555555') }])
+          )
+          return ok({ fileName: 'r101.zip' })
+        },
+        coverImage: async () => ok(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))
+      }
+    })
+    const plan = await service.platformFetch('100000000108')
+    expect(plan).toMatchObject({
+      kind: 'ok',
+      value: { componentId: '100000000108', fileName: 'r101.zip' }
+    })
+    if (!isOk(plan)) return
+    const card = await service.importArchive({
+      planId: plan.value.planId,
+      name: '平台组件',
+      initGit: false,
+      type: null
+    })
+    expect(card).toMatchObject({
+      kind: 'ok',
+      value: { componentIds: ['100000000108'], bindingCount: 1, appearance: { cover: 'image' } }
+    })
+  })
+})

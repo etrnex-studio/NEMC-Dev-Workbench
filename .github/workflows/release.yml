@@ -1,0 +1,115 @@
+# 发布：手动触发并填入版本号。依次写入版本号并推送到 main → 对该提交运行 CI →
+# electron-builder 打包 Windows 安装程序并上传到 Release 草稿 → 发布草稿，发布时在该提交上打 vX.Y.Z 标签。
+# 需要仓库机密 RELEASE_TOKEN，说明见 docs/dev/release.md。
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 版本号，不带 v（例如 1.2.3 或 1.2.3-beta.1）
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: 写入版本号并推送
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: 检查令牌
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [ -z "$RELEASE_TOKEN" ]; then
+            echo "::error::缺少仓库机密 RELEASE_TOKEN，见 docs/dev/release.md"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+
+      # 版本号格式不对时 set-version 直接失败；同名标签已存在时不再发布
+      - name: 写入版本号
+        run: |
+          node tools/release/set-version.ts "$VERSION"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
+            echo "::error::标签 v$VERSION 已存在"
+            exit 1
+          fi
+
+      # 版本号已经是这个值（例如上次发布在 CI 失败后重跑）时不提交，直接用 main 的最新提交
+      - name: 提交并推送
+        id: push
+        run: |
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "chore(release): 发布 v$VERSION [skip ci]"
+            git push origin HEAD:main
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: 检查
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.version.outputs.sha }}
+
+  release:
+    name: 打包并发布
+    needs: [version, ci]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # electron-builder 按 electron-builder.yml 的 publish 建 v<版本> 草稿（已有草稿时沿用），
+      # 上传安装程序、.blockmap 与自动更新用的 latest.yml
+      - name: 打包并上传到 Release 草稿
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pnpm --filter @workbench/desktop dist:release
+
+      # 发布草稿：标签打在这次检查过的提交上，说明按上次发布以来的提交生成
+      - name: 发布 Release 并打标签
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ needs.version.outputs.sha }}
+        run: |
+          notes=$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="v$VERSION" -f target_commitish="$SHA" --jq .body)
+          flags=()
+          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
+          gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --target "$SHA" \
+            --title "NEMC Workbench v$VERSION" --notes "$notes" "${flags[@]}"

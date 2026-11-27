@@ -1,0 +1,87 @@
+name: 问题反馈
+description: 功能出错、结果不符合预期或界面异常
+labels: ['类型: 问题', '状态: 待确认']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先搜索已有的 Issue。**不要贴出 Cookie、令牌、账号、真实组件 ID 或本机用户名**；日志与截图里出现时请先打码。
+  - type: input
+    id: version
+    attributes:
+      label: 工作台版本
+      description: 设置 › 关于 中的版本号
+      placeholder: 例如 0.3.1
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 系统
+      options:
+        - Windows 11
+        - Windows 10
+        - 其他
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 功能区
+      options:
+        - 项目与资源库
+        - 开发测试
+        - 模拟审查
+        - 平台（上架管理、组件、推送）
+        - 玩家反馈与平台功能
+        - 数据与收益
+        - 开发文档与开发包
+        - MCP 服务
+        - 设置与开发套件
+        - 安装与更新
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 问题描述
+      description: 发生了什么
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开……
+        2. 点击……
+        3. 看到……
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: 相关的日志片段（已打码）；会按代码块显示
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图与其他信息
+      description: 截图、项目类型、开发包或 MCDK 版本等
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 已搜索过已有的 Issue，没有重复
+          required: true
+        - label: 内容里没有 Cookie、令牌、账号、真实组件 ID 等敏感信息
+          required: true

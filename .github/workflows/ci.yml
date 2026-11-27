@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # 发布流程（release.yml）写入版本号后，对那个提交调用同一套检查
+  workflow_call:
+    inputs:
+      ref:
+        description: 要检查的提交
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # 发布流程调用时单独成组，不会被推送触发的检查取消
+  group: ci-${{ github.event_name }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 检查（${{ matrix.os }}）
+    strategy:
+      fail-fast: false
+      matrix:
+        # 只发布 Windows 版；Linux 用来确认其他系统上检查与测试不出错
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    # Linux 在 GitHub 上稳定通过之前只报告结果，不阻塞合并与发布
+    continue-on-error: ${{ matrix.os != 'windows-latest' }}
+    env:
+      # 检查与构建不需要 Electron 二进制，跳过下载以加快安装。
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      # lint、注释与禁用词体检、格式、版本号一致、类型、端点代码生成与覆盖、依赖边界、未使用代码、测试
+      - run: pnpm check
+      # 构建同时执行第三方许可白名单检查
+      - if: matrix.os == 'windows-latest'
+        run: pnpm build

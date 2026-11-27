@@ -1,0 +1,49 @@
+{
+  "name": "@workbench/desktop",
+  "productName": "NEMC Workbench",
+  "version": "0.0.0",
+  "private": true,
+  "description": "网易我的世界开发者本地聚合工作台（非官方）",
+  "author": "wuming233qwq",
+  "license": "MIT",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && vue-tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run --passWithNoTests",
+    "dist:dir": "electron-vite build && electron-builder --dir",
+    "dist:win": "electron-vite build && electron-builder --win --publish never",
+    "dist:release": "electron-vite build && electron-builder --win --publish always"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/turndown": "5.0.6",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "@workbench/mcp-server": "workspace:*",
+    "@workbench/nemc-api": "workspace:*",
+    "@workbench/shared": "workspace:*",
+    "@workbench/workspace-core": "workspace:*",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
+    "electron-updater": "6.8.11",
+    "electron-vite": "^6.0.0",
+    "highlight.js": "11.12.0",
+    "lucide-vue-next": "^1.0.0",
+    "markdown-it": "15.0.3",
+    "naive-ui": "^2.45.3",
+    "pinia": "^4.1.0",
+    "quill": "2.0.3",
+    "turndown": "7.2.5",
+    "vite": "^8.3.8",
+    "vue": "^3.5.46",
+    "vue-i18n": "^11.4.23",
+    "vue-router": "^5.5.1",
+    "vue-tsc": "^3.3.14",
+    "zod": "^4.6.7"
+  },
+  "dependencies": {
+    "mediabunny": "1.65.2"
+  }
+}

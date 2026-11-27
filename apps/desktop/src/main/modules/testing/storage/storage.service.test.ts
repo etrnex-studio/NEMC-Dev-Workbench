@@ -1,0 +1,53 @@
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { ok } from '@workbench/shared'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createMemoryStore } from '../../../infra/json-store'
+import type { TestingCtx } from '../testing.ctx'
+import { emptySavesFile } from '../testing.schema'
+import { createTestData } from './storage.service'
+
+const P1 = '01M8730XEW4C865XVQ1J197WHP'
+const P2 = '01M8730XEW4C865XVQ1J197WHQ'
+
+let root: string
+let other: string
+
+async function saveDir(dir: string, sizes: { lane: number; logs: number }): Promise<void> {
+  await mkdir(join(dir, 'lane'), { recursive: true })
+  await mkdir(join(dir, 'logs'), { recursive: true })
+  await writeFile(join(dir, 'lane', 'world.bin'), 'x'.repeat(sizes.lane))
+  await writeFile(join(dir, 'logs', 'run.log'), 'x'.repeat(sizes.logs))
+}
+
+function ctxOf(live: boolean): TestingCtx {
+  const deps = {
+    storage: { root: async () => ok(root), overrides: async () => ({ [P2]: join(other, P2) }) },
+    gameData: null,
+    openStore: () => createMemoryStore(emptySavesFile())
+  }
+  return { deps, registry: { hasLive: () => live } } as unknown as TestingCtx
+}
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'nw-testdata-'))
+  other = await mkdtemp(join(tmpdir(), 'nw-testdata-other-'))
+  await saveDir(join(root, 'testing', P1, 's0123456789'), { lane: 10, logs: 5 })
+  await saveDir(join(other, P2, 's0123456780'), { lane: 7, logs: 3 })
+})
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true })
+  await rm(other, { recursive: true, force: true })
+})
+
+describe('测试数据的整体统计与清理', () => {
+  it('统计默认位置与单独指定位置的项目，清理全部运行日志', async () => {
+    const data = createTestData(ctxOf(true))
+    expect(await data.usage()).toEqual({ saves: 17, logs: 8 })
+    expect(data.busy()).toBe(true)
+    await data.cleanLogs()
+    expect(await data.usage()).toEqual({ saves: 17, logs: 0 })
+    expect(await readdir(join(other, P2, 's0123456780'))).toEqual(['lane'])
+  })
+})

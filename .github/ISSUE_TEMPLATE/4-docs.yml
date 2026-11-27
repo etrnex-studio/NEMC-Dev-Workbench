@@ -1,0 +1,22 @@
+name: 文档与文案
+description: 文档错误、界面文案或英文翻译的问题
+labels: ['类型: 文档', '状态: 待确认']
+body:
+  - type: input
+    id: where
+    attributes:
+      label: 位置
+      description: 文档的路径或链接，或界面上的页面与控件
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 问题
+      description: 哪里不对、哪里看不懂
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 建议的写法

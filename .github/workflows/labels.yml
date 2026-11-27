@@ -1,0 +1,58 @@
+name: Labels
+
+# 按 .github/labels.json 创建或更新仓库的 Issue 标签；默认不删除表外的标签
+on:
+  push:
+    branches: [main]
+    paths: ['.github/labels.json']
+  workflow_dispatch:
+    inputs:
+      prune:
+        description: 同时删除表外的标签（如 GitHub 默认的 bug、enhancement）
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/github-script@v8
+        env:
+          PRUNE: ${{ inputs.prune || false }}
+        with:
+          script: |
+            const fs = require('node:fs')
+            const wanted = JSON.parse(fs.readFileSync('.github/labels.json', 'utf8'))
+            const existing = await github.paginate(github.rest.issues.listLabelsForRepo, {
+              ...context.repo,
+              per_page: 100
+            })
+            const byName = new Map(existing.map((label) => [label.name.toLowerCase(), label]))
+            for (const label of wanted) {
+              const current = byName.get(label.name.toLowerCase())
+              const fields = { ...context.repo, color: label.color, description: label.description }
+              if (!current) {
+                await github.rest.issues.createLabel({ ...fields, name: label.name })
+                core.info(`创建 ${label.name}`)
+              } else if (
+                current.name !== label.name ||
+                current.color !== label.color ||
+                (current.description ?? '') !== label.description
+              ) {
+                await github.rest.issues.updateLabel({ ...fields, name: current.name, new_name: label.name })
+                core.info(`更新 ${label.name}`)
+              }
+            }
+            if (process.env.PRUNE === 'true') {
+              const keep = new Set(wanted.map((label) => label.name.toLowerCase()))
+              for (const label of existing) {
+                if (keep.has(label.name.toLowerCase())) continue
+                await github.rest.issues.deleteLabel({ ...context.repo, name: label.name })
+                core.info(`删除 ${label.name}`)
+              }
+            }

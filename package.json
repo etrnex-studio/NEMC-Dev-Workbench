@@ -1,0 +1,49 @@
+{
+  "name": "nemc-dev-workbench",
+  "private": true,
+  "version": "0.0.0",
+  "description": "网易我的世界开发者本地聚合工作台（非官方）",
+  "author": "wuming233qwq <wuming233qwq@163.com>",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @workbench/desktop dev",
+    "build": "pnpm -r --if-present run build",
+    "typecheck": "pnpm -r --if-present run typecheck && tsc --noEmit -p tools/tsconfig.json",
+    "test": "pnpm -r --if-present run test",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "lint:comments": "node tools/lint/check-comments.ts",
+    "lint:wording": "node tools/lint/check-wording.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "codegen": "node tools/codegen/generate-endpoints.ts",
+    "codegen:check": "node tools/codegen/generate-endpoints.ts --check",
+    "coverage:endpoints": "node tools/codegen/endpoint-coverage.ts",
+    "coverage:endpoints:check": "node tools/codegen/endpoint-coverage.ts --check",
+    "deps:check": "depcruise apps packages tools --config .dependency-cruiser.cjs",
+    "knip": "knip",
+    "check": "pnpm lint && pnpm lint:comments && pnpm lint:wording && pnpm format:check && pnpm version:check && pnpm typecheck && pnpm codegen:check && pnpm coverage:endpoints:check && pnpm deps:check && pnpm knip && pnpm test",
+    "brand:icon": "node tools/brand/icon.ts",
+    "version:set": "node tools/release/set-version.ts",
+    "version:check": "node tools/release/set-version.ts --check"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "@vue/eslint-config-typescript": "^14.9.0",
+    "dependency-cruiser": "^18.9.0",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-vue": "^10.12.1",
+    "globals": "^17.14.0",
+    "knip": "^6.48.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.1"
+  }
+}

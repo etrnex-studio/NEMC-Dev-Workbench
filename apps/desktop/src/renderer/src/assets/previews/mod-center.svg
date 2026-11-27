@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" font-family="Microsoft YaHei UI, Microsoft YaHei, PingFang SC, sans-serif">
+  <!-- 工作台自绘的示意图（模组中心推荐页），不是游戏截图；区域位置见 docs/platform/features/components.md 的示意图说明 -->
+  <rect width="1920" height="1080" fill="#2a2420"/>
+  <rect width="1920" height="132" fill="#3a3d42"/>
+  <text x="130" y="88" font-size="44" font-weight="700" fill="#f2f3f5">模组中心</text>
+  <rect x="350" y="26" width="438" height="86" fill="#26282c"/>
+  <text x="440" y="82" font-size="34" fill="#7a7f87">点击搜索组件</text>
+  <rect x="974" y="42" width="254" height="56" fill="#1f2124"/>
+  <rect x="1244" y="42" width="254" height="56" fill="#1f2124"/>
+  <text x="1586" y="104" font-size="26" fill="#c9ccd1" text-anchor="middle">折扣券</text>
+  <text x="1674" y="104" font-size="26" fill="#c9ccd1" text-anchor="middle">历史</text>
+  <text x="1764" y="104" font-size="26" fill="#c9ccd1" text-anchor="middle">购物车</text>
+  <text x="1856" y="104" font-size="26" fill="#c9ccd1" text-anchor="middle">心愿单</text>
+  <rect x="0" y="136" width="346" height="944" fill="#33363b"/>
+  <rect x="4" y="164" width="338" height="76" fill="#55595f" stroke="#7b8087" stroke-width="4"/>
+  <rect x="38" y="174" width="56" height="56" fill="#c99a4a"/>
+  <text x="114" y="216" font-size="38" font-weight="700" fill="#f2f3f5">推荐</text>
+  <rect x="38" y="282" width="56" height="56" fill="#5b7bc4"/>
+  <text x="114" y="324" font-size="38" fill="#e6e7ea">全部资源</text>
+  <rect x="38" y="388" width="56" height="56" fill="#c4a06a"/>
+  <text x="114" y="430" font-size="38" fill="#e6e7ea">我的订阅</text>
+  <rect x="140" y="908" width="72" height="72" fill="#3f6a4a"/>
+  <text x="174" y="1016" font-size="30" fill="#e6e7ea" text-anchor="middle">资源管理</text>
+  <g id="card">
+    <rect x="378" y="173" width="290" height="430" fill="#6d7076" stroke="#3a3c40" stroke-width="4"/>
+    <rect x="383" y="178" width="278" height="278" fill="#a1a4a9"/>
+    <text x="390" y="488" font-size="26" fill="#f2f3f5">组件资源名称</text>
+    <rect x="378" y="540" width="290" height="63" fill="#5d6066"/>
+    <text x="388" y="582" font-size="24" fill="#c9ccd1">000</text>
+    <text x="656" y="582" font-size="28" fill="#5fe0d0" text-anchor="end">000</text>
+  </g>
+  <use href="#card" x="308"/>
+  <use href="#card" x="617"/>
+  <use href="#card" x="926"/>
+  <use href="#card" x="1232"/>
+  <use href="#card" y="452"/>
+  <use href="#card" x="308" y="452"/>
+  <use href="#card" x="617" y="452"/>
+  <use href="#card" x="926" y="452"/>
+  <use href="#card" x="1232" y="452"/>
+</svg>
