@@ -1,6 +1,6 @@
 {
   "name": "@workbench/nemc-api",
-  "version": "0.0.1-alpha",
+  "version": "0.0.2-alpha",
   "private": true,
   "description": "网易我的世界开发者平台网页接口的 TypeScript 客户端（非官方）",
   "type": "module",
