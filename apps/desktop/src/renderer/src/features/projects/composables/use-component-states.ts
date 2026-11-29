@@ -54,5 +54,9 @@ export function useComponentStates(bindings: Ref<readonly ProjectBindingView[]>)
     })
   )
 
-  return { states, refresh: info.refresh }
+  async function refresh(): Promise<void> {
+    await Promise.all([info.refresh(), loadBriefs(ids.value, accountKey.value)])
+  }
+
+  return { states, refresh }
 }

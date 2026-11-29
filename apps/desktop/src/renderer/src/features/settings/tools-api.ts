@@ -1,6 +1,7 @@
 import type { McdkOptions, McdkPathTarget } from '../../../../shared/dto/mcdk'
 import type { PythonModuleId } from '../../../../shared/dto/python-env'
 import type { StorageCleanable } from '../../../../shared/dto/storage'
+import { subscribe } from '../../ipc/client'
 import { invoke } from '../../ipc/invoke'
 
 /** 开发套件（MCDK、Tracy、Python 环境）与存储设置的 IPC 调用；组件只通过这里访问主进程。 */
@@ -29,6 +30,10 @@ export const toolsApi = {
   mcdkOptionsUpdate: (options: McdkOptions) => invoke('mcdk:options-update', options),
   mcdkOptionsChoose: (target: McdkPathTarget) => invoke('mcdk:options-choose', { target }),
   mcdkOptionsReset: () => invoke('mcdk:options-reset', null),
+  onMcdkOptionsChanged: (listener: (options: McdkOptions) => void) =>
+    subscribe('mcdk:options-changed', listener),
+  onTestingChanged: (listener: (event: { projectId: string }) => void) =>
+    subscribe('testing:changed', listener),
   storage: () => invoke('storage:overview', null),
   storageChoose: () => invoke('storage:choose-root', null),
   storageReset: () => invoke('storage:reset-root', null),

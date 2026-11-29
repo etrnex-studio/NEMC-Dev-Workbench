@@ -59,6 +59,7 @@ export interface ToolsContract {
 
 export interface ToolsEvents {
   'mcdk:download-progress': DownloadProgress
+  'mcdk:options-changed': McdkOptions
   'tracy:download-progress': DownloadProgress
   'python-env:install-output': PythonInstallOutput
 }
@@ -93,6 +94,7 @@ export const TOOLS_CHANNELS = [
 
 export const TOOLS_EVENT_CHANNELS = [
   'mcdk:download-progress',
+  'mcdk:options-changed',
   'tracy:download-progress',
   'python-env:install-output'
 ] as const satisfies readonly (keyof ToolsEvents)[]

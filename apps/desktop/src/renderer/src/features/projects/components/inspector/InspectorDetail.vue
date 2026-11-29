@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 项目详情面板：顶部、本地仓库、开发者平台、关系与测试存档；切换项目时重新读取仓库与存档。 */
 import { isOk } from '@workbench/shared'
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Play } from 'lucide-vue-next'
 import type { ProjectCard, ProjectDetail } from '../../../../../../shared/dto/projects'
@@ -22,12 +22,14 @@ const ws = useWorkspace()
 const detail = ref<ProjectDetail | null>(null)
 const sessions = ref<readonly TestSaveView[]>([])
 
-/** 只采用最后一次请求的结果，快速切换项目时不显示旧数据。 */
+/** 只采用最后一次请求的结果，快速切换项目时不显示旧数据；静默刷新时保留现有内容避免闪烁。 */
 let token = 0
-async function load(id: string): Promise<void> {
+async function load(id: string, silent = false): Promise<void> {
   const mine = ++token
-  detail.value = null
-  sessions.value = []
+  if (!silent) {
+    detail.value = null
+    sessions.value = []
+  }
   const [d, s] = await Promise.all([projectsApi.peek(id), projectsApi.testingOverview(id)])
   if (mine !== token) return
   detail.value = isOk(d) ? d.value : null
@@ -39,6 +41,17 @@ watch(
   (id) => void load(id),
   { immediate: true }
 )
+
+const stopTesting = projectsApi.onTestingChanged((e) => {
+  if (e.projectId === props.project.id) void load(props.project.id, true)
+})
+const stopProjects = projectsApi.onChanged((e) => {
+  if (e.projectId === null || e.projectId === props.project.id) void load(props.project.id, true)
+})
+onBeforeUnmount(() => {
+  stopTesting()
+  stopProjects()
+})
 </script>
 
 <template>

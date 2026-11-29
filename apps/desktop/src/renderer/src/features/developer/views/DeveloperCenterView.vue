@@ -10,6 +10,7 @@ import EmptyState from '../../../components/base/EmptyState.vue'
 import PageHeader from '../../../components/base/PageHeader.vue'
 import { useLoader } from '../../../composables/use-request'
 import PageLayout from '../../../layouts/PageLayout.vue'
+import { useBadgesStore } from '../../../stores/badges.store'
 import { useSessionStore } from '../../../stores/session.store'
 import ContributionPanel from '../components/ContributionPanel.vue'
 import CreditPanel from '../components/CreditPanel.vue'
@@ -26,6 +27,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
+const badges = useBadgesStore()
 const overview = useLoader(() => developerApi.overview())
 const status = ref<'loading' | 'ready' | 'failed'>('loading')
 const creditUnread = ref(false)
@@ -65,7 +67,10 @@ async function load(): Promise<void> {
 watch([tab, creditUnread], async ([current, unread]) => {
   if (current !== 'credit' || !unread) return
   const result = await developerApi.readCredit()
-  if (isOk(result)) creditUnread.value = false
+  if (isOk(result)) {
+    creditUnread.value = false
+    void badges.refresh()
+  }
 })
 
 watch(accountKey, () => void load(), { immediate: true })

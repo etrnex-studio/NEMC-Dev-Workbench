@@ -48,7 +48,9 @@ export function archiveOps(core: Core): ArchiveOps {
         const plan = archives.take(planId)
         if (!plan) return fail('invalid', '导入计划已过期，请重新选择', { code: 'plan_expired' })
         const done = await importArchive(deps, index, { plan, name, initGit, type })
-        return isOk(done) ? ok(await cardOf(index, done.value.entry)) : done
+        if (!isOk(done)) return done
+        deps.publishChanged?.({ projectId: done.value.entry.id })
+        return ok(await cardOf(index, done.value.entry))
       })
   }
 }

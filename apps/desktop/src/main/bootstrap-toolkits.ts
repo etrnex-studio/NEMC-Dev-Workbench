@@ -74,7 +74,8 @@ function mcdkOptionDeps(deps: ToolkitPorts): McdkOptionsDeps {
       defaults: defaultMcdkOptions,
       logger: deps.logger
     }),
-    choose: (target) => deps.dialogs.choosePath(OPTION_PATHS[target])
+    choose: (target) => deps.dialogs.choosePath(OPTION_PATHS[target]),
+    changed: (options) => deps.publish('mcdk:options-changed', options)
   }
 }
 

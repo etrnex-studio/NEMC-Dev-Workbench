@@ -33,13 +33,15 @@ const testing = useTesting(toRef(props, 'projectId'))
 const { overview, devpacks, companions, busy } = testing
 const removing = ref<TestSaveView | null>(null)
 const editingId = ref<string | null>(null)
-const baseName = t('projects.testing.defaultWorld', { name: props.projectName }).slice(0, 60)
+const baseName = computed(() =>
+  t('projects.testing.defaultWorld', { name: props.projectName }).slice(0, 60)
+)
 
 function freshForm(list: readonly TestSaveView[]): TestForm {
   const loadable = new Set(companions.value.map((p) => p.id))
   const extra = autoPrereq.value ? props.testWith.filter((id) => loadable.has(id)) : []
   return {
-    name: uniqueName(list, baseName),
+    name: uniqueName(list, baseName.value),
     isolation: 'full',
     options: defaultWorldOptions(),
     resetWorld: false,
@@ -50,7 +52,7 @@ function freshForm(list: readonly TestSaveView[]): TestForm {
 
 const autoPrereq = ref(true)
 const form = ref<TestForm>({
-  name: baseName,
+  name: baseName.value,
   isolation: 'full',
   options: defaultWorldOptions(),
   resetWorld: false,
@@ -64,10 +66,15 @@ const editDisabled = computed(
   () => Boolean(overview.value?.mapProject) || isWorldType(props.projectType)
 )
 
-/** 还是默认名称时自动避开已有存档（新建成功后下一个默认名称随之顺延）。 */
+/** 还是默认名称时自动避开已有存档（新建成功后或项目改名时默认名称随之同步）。 */
 watch(saves, (list) => {
-  if (!editingId.value && taken.value && form.value.name.startsWith(baseName)) {
-    form.value.name = uniqueName(list, baseName)
+  if (!editingId.value && taken.value && form.value.name.startsWith(baseName.value)) {
+    form.value.name = uniqueName(list, baseName.value)
+  }
+})
+watch(baseName, (next, prev) => {
+  if (!editingId.value && form.value.name.startsWith(prev)) {
+    form.value.name = uniqueName(saves.value, next)
   }
 })
 watch(editingSave, (current) => {

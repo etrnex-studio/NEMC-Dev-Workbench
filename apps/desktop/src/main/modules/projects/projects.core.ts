@@ -94,8 +94,15 @@ async function detailFor(
   const { index, id } = input
   const project = await core.loaded(index, id)
   if (!isOk(project)) return project
-  const identity = await deps.identity()
-  const nodes = await core.graph(index)
+  const githubCheck = deps.github.signedIn
+    ? deps.github.signedIn()
+    : deps.github.token().then((t) => t !== null)
+  const [identity, nodes, githubSignedIn, editor] = await Promise.all([
+    deps.identity(),
+    core.graph(index),
+    githubCheck,
+    deps.editor.find()
+  ])
   const graph = projectRelations(nodes)
   if (input.touch) {
     await index.update((f) => ({
@@ -107,8 +114,8 @@ async function detailFor(
     await detailOf(project.value, {
       ...input.ctx,
       platformKey: identity?.platformKey ?? null,
-      githubSignedIn: (await deps.github.token()) !== null,
-      editorAvailable: (await deps.editor.find()) !== null,
+      githubSignedIn,
+      editorAvailable: editor !== null,
       prerequisites: prerequisitesOf(id, nodes, graph),
       testWith: prerequisiteClosure(id, graph.relations)
     })
@@ -138,8 +145,6 @@ export function createCore(deps: ProjectsDeps): Core {
     dirs: index.dirs,
     images: deps.images
   })
-
-  const serial = createSerial()
   const core: Core = {
     deps,
     fs,
@@ -152,12 +157,11 @@ export function createCore(deps: ProjectsDeps): Core {
       const index = await openIndex()
       return isOk(index) ? fn(index.value) : index
     },
-    serial,
+    serial: createSerial(),
     cardOf: async (index, entry) => (await loadProject(entry, await ctxFor(index))).card,
     async all(index) {
       const ctx = await ctxFor(index)
-      const entries = (await index.read()).projects
-      return mapLimited(entries, 4, (e) => loadProject(e, ctx))
+      return mapLimited((await index.read()).projects, 4, (e) => loadProject(e, ctx))
     },
     cards: async (index) => (await core.all(index)).map((p) => p.card),
     async graph(index) {
@@ -183,7 +187,9 @@ export function createCore(deps: ProjectsDeps): Core {
           const project = await core.usable(index, id)
           if (!isOk(project)) return project
           const done = await run(project.value, index)
-          return isOk(done) ? core.detail(index, id, false) : done
+          if (!isOk(done)) return done
+          deps.publishChanged?.({ projectId: id })
+          return core.detail(index, id, false)
         })
       )
   }

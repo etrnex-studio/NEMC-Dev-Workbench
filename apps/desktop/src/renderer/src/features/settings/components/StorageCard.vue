@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /** 存储：测试存档与运行日志的默认位置（默认资源库，可迁移），各类占用与清理；测试存档在项目里逐个删除。 */
-import { onMounted, watch } from 'vue'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NCard, NTag, useDialog } from 'naive-ui'
 import type { StorageCategory } from '../../../../../shared/dto/storage'
 import { formatBytes } from '../../../components/base/format-bytes'
 import { useStorage } from '../composables/use-tools'
+import { toolsApi } from '../tools-api'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import HelpTip from '../../../components/base/HelpTip.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
@@ -37,6 +38,7 @@ function clean(category: StorageCategory): void {
 }
 
 onMounted(storage.load)
+onBeforeUnmount(toolsApi.onTestingChanged(() => void storage.load()))
 </script>
 
 <template>

@@ -147,6 +147,7 @@ export interface ProjectsContract {
 export interface ProjectsEvents {
   'projects:import-progress': ImportProgress
   'projects:clone-progress': CloneProgress
+  'projects:changed': { projectId: string | null }
 }
 
 export const PROJECTS_CHANNELS = [
@@ -204,5 +205,6 @@ export const PROJECTS_CHANNELS = [
 
 export const PROJECTS_EVENT_CHANNELS = [
   'projects:import-progress',
-  'projects:clone-progress'
+  'projects:clone-progress',
+  'projects:changed'
 ] as const satisfies readonly (keyof ProjectsEvents)[]

@@ -296,4 +296,46 @@ describe('项目：删除与开发测试占用保护', () => {
       true
     )
   })
+
+  it('项目增改删均触发 publishChanged；overview/get 优先调用本地 github.signedIn 不触发 token 刷新', async () => {
+    const publishChanged = vi.fn()
+    const token = vi.fn(async () => 'should-not-call')
+    const signedIn = vi.fn(async () => true)
+    const { service } = await setup(undefined, {
+      publishChanged,
+      github: { token, signedIn, createRepo: vi.fn() }
+    })
+
+    const created = await service.create({
+      name: '事件项目',
+      description: '',
+      type: 'addon',
+      namespace: 'evt_proj',
+      includeBehavior: true,
+      includeResource: false,
+      initGit: false,
+      world: null
+    })
+    if (!isOk(created)) throw new Error(created.message)
+    expect(publishChanged).toHaveBeenLastCalledWith({ projectId: created.value.id })
+
+    const overview = await service.overview()
+    expect(overview).toMatchObject({ kind: 'ok', value: { githubSignedIn: true } })
+    const detail = await service.get(created.value.id)
+    expect(detail.kind).toBe('ok')
+    expect(signedIn).toHaveBeenCalledTimes(2)
+    expect(token).not.toHaveBeenCalled()
+
+    await service.updateInfo(created.value.id, {
+      name: '事件项目改名',
+      description: 'desc',
+      tags: [],
+      type: 'addon'
+    })
+    expect(publishChanged).toHaveBeenCalledTimes(2)
+
+    await service.remove(created.value.id)
+    expect(publishChanged).toHaveBeenCalledTimes(3)
+    expect(publishChanged).toHaveBeenLastCalledWith({ projectId: created.value.id })
+  })
 })

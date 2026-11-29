@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 一个阶段的结果：标题行为展开箭头、阶段名称与计数（第一个有错误的阶段带标签）；条目多时先显示一部分。 */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NTag } from 'naive-ui'
 import { ChevronRight } from 'lucide-vue-next'
@@ -23,6 +23,13 @@ const emit = defineEmits<{ openFile: [finding: ReviewFinding]; openDoc: [url: st
 const { t } = useI18n()
 const open = ref(props.group.findings.length > 0)
 const showAll = ref(false)
+watch(
+  () => props.group.findings.length,
+  (next, prev) => {
+    if (prev === 0 && next > 0) open.value = true
+    showAll.value = false
+  }
+)
 
 const total = computed(() => props.group.counts.error + props.group.counts.warning)
 const expandable = computed(() => props.group.findings.length > 0)

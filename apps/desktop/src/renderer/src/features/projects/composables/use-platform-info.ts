@@ -1,5 +1,6 @@
 import { isOk } from '@workbench/shared'
 import { computed, shallowRef, watch, type Ref } from 'vue'
+import { useItemBriefsStore } from '../../../stores/item-briefs.store'
 import { useSessionStore } from '../../../stores/session.store'
 import { listingApi } from '../../../domains/listing/listing-api'
 import type { PlatformInfo, PlatformMap } from '../project-platform'
@@ -29,6 +30,7 @@ async function fetchOne(id: string): Promise<PlatformInfo | null> {
  */
 export function usePlatformInfo(componentIds: Ref<readonly string[]>) {
   const session = useSessionStore()
+  const briefsStore = useItemBriefsStore()
   const account = computed(() => session.view?.activeId ?? null)
   const map = shallowRef<PlatformMap>(new Map())
   let generation = 0
@@ -54,5 +56,21 @@ export function usePlatformInfo(componentIds: Ref<readonly string[]>) {
   }
 
   watch([componentIds, account], ([ids]) => void load(ids), { immediate: true })
+  watch(
+    () => briefsStore.lastInvalidated,
+    ({ seq, ids }) => {
+      const scope = account.value
+      if (!seq || !scope) return
+      if (!ids) {
+        for (const k of [...cache.keys()]) {
+          if (k.startsWith(`${scope}:`)) cache.delete(k)
+        }
+        if (componentIds.value.length) void load(componentIds.value)
+        return
+      }
+      for (const id of ids) cache.delete(`${scope}:${id}`)
+      if (componentIds.value.some((id) => ids.includes(id))) void load(componentIds.value)
+    }
+  )
   return { map, refresh: () => load(componentIds.value, true) }
 }

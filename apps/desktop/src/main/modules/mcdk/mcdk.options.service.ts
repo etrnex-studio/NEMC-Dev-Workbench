@@ -9,6 +9,7 @@ import { defaultMcdkOptions } from './mcdk.options.schema'
 export interface McdkOptionsDeps {
   readonly store: JsonStore<McdkOptions>
   readonly choose: (target: McdkPathTarget) => Promise<Result<string>>
+  readonly changed?: (options: McdkOptions) => void
 }
 
 export interface McdkOptionsService {
@@ -45,6 +46,7 @@ function withPath(o: McdkOptions, target: McdkPathTarget, path: string): Result<
 export function createMcdkOptions(deps: McdkOptionsDeps): McdkOptionsService {
   const save = async (next: McdkOptions): Promise<McdkOptions> => {
     await deps.store.write(next)
+    deps.changed?.(next)
     return next
   }
   return {
