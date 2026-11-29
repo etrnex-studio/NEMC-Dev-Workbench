@@ -1,5 +1,5 @@
 import type { IpcChannel, IpcEventChannel } from './contract'
-import { APP_CHANNELS } from './areas/app'
+import { APP_CHANNELS, APP_EVENT_CHANNELS } from './areas/app'
 import { MARKETING_CHANNELS } from './areas/marketing'
 import { MCP_CHANNELS, MCP_EVENT_CHANNELS } from './areas/mcp'
 import { SESSION_CHANNELS, SESSION_EVENT_CHANNELS } from './areas/session'
@@ -51,6 +51,7 @@ const IPC_CHANNELS = [
 ] as const satisfies readonly IpcChannel[]
 
 const IPC_EVENT_CHANNELS = [
+  ...APP_EVENT_CHANNELS,
   ...SETTINGS_EVENT_CHANNELS,
   ...SESSION_EVENT_CHANNELS,
   ...DEVPACKS_EVENT_CHANNELS,

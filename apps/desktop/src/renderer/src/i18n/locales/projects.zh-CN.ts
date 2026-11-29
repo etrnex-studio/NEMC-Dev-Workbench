@@ -342,8 +342,11 @@ export default {
     delete: {
       title: '删除项目',
       content: '项目文件夹将移到系统回收站。',
+      runningWarning:
+        '当前有 {n} 个开发测试正在运行，直接删除会因文件被占用而失败。删除前将先停止这些测试。',
       prompt: '输入项目名“{name}”以确认',
-      submit: '删除'
+      submit: '删除',
+      stopAndSubmit: '停止测试并删除'
     }
   }
 }

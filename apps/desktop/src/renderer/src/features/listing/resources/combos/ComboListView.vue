@@ -14,6 +14,7 @@ import {
 } from 'naive-ui'
 import { Link, Plus } from 'lucide-vue-next'
 import type { ComboRow, ComboSortKey } from '../../../../../../shared/dto/resources'
+import EmptyState from '../../../../components/base/EmptyState.vue'
 import PageHeader from '../../../../components/base/PageHeader.vue'
 import { useLoader } from '../../../../composables/use-request'
 import PageLayout from '../../../../layouts/PageLayout.vue'
@@ -158,13 +159,14 @@ const pagination = computed(() => ({
 
 // 切换账号时清掉上一个账号的列表再读取
 const session = useSessionStore()
-const accountKey = computed(() => session.view?.activeId ?? 'none')
+const accountKey = computed(() => session.view?.activeId ?? null)
 watch(
   accountKey,
-  () => {
+  (key) => {
     context.reset()
     rows.reset()
     page.value = 1
+    if (!key) return
     void context.load()
     reload()
   },
@@ -176,7 +178,16 @@ watch(
   <PageLayout>
     <PageHeader :title="t('nav.listing')" :crumbs="[t('nav.groups.works'), t('nav.listing')]" />
     <ListingTabs :combos="tabs.combos" :persona="tabs.persona" />
-    <NCard size="small" class="nw-rise">
+    <NCard v-if="session.ready && !accountKey">
+      <EmptyState :title="t('listing.signedOut.title')" :description="t('listing.signedOut.desc')">
+        <template #action>
+          <NButton type="primary" @click="router.push({ name: 'login' })">{{
+            t('listing.signedOut.action')
+          }}</NButton>
+        </template>
+      </EmptyState>
+    </NCard>
+    <NCard v-else-if="accountKey" size="small" class="nw-rise">
       <div class="toolbar">
         <NInput
           v-model:value="query.keyword"

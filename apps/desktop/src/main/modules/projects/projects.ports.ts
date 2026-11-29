@@ -96,7 +96,12 @@ export interface ProjectsDeps {
     find(): Promise<string | null>
     open(dir: string): Promise<Result<null>>
   }
-  readonly trash: (path: string) => Promise<void>
+  readonly trash: (path: string) => Promise<Result<null>>
+  /** 开发测试的运行状态与停止能力（由 testing 模块经组合根注入）。 */
+  readonly testing?: {
+    hasRunning(projectId: string): boolean
+    stopForProject(projectId: string): Promise<Result<null>>
+  }
   readonly publish: (progress: ImportProgress) => void
   readonly publishClone: (progress: CloneProgress) => void
   /** 写入 .mcwb/workbench.json 的 createdWith.workbench。 */

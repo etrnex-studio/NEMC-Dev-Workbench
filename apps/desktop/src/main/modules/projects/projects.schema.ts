@@ -135,7 +135,9 @@ export const importSchema = z
   .object({ keys: z.array(z.string().max(64)).min(1).max(200), initGit: z.boolean() })
   .strict()
 
-export const deleteSchema = idSchema.extend({ confirmName: z.string().max(64) }).strict()
+export const deleteSchema = idSchema
+  .extend({ confirmName: z.string().max(64), stopRunning: z.boolean().optional() })
+  .strict()
 
 export const commitSchema = idSchema.extend({ message: z.string().trim().min(1).max(500) }).strict()
 

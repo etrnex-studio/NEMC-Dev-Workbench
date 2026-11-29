@@ -14,4 +14,5 @@ export function fakeGate(active: Active): PlatformGate {
   }
 }
 
-export const signedOut = (): Active => fail('unauthenticated', '没有登录的账号')
+export const signedOut = (): Active =>
+  fail('unauthenticated', '没有登录的账号', { code: 'signed_out' })

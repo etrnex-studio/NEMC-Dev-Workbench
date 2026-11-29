@@ -383,8 +383,11 @@ export default {
     delete: {
       title: 'Delete project',
       content: 'The project folder will be moved to the system recycle bin.',
+      runningWarning:
+        '{n} dev test(s) are currently running for this project. They will be stopped before moving the folder to the recycle bin.',
       prompt: 'Type the project name "{name}" to confirm',
-      submit: 'Delete'
+      submit: 'Delete',
+      stopAndSubmit: 'Stop tests and delete'
     }
   }
 }

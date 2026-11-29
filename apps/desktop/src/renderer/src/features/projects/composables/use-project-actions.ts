@@ -48,11 +48,15 @@ export function useProjectActions(changed: () => unknown) {
     return perform(project.id, () => projectsApi.remove(project.id), t('projects.toast.removed'))
   }
 
-  /** 资源库内的项目移到回收站；confirmName 必须与项目名一致。 */
-  const deleteProject = (project: ProjectRef, confirmName: string): Promise<boolean> =>
+  /** 资源库内的项目移到回收站；confirmName 必须与项目名一致，stopRunning 为 true 时先停止运行中的测试。 */
+  const deleteProject = (
+    project: ProjectRef,
+    confirmName: string,
+    stopRunning = false
+  ): Promise<boolean> =>
     perform(
       project.id,
-      () => projectsApi.deleteProject(project.id, confirmName),
+      () => projectsApi.deleteProject(project.id, confirmName, stopRunning),
       t('projects.toast.deleted')
     )
 

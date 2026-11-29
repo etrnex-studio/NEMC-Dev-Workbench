@@ -93,7 +93,7 @@ export function createSessionModule(deps: SessionModuleDeps) {
 
   async function activeClient(): Promise<Result<ActiveClient>> {
     const record = await accounts.activeRecord()
-    if (!record) return fail('unauthenticated', '没有登录的账号')
+    if (!record) return fail('unauthenticated', '没有登录的账号', { code: 'signed_out' })
     const demo = record.method === 'demo'
     return ok({ client: demo ? demoClient : cachedClient(record.id), demo })
   }

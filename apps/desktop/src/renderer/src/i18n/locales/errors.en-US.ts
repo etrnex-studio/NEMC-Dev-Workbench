@@ -66,6 +66,8 @@ export default {
   external_delete:
     'External projects can only be removed from the workbench; handle the files yourself',
   confirm_mismatch: 'The project name you entered does not match',
+  trash_failed:
+    'Could not move to the recycle bin: files may be in use by another program. Close it and try again.',
   plan_expired: 'The plan has expired. Choose again.',
   project_io: 'Writing the project files failed ({reason})',
   project_import_io: 'Moving into the resource library failed ({reason})',

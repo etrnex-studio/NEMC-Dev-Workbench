@@ -105,6 +105,7 @@ MCDK 为项目动态生成的内容放在项目的 `.mcwb/mcdk/` 下：
 - **日志文件**：`<存储>/testing/<项目>/<存档>/logs/<YYYYMMDD-HHmmss>.log`，原样保存每一行；每个存档保留最近 20 份。项目的“运行日志”卡片列出它们，可以在日志窗口中打开。
 - **动态重载**（日志窗口顶部的下拉按钮）：脚本（`mcdk call reload_scripts`）；资源（`reload_game`，带 `reload_addons`，玩家会离开并重新进入存档：记下当时的进入次数，界面显示“正在重新进入存档”，次数增加后提示完成）；着色器、材质、粒子：列出存档装载的各项目资源包里的文件，用 `execute_code` 在客户端逐个调用 `clientlevel.reload_one_shader`、`clientlevel.reload_one_material_file`、`_particle_system.load`（与 MCDK 热更新相同的接口与命名规则）。JSON UI 的重载 MCDK 没有提供命令，需要在游戏里按 Ctrl+R。
 - **停止**：`mcdk stop`（直接结束游戏进程，不走正常保存）。
+- **删除项目与退出应用保护**：项目有运行中的测试时，删除项目与移除项目内的包默认拒绝（`project_running`），避免游戏或 MCDK 占用目录导致移入回收站失败；项目删除弹窗检测到运行中实例时提示并允许“停止测试并删除”。关闭主窗口或退出应用时若有运行中的测试，主进程拦截并在主窗口弹出应用内确认框（主窗口不可用时退回系统对话框兜底），供用户选择“停止测试并退出”“直接退出”或“取消”。
 - **删除存档**：先用 `mcdk lane remove` 摘掉 Lane 的入口与联接，再删除存档目录（不跟随联接）与配置；运行中拒绝删除。
 
 ## 7. 存储
@@ -164,7 +165,7 @@ MCDK 为项目动态生成的内容放在项目的 `.mcwb/mcdk/` 下：
 ## 9. 模块与接口
 
 - **主进程** `modules/mcdk`：查找（`mcdk.locate`）、探测（`mcdk.probe`）、发布页下载（`mcdk.release`，安装经 `infra/archive-install`）、命令行封装（`mcdk.cli`，只用 docs/cli.md 记载的命令与 JSON 输出）、MCDK 设置（`mcdk.options.schema` 校验与默认值、`mcdk.options.mapper` 写进配置文件的形式、`mcdk.options.service`）。
-- **主进程** `modules/testing`：根目录为各子领域共用的部分——外部端口（`testing.ports`）、上下文（`testing.ctx`：打开存档记录、按 ID 找存档）、测试数据的路径（`testing.paths`）、存档 ID 与时间戳（`testing.ids`）、存档记录的格式与读改写（`testing.schema`、`testing.records`）、隔离方式（`testing.isolation`）。四个子目录各有 `index.ts`：
+- **主进程** `modules/testing`：根目录为各子领域共用的部分——外部端口（`testing.ports`）、上下文（`testing.ctx`：打开存档记录、按 ID 找存档）、测试数据的路径（`testing.paths`）、存档 ID 与时间戳（`testing.ids`）、存档记录的格式与读改写（`testing.schema`、`testing.records`）、隔离方式（`testing.isolation`）与运行控制（`testing.control`：供项目删除与退出应用检查使用）。四个子目录各有 `index.ts`：
   - `saves/`：存档的用例（总览、启动、停止、重载、删除、快照、复制与写回项目世界）、配置、退出原因、动态重载；
   - `logs/`：实例登记表、会话日志跟踪、日志文件与历史日志、接回运行中的测试、日志窗口的服务；
   - `inspect/`：动态执行代码、JSON UI、Native 性能分析（MCDK 工具结果在 `inspect.envelope` 里转成类型化的结果，界面不解析原始字段）、性能分析结果、Tracy 实时连接、Traceback 定位、VS Code 调试配置；

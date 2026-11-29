@@ -60,12 +60,13 @@ const columns = computed<DataTableColumns<PersonaRow>>(() => [
 
 // 切换账号时清掉上一个账号的列表再读取
 const session = useSessionStore()
-const accountKey = computed(() => session.view?.activeId ?? 'none')
+const accountKey = computed(() => session.view?.activeId ?? null)
 watch(
   accountKey,
-  () => {
+  (key) => {
     context.reset()
     rows.reset()
+    if (!key) return
     void context.load()
     void rows.load()
   },
@@ -77,13 +78,22 @@ watch(
   <PageLayout>
     <PageHeader :title="t('nav.listing')" :crumbs="[t('nav.groups.works'), t('nav.listing')]" />
     <ListingTabs :combos="tabs.combos" :persona="tabs.persona" />
-    <NCard v-if="!official">
+    <NCard v-if="session.ready && !accountKey">
+      <EmptyState :title="t('listing.signedOut.title')" :description="t('listing.signedOut.desc')">
+        <template #action>
+          <NButton type="primary" @click="router.push({ name: 'login' })">{{
+            t('listing.signedOut.action')
+          }}</NButton>
+        </template>
+      </EmptyState>
+    </NCard>
+    <NCard v-else-if="accountKey && !official">
       <EmptyState
         :title="t('resources.persona.officialOnly')"
         :description="t('resources.persona.officialOnlyDesc')"
       />
     </NCard>
-    <template v-else>
+    <template v-else-if="accountKey">
       <NCard size="small" class="nw-rise">
         <div class="toolbar">
           <div class="filters">

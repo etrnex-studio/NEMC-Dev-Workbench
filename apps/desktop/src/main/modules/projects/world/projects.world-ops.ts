@@ -64,7 +64,13 @@ export function worldOps(core: Core): WorldOps {
     setWorldIcon: (id, source) => core.mutate(id, (p) => setWorldIcon(p, source, deps)),
     removeListEntry: (id, kind, uuid) => core.mutate(id, (p) => removeListEntry(p, { kind, uuid })),
     addPack: (id, input) => core.mutate(id, (p) => addPack(p, input)),
-    removePack: (id, path) => core.mutate(id, (p) => removePack(p, path, deps.trash)),
+    removePack: (id, path) =>
+      core.mutate(id, (p) =>
+        removePack(p, path, {
+          trash: deps.trash,
+          hasRunning: (projectId) => deps.testing?.hasRunning(projectId) ?? false
+        })
+      ),
     syncPackLists: (id) => core.mutate(id, (p) => syncLists(p, p.workbench?.packs ?? [])),
     ...uuidOps(core)
   }

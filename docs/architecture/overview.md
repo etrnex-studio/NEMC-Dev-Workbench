@@ -49,7 +49,7 @@ flowchart LR
 渲染进程：
 
 1. **外壳换页**：`AppShell` 监听当前账号，账号变化时把绑定上一个账号数据的子页面（网页端功能的编辑、详情、单组件数据、直接推送等）`router.replace` 回所属的列表页，判断规则是 `layouts/nav.ts` 的 `accountFallback`（与侧栏高亮共用 `navOwner`）。这些页面不拦截这次离开：直接推送进行中时不再询问，剩下的组件不再推送。
-2. **留下的页面重新读取**：列表页、首页、项目页等按 `accountKey`（`session.view.activeId`）监听，先清空再读取（`useLoader().reset()` 后 `load()`）；缓存中的上架管理在再次进入时读取。
+2. **留下的页面重新读取**：列表页、首页、项目页等按 `accountKey`（`session.view.activeId`）监听，先清空再读取（`useLoader().reset()` 后 `load()`）；缓存中的上架管理在再次进入时读取。未登录（`activeId` 为 `null`）时不发出平台请求，页面内显示未登录引导；自动加载的同类失败短时去重，不重复弹出提示。
 3. **按代丢弃过期结果**：`useLoader` 只采用最后一次 `load` 的结果，`reset` 之前发出的请求回来时直接丢弃、不提示失败。跨页面的 store（`badges`、`item-briefs`、上架三级标签）在账号变化时清空，并丢弃之前发出的请求结果；自己维护异步状态的组合式函数用同样的计数。
 4. **本地偏好按账号分键**：例如 `nw.analytics.<账号>.*`、`nw.listing.<账号>.query`；查询参数里属于上一个账号的 ID（例如问题与反馈的 `?continue=`、`?id=`）在切换时去掉。
 

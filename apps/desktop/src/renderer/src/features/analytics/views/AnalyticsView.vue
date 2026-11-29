@@ -63,8 +63,16 @@ function go(cat: AnalyticsTab, next: Page): void {
   void router.replace({ query: { cat, page: next } })
 }
 
-const accountKey = computed(() => session.view?.activeId ?? 'none')
-watch(accountKey, () => void context.load(), { immediate: true })
+const accountKey = computed(() => session.view?.activeId ?? null)
+watch(
+  accountKey,
+  (key) => {
+    context.reset()
+    badge.value = false
+    if (key) void context.load()
+  },
+  { immediate: true }
+)
 watch(context.data, (c) => void (badge.value = c?.wishlistBadge ?? false))
 </script>
 
@@ -75,7 +83,7 @@ watch(context.data, (c) => void (badge.value = c?.wishlistBadge ?? false))
         <span>{{ t('analytics.meta') }}</span>
       </template>
     </PageHeader>
-    <template v-if="context.data.value?.signedIn && context.data.value.visible">
+    <template v-if="accountKey && context.data.value?.signedIn && context.data.value.visible">
       <NAlert v-if="context.data.value.demo" type="info">{{ t('analytics.demoNotice') }}</NAlert>
       <NTabs
         :key="accountKey"
@@ -112,10 +120,10 @@ watch(context.data, (c) => void (badge.value = c?.wishlistBadge ?? false))
         </div>
       </Transition>
     </template>
-    <NCard v-else-if="context.data.value?.signedIn">
+    <NCard v-else-if="accountKey && context.data.value?.signedIn">
       <EmptyState :title="t('analytics.hidden.title')" :description="t('analytics.hidden.desc')" />
     </NCard>
-    <NCard v-else-if="context.data.value">
+    <NCard v-else-if="session.ready && !accountKey">
       <EmptyState
         :title="t('analytics.signedOut.title')"
         :description="t('analytics.signedOut.desc')"

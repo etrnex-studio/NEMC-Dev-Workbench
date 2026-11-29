@@ -23,4 +23,15 @@ describe('createAppService.openExternal', () => {
     expect(service.openExternal('https://example.com')).toEqual({ kind: 'ok', value: null })
     expect(opened).toEqual(['https://example.com'])
   })
+
+  it('decideQuit 将用户选择转发给退出保护', async () => {
+    const actions: string[] = []
+    const service = createAppService({
+      ...base,
+      openExternal: () => false,
+      decideQuit: async (action) => void actions.push(action)
+    })
+    expect(await service.decideQuit('stop-and-quit')).toEqual({ kind: 'ok', value: null })
+    expect(actions).toEqual(['stop-and-quit'])
+  })
 })

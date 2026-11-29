@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { NButton, NCard, NDataTable, NTag, type DataTableColumns } from 'naive-ui'
 import type { LobbyRow, LobbySortKey } from '../../../../../../shared/dto/resources'
+import EmptyState from '../../../../components/base/EmptyState.vue'
 import PageHeader from '../../../../components/base/PageHeader.vue'
 import { useLoader } from '../../../../composables/use-request'
 import PageLayout from '../../../../layouts/PageLayout.vue'
@@ -104,13 +105,13 @@ const pagination = computed(() => ({
 
 // 切换账号时清掉上一个账号的列表再读取
 const session = useSessionStore()
-const accountKey = computed(() => session.view?.activeId ?? 'none')
+const accountKey = computed(() => session.view?.activeId ?? null)
 watch(
   accountKey,
-  () => {
+  (key) => {
     rows.reset()
     page.value = 1
-    void rows.load()
+    if (key) void rows.load()
   },
   { immediate: true }
 )
@@ -120,7 +121,16 @@ watch(
   <PageLayout>
     <PageHeader :title="t('nav.listing')" :crumbs="[t('nav.groups.works'), t('nav.listing')]" />
     <ListingTabs :combos="tabs.combos" :persona="tabs.persona" />
-    <NCard class="nw-rise" :style="{ '--i': 0 }" content-style="padding: 0">
+    <NCard v-if="session.ready && !accountKey">
+      <EmptyState :title="t('listing.signedOut.title')" :description="t('listing.signedOut.desc')">
+        <template #action>
+          <NButton type="primary" @click="router.push({ name: 'login' })">{{
+            t('listing.signedOut.action')
+          }}</NButton>
+        </template>
+      </EmptyState>
+    </NCard>
+    <NCard v-else-if="accountKey" class="nw-rise" :style="{ '--i': 0 }" content-style="padding: 0">
       <NDataTable
         remote
         :columns="columns"
