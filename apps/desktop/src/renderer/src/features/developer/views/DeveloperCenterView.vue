@@ -35,7 +35,7 @@ const tab = computed<Tab>({
   get: () => TABS.find((x) => x === route.query['tab']) ?? 'level',
   set: (value) => void router.replace({ query: { tab: value } })
 })
-const accountKey = computed(() => session.view?.activeId ?? 'none')
+const accountKey = computed(() => session.view?.activeId ?? null)
 const data = computed(() => overview.data.value)
 
 const subtitles = computed(() => {
@@ -50,8 +50,13 @@ const subtitles = computed(() => {
 })
 
 async function load(): Promise<void> {
+  overview.reset()
+  creditUnread.value = false
+  if (!accountKey.value) {
+    status.value = 'ready'
+    return
+  }
   status.value = 'loading'
-  overview.data.value = null
   status.value = (await overview.load()) ? 'ready' : 'failed'
   creditUnread.value = data.value?.credit.unread ?? false
 }
@@ -88,7 +93,19 @@ function openTutorial(): void {
           </NButton>
         </template>
       </PageHeader>
-      <AsyncReveal :ready="!(overview.loading.value && !data)">
+      <NCard v-if="session.ready && !accountKey">
+        <EmptyState
+          :title="t('developer.signedOut.title')"
+          :description="t('developer.signedOut.desc')"
+        >
+          <template #action>
+            <NButton type="primary" @click="router.push({ name: 'login' })">{{
+              t('developer.signedOut.action')
+            }}</NButton>
+          </template>
+        </EmptyState>
+      </NCard>
+      <AsyncReveal v-else-if="accountKey" :ready="!(overview.loading.value && !data)">
         <template v-if="data">
           <div :key="accountKey" class="developer__body">
             <NAlert v-if="data.demo" type="info" :show-icon="true">{{

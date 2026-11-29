@@ -8,6 +8,8 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { NButton, NCard } from 'naive-ui'
 import { ArrowRight } from 'lucide-vue-next'
+import EmptyState from '../../../components/base/EmptyState.vue'
+import PageHeader from '../../../components/base/PageHeader.vue'
 import StatCard from '../../../components/base/StatCard.vue'
 import DownloadCountIcon from '../../../components/base/icons/DownloadCountIcon.vue'
 import GemIcon from '../../../components/base/icons/GemIcon.vue'
@@ -33,7 +35,7 @@ const { t } = useI18n()
 const router = useRouter()
 const session = useSessionStore()
 const openLink = useSquareLink()
-const { square, news, stats, todos, counters, works } = useHome()
+const { accountKey, square, news, stats, todos, counters, works } = useHome()
 const newsItems = computed<HomeListItem[]>(() =>
   (news.data.value?.items ?? []).map((n, i) => ({ key: String(i), text: n.text, tone: 'info' }))
 )
@@ -57,7 +59,7 @@ function openCounter(key: string): void {
 
 <template>
   <PageLayout>
-    <div class="home">
+    <div v-if="accountKey" class="home">
       <HomeHero :account="session.active" :counters="counters" @open="openCounter" />
 
       <section class="home__data">
@@ -124,6 +126,18 @@ function openCounter(key: string): void {
         </div>
       </section>
     </div>
+    <template v-else-if="session.ready">
+      <PageHeader :title="t('nav.home')" :crumbs="[t('nav.groups.create'), t('nav.home')]" />
+      <NCard>
+        <EmptyState :title="t('home.signedOut.title')" :description="t('home.signedOut.desc')">
+          <template #action>
+            <NButton type="primary" @click="router.push({ name: 'login' })">{{
+              t('home.signedOut.action')
+            }}</NButton>
+          </template>
+        </EmptyState>
+      </NCard>
+    </template>
   </PageLayout>
 </template>
 

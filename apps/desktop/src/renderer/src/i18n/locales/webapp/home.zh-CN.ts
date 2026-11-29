@@ -47,7 +47,12 @@ const home = {
   },
   newsTitle: '新闻资讯',
   newsEmpty: '暂无新闻资讯',
-  activityTitle: '平台活动'
+  activityTitle: '平台活动',
+  signedOut: {
+    title: '尚未登录开发者平台账号',
+    desc: '登录账号或使用演示数据后，即可在首页查看最新数据、最近作品、待处理事项与平台动态。',
+    action: '添加账号'
+  }
 }
 
 export default home

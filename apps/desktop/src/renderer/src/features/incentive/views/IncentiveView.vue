@@ -23,7 +23,7 @@ const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
 const overview = useLoader(() => incentiveApi.overview())
-const accountKey = computed(() => session.view?.activeId ?? 'none')
+const accountKey = computed(() => session.view?.activeId ?? null)
 
 const tab = computed<Tab>({
   get: () => TABS.find((x) => x === route.query['tab']) ?? 'center',
@@ -66,6 +66,12 @@ const failed = ref(false)
 
 async function load(): Promise<void> {
   agreed.value = false
+  overview.reset()
+  if (!accountKey.value) {
+    failed.value = false
+    loaded.value = false
+    return
+  }
   failed.value = !(await overview.load())
   loaded.value = true
   if (!failed.value) promptAgreement()
@@ -83,7 +89,7 @@ watch(tab, promptAgreement)
           <span>{{ t('incentive.meta') }}</span>
         </template>
       </PageHeader>
-      <template v-if="overview.data.value">
+      <template v-if="accountKey && overview.data.value">
         <NAlert v-if="overview.data.value.demo" type="info" :show-icon="true">{{
           t('incentive.demoNotice')
         }}</NAlert>
@@ -112,14 +118,14 @@ watch(tab, promptAgreement)
           </NCard>
         </Transition>
       </template>
-      <NCard v-else-if="failed">
+      <NCard v-else-if="accountKey && failed">
         <EmptyState :title="t('incentive.failed')">
           <template #action>
             <NButton @click="load">{{ t('incentive.retry') }}</NButton>
           </template>
         </EmptyState>
       </NCard>
-      <NCard v-else-if="loaded">
+      <NCard v-else-if="(session.ready && !accountKey) || (accountKey && loaded)">
         <EmptyState
           :title="t('incentive.signedOut.title')"
           :description="t('incentive.signedOut.desc')"

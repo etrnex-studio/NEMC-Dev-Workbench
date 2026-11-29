@@ -107,10 +107,11 @@ let countsAt = 0
 const COUNTS_FRESH_MS = 60_000
 
 const session = useSessionStore()
-const accountKey = computed(() => session.view?.activeId ?? 'none')
+const accountKey = computed(() => session.view?.activeId ?? null)
 
 async function loadCounts(): Promise<void> {
   const key = accountKey.value
+  if (!key) return
   const result = await listingApi.counts({ types: typeList.value, statuses: [] })
   if (!isOk(result) || key !== accountKey.value) return
   counts.value = result.value
@@ -131,9 +132,19 @@ function closeMaintain(): void {
 }
 
 function refresh(): void {
+  if (!accountKey.value) return
   void context.load()
   void query.load()
   void loadCounts()
+}
+
+async function loadInitial(): Promise<void> {
+  if (!accountKey.value) return
+  const list = query.load()
+  if (!(await context.load())) return
+  void list
+  void loadCounts()
+  void showMaintain()
 }
 
 /** 从首页的计数或待处理进入时带 ?status=，只看该状态的组件。 */
@@ -149,33 +160,30 @@ function applyRouteStatus(): void {
 const projectLinks = useProjectLinks()
 
 // 列表不依赖页面配置，与配置同时请求；计数要按配置决定是否包含前置模组，等配置回来再读
-onMounted(async () => {
+onMounted(() => {
   applyRouteStatus()
-  const list = query.load()
-  if (!(await context.load())) return
-  void list
-  void loadCounts()
-  void showMaintain()
+  void loadInitial()
 })
 
 // 页面被缓存（KeepAlive）：从详情、编辑页返回时只刷新列表，计数过期才重新读取
 let mounted = false
 onActivated(() => {
   if (!mounted) return void (mounted = true)
-  if (!context.data.value) return void refresh()
+  if (!accountKey.value) return
+  if (!context.data.value) return void loadInitial()
   void query.load()
   if (Date.now() - countsAt > COUNTS_FRESH_MS) void loadCounts()
 })
 onBeforeUnmount(() => clearTimeout(timer))
 
 // 切换账号：清掉上一个账号的配置、计数、列表与提示；页面在缓存中时由 onActivated 重新读取
-watch(accountKey, () => {
+watch(accountKey, (key) => {
   context.reset()
   query.reset()
   counts.value = null
   countsAt = 0
   maintain.value = null
-  if (route.name === 'listing') refresh()
+  if (key && route.name === 'listing') void loadInitial()
 })
 </script>
 
@@ -190,7 +198,7 @@ watch(accountKey, () => {
           }}</span>
         </template>
         <template #actions>
-          <NButton :loading="query.loading.value" @click="refresh">
+          <NButton :disabled="!accountKey" :loading="query.loading.value" @click="refresh">
             <template #icon><RefreshCw :size="14" /></template>{{ t('listing.refresh') }}
           </NButton>
           <NButton :disabled="!context.data.value" @click="actions.dialogs.playPlan = true">
@@ -206,7 +214,7 @@ watch(accountKey, () => {
         </template>
       </PageHeader>
       <ListingTabs :combos="tabs.combos" :persona="tabs.persona" />
-      <template v-if="context.data.value">
+      <template v-if="accountKey && context.data.value">
         <NAlert v-if="context.data.value.demo" type="info" class="nw-rise">{{
           t('listing.demoNotice')
         }}</NAlert>
@@ -271,7 +279,7 @@ watch(accountKey, () => {
         </div>
         <ListingDialogs :actions="actions" :context="context.data.value" />
       </template>
-      <NCard v-else-if="!context.loading.value">
+      <NCard v-else-if="session.ready && !accountKey">
         <EmptyState
           :title="t('listing.signedOut.title')"
           :description="t('listing.signedOut.desc')"
@@ -280,6 +288,13 @@ watch(accountKey, () => {
             <NButton type="primary" @click="router.push({ name: 'login' })">{{
               t('listing.signedOut.action')
             }}</NButton>
+          </template>
+        </EmptyState>
+      </NCard>
+      <NCard v-else-if="accountKey && !context.loading.value">
+        <EmptyState :title="t('listing.loadFailed')">
+          <template #action>
+            <NButton @click="refresh">{{ t('listing.refresh') }}</NButton>
           </template>
         </EmptyState>
       </NCard>

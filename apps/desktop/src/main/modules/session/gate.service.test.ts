@@ -2,7 +2,9 @@ import { createNemcClient } from '@workbench/nemc-api'
 import { createDemoPlatform } from '@workbench/nemc-api/demo'
 import { fail, ok } from '@workbench/shared'
 import { describe, expect, it, vi } from 'vitest'
+import { fakeSessions, fakeWindow, memoryStore, silentLogger } from './__fixtures__/fakes'
 import { createGateFactory } from './gate.service'
+import { createSessionModule } from './index'
 
 const client = createNemcClient({ fetch: createDemoPlatform({ latencyMs: 0 }).fetch })
 const logger = { debug() {}, info: vi.fn(), warn() {}, error() {} }
@@ -34,11 +36,27 @@ describe('平台访问门槛', () => {
 
   it('没有登录时读写都返回未登录', async () => {
     const gate = createGateFactory({
-      activeClient: async () => fail('unauthenticated', 'x'),
+      activeClient: async () => fail('unauthenticated', 'x', { code: 'signed_out' }),
       logger
     })('webapp')
     expect((await gate.read(async () => ok(1))).kind).toBe('unauthenticated')
     expect((await gate.write('readMail', async () => ok(1))).kind).toBe('unauthenticated')
     expect(await gate.demo()).toBeNull()
+  })
+
+  it('会话模块在无账号时返回带 signed_out 失败码的 unauthenticated', async () => {
+    const sessions = { ...fakeSessions(), partitionFor: (id: string) => id, fetchFor: () => fetch }
+    const mod = createSessionModule({
+      store: memoryStore().store,
+      sessions,
+      openLoginWindow: () => fakeWindow(),
+      publish: () => undefined,
+      logger: silentLogger
+    })
+    const readResult = await mod.gate('webapp').read(async () => ok(1))
+    expect(readResult).toMatchObject({ kind: 'unauthenticated', code: 'signed_out' })
+    const writeResult = await mod.gate('webapp').write('readMail', async () => ok(1))
+    expect(writeResult).toMatchObject({ kind: 'unauthenticated', code: 'signed_out' })
+    expect(await mod.gate('webapp').demo()).toBeNull()
   })
 })

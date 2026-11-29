@@ -29,6 +29,7 @@ export const useItemBriefsStore = defineStore('item-briefs', () => {
   )
 
   async function ensure(ids: readonly string[]): Promise<void> {
+    if (!session.view?.activeId) return
     const current = generation
     const wanted = [...new Set(ids)].filter((id) => id && !requested.has(id))
     for (const id of wanted) requested.add(id)

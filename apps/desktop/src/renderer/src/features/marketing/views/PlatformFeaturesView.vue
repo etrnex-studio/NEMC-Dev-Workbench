@@ -41,9 +41,16 @@ const tab = computed<Tab>({
   get: () => TABS.find((x) => x === route.query['tab']) ?? 'discount',
   set: (value) => void router.replace({ query: { tab: value } })
 })
-const accountKey = computed(() => session.view?.activeId ?? 'none')
+const accountKey = computed(() => session.view?.activeId ?? null)
 
-watch(accountKey, () => void context.load(), { immediate: true })
+watch(
+  accountKey,
+  (key) => {
+    context.reset()
+    if (key) void context.load()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
@@ -57,7 +64,7 @@ watch(accountKey, () => void context.load(), { immediate: true })
           <span>{{ t('marketing.meta') }}</span>
         </template>
       </PageHeader>
-      <template v-if="context.data.value?.signedIn">
+      <template v-if="accountKey && context.data.value?.signedIn">
         <NAlert v-if="context.data.value.demo" type="info" :show-icon="true">{{
           t('marketing.demoNotice')
         }}</NAlert>
@@ -86,7 +93,7 @@ watch(accountKey, () => void context.load(), { immediate: true })
           <CouponActivityPanel v-else :key="`couponActivity-${accountKey}`" />
         </Transition>
       </template>
-      <NCard v-else-if="context.data.value">
+      <NCard v-else-if="session.ready && !accountKey">
         <EmptyState
           :title="t('marketing.signedOut.title')"
           :description="t('marketing.signedOut.desc')"

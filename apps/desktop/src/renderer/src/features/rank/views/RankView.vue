@@ -38,7 +38,14 @@ const go = (next: { tab?: Tab; category?: RankCategory }): void =>
 const accountKey = computed(() => session.view?.activeId ?? null)
 /** 缓存按账号区分，切换账号后重新请求。 */
 const cache: RankCache = (key, call) => store(`${accountKey.value ?? ''}:${key}`, call)
-watch(accountKey, (key) => key && void context.load(), { immediate: true })
+watch(
+  accountKey,
+  (key) => {
+    context.reset()
+    if (key) void context.load()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
@@ -85,7 +92,7 @@ watch(accountKey, (key) => key && void context.load(), { immediate: true })
         </div>
       </Transition>
     </template>
-    <NCard v-else>
+    <NCard v-else-if="session.ready">
       <EmptyState
         :title="t('analytics.signedOut.title')"
         :description="t('analytics.signedOut.desc')"

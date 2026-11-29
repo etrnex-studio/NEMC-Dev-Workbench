@@ -29,13 +29,14 @@ async function fetchOne(id: string): Promise<PlatformInfo | null> {
  */
 export function usePlatformInfo(componentIds: Ref<readonly string[]>) {
   const session = useSessionStore()
-  const account = computed(() => session.view?.activeId ?? 'none')
+  const account = computed(() => session.view?.activeId ?? null)
   const map = shallowRef<PlatformMap>(new Map())
   let generation = 0
 
   async function load(ids: readonly string[], force = false): Promise<void> {
     const current = ++generation
     const scope = account.value
+    if (!scope || !ids.length) return void (map.value = new Map())
     const key = (id: string): string => `${scope}:${id}`
     const now = Date.now()
     const todo = ids.filter((id) => force || (cache.get(key(id))?.at ?? 0) < now - TTL_MS)

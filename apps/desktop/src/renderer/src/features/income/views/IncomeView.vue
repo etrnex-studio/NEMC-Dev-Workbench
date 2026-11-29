@@ -26,7 +26,7 @@ const { t } = useI18n()
 const router = useRouter()
 const session = useSessionStore()
 const state = useLoader(() => incomeApi.session())
-const accountKey = computed(() => session.view?.activeId ?? 'none')
+const accountKey = computed(() => session.view?.activeId ?? null)
 
 // 与网页端一样只在本次会话内记住标签；存储不可用时退回默认标签
 const STORE_KEY = 'nw.income.tabs'
@@ -61,9 +61,10 @@ function viewIncome(row: IncomeItemRow): void {
 
 watch(
   accountKey,
-  () => {
+  (key) => {
     target.value = null
-    void state.load()
+    state.reset()
+    if (key) void state.load()
   },
   { immediate: true }
 )
@@ -77,7 +78,7 @@ watch(
           <span>{{ t('income.meta') }}</span>
         </template>
       </PageHeader>
-      <template v-if="state.data.value?.signedIn">
+      <template v-if="accountKey && state.data.value?.signedIn">
         <NAlert v-if="state.data.value.demo" type="info" :show-icon="true">{{
           t('income.demoNotice')
         }}</NAlert>
@@ -108,7 +109,7 @@ watch(
           </div>
         </Transition>
       </template>
-      <NCard v-else-if="state.data.value">
+      <NCard v-else-if="session.ready && !accountKey">
         <EmptyState :title="t('income.signedOut.title')" :description="t('income.signedOut.desc')">
           <template #action>
             <NButton type="primary" @click="router.push({ name: 'login' })">{{
