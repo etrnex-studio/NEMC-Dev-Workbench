@@ -115,6 +115,7 @@ function createProjects(
     testing: p.testing,
     publish: (progress) => p.publish('projects:import-progress', progress),
     publishClone: (progress) => p.publish('projects:clone-progress', progress),
+    publishChanged: (change) => p.publish('projects:changed', change),
     appVersion: app.getVersion(),
     logger
   })

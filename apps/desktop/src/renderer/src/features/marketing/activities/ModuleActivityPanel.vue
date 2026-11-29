@@ -7,11 +7,13 @@ import type { ActivityCandidate, ReviewActivityItem } from '../../../../../share
 import EmptyState from '../../../components/base/EmptyState.vue'
 import { useLoader } from '../../../composables/use-request'
 import { formatDate } from '../../../lib/date-format'
+import { useBadgesStore } from '../../../stores/badges.store'
 import { activitiesApi } from './activities-api'
 import ReviewJoinDialog from './ReviewJoinDialog.vue'
 import ReviewModuleBlock from './ReviewModuleBlock.vue'
 
 const { t } = useI18n()
+const badges = useBadgesStore()
 const page = ref(1)
 const list = useLoader(() => activitiesApi.reviewList((page.value - 1) * 10))
 const detailId = ref<string | null>(null)
@@ -50,6 +52,7 @@ function back(): void {
 function done(): void {
   joinTarget.value = null
   blocks.value.forEach((b) => void b.reload())
+  void badges.refresh()
 }
 
 onMounted(() => void list.load())

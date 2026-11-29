@@ -103,17 +103,17 @@ export function useGoodsForm(lobbyId: () => string, goodsId: () => string | null
   }
 
   async function load(): Promise<void> {
-    const [context, groupList] = await Promise.all([
+    const id = goodsId()
+    const [context, groupList, detail] = await Promise.all([
       resourcesApi.context(),
-      lobbyApi.groups(lobbyId())
+      lobbyApi.groups(lobbyId()),
+      id ? run(() => lobbyApi.goods(lobbyId(), id)) : Promise.resolve(undefined)
     ])
     if (isOk(context)) {
       priceTypes.value = context.value.consts.priceTypes
       chargeTypes.value = context.value.consts.chargeTypes
     }
     if (isOk(groupList)) groups.value = groupList.value
-    const id = goodsId()
-    const detail = id ? await run(() => lobbyApi.goods(lobbyId(), id)) : undefined
     if (detail) fill(detail)
   }
 

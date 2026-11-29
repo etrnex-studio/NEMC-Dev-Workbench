@@ -9,6 +9,7 @@ import type { Issue, SectionId } from '../model/validate'
 import type { EditorState } from './use-editor-state'
 import { useConfirm } from '../../../../composables/use-confirm'
 import { fillTemplate } from '../../../../domains/listing/listing-format'
+import { useItemBriefsStore } from '../../../../stores/item-briefs.store'
 
 // 旧版：首次点击后 5 秒内的重复点击全部忽略
 const LEGACY_GUARD_MS = 5000
@@ -68,6 +69,7 @@ export function useEditorSave(state: EditorState, options: SaveOptions) {
   const message = useMessage()
   const { run } = useRequest()
   const confirm = useConfirm()
+  const briefsStore = useItemBriefsStore()
   const busy = ref<'save' | 'submit' | null>(null)
   const json = (input: EditorFormInput) => JSON.stringify(input)
   const snapshot = json(toFormInput(state.form, state.env, state.vis.value))
@@ -111,12 +113,12 @@ export function useEditorSave(state: EditorState, options: SaveOptions) {
     busy.value = kind
     try {
       const input = await precheck()
-      if (!input) return
       const created = state.itemId.value === null
-      const outcome = await send(input, kind === 'save' ? true : null)
+      const outcome = input ? await send(input, kind === 'save' ? true : null) : undefined
       if (!outcome) return
       if (created && outcome.itemId) await options.onCreated?.(outcome.itemId)
-      state.itemId.value = outcome.itemId || state.itemId.value
+      const savedId = (state.itemId.value = outcome.itemId || state.itemId.value)
+      if (savedId) briefsStore.invalidate([savedId])
       if (kind === 'submit') return options.onSubmitted(outcome.itemId)
       message.success(t('editor.save.saved'))
       options.onSaved()

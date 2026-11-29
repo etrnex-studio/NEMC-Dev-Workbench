@@ -39,8 +39,27 @@ export type PlaceholderNames = string | readonly string[]
 const pickName = (names: PlaceholderNames): string =>
   (typeof names === 'string' ? [names] : names).map((n) => n.trim()).find(Boolean) ?? ''
 
+async function uploadImageSlots(
+  targets: readonly PlaceholderSlot[],
+  caption: PlaceholderText
+): Promise<number> {
+  let done = 0
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < targets.length) {
+      const i = next++
+      const slot = targets[i] as PlaceholderSlot
+      const bytes = await placeholderImage(slot, caption)
+      const fileName = `placeholder-${i + 1}-${slot.width}x${slot.height}.png`
+      if ((await slot.upload(bytes, fileName)) !== undefined) done += 1
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(3, targets.length) }, worker))
+  return done
+}
+
 /**
- * 一键生成占位素材：以组件名称为标题，生成后逐个交给调用方的上传函数。
+ * 一键生成占位素材：以组件名称为标题，生成后并发交给调用方的上传函数。
  * 已有图片时先询问全部替换还是只补空位；上传与校验沿用各页面原有的流程。
  */
 export function usePlaceholders() {
@@ -75,12 +94,7 @@ export function usePlaceholders() {
       if (choice === 'empty') targets = slots.filter((s) => !s.filled)
     }
     await guarded('images', async () => {
-      let done = 0
-      for (const [i, slot] of targets.entries()) {
-        const bytes = await placeholderImage(slot, text(name, 'image'))
-        const fileName = `placeholder-${i + 1}-${slot.width}x${slot.height}.png`
-        if ((await slot.upload(bytes, fileName)) !== undefined) done += 1
-      }
+      const done = await uploadImageSlots(targets, text(name, 'image'))
       message.success(t('placeholder.imagesDone', { n: done }))
     })
   }

@@ -89,7 +89,26 @@ function useLoaders(s: MailState, isCurrent: (current: number) => boolean) {
     s.mainLoaded.value = true
   }
 
-  return { loadImportant, loadMain }
+  async function loadGroupedFirst(span: number, current: number): Promise<void> {
+    const [imp, main] = await Promise.all([
+      run(() => messagesApi.mails(importantQuery(0, span))),
+      run(() => messagesApi.mails(mainQuery(s, 0, span)))
+    ])
+    if (!isCurrent(current)) return
+    if (imp) {
+      s.important.value = [...imp.items]
+      s.importantTotal.value = imp.items.length ? imp.total : s.important.value.length
+    }
+    if (main && s.important.value.length >= s.importantTotal.value) {
+      const seen = new Set(s.important.value.map((m) => m.id))
+      s.items.value = main.items.filter((m) => !seen.has(m.id))
+      s.fetched.value = main.items.length
+      s.total.value = main.items.length ? main.total : s.fetched.value
+      s.mainLoaded.value = true
+    }
+  }
+
+  return { loadImportant, loadMain, loadGroupedFirst }
 }
 
 /**
@@ -99,7 +118,10 @@ function useLoaders(s: MailState, isCurrent: (current: number) => boolean) {
 export function useMailList() {
   const s = mailState()
   let generation = 0
-  const { loadImportant, loadMain } = useLoaders(s, (current) => current === generation)
+  const { loadImportant, loadMain, loadGroupedFirst } = useLoaders(
+    s,
+    (current) => current === generation
+  )
   const importantDone = computed(() => s.important.value.length >= s.importantTotal.value)
   const done = computed(
     () =>
@@ -123,8 +145,8 @@ export function useMailList() {
     generation += 1
     clear(s)
     await guarded(async (current) => {
-      if (s.grouped.value) await loadImportant(FIRST_SPAN, current)
-      if (!s.grouped.value || importantDone.value) await loadMain(FIRST_SPAN, current)
+      if (s.grouped.value) await loadGroupedFirst(FIRST_SPAN, current)
+      else await loadMain(FIRST_SPAN, current)
     })
   }
 

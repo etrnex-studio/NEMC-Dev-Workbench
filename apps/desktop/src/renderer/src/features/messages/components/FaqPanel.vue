@@ -2,11 +2,12 @@
 /** 常见问题（docs/internal/platform/features/feedback-messages.md §6.1）：分类折叠、关键词搜索与跳转、详情。 */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCollapse, NCollapseItem, NInput } from 'naive-ui'
-import { ChevronDown, ChevronUp, Search } from 'lucide-vue-next'
+import { NButton, NInput } from 'naive-ui'
+import { ChevronDown, ChevronRight, ChevronUp, Search } from 'lucide-vue-next'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import EmptyState from '../../../components/base/EmptyState.vue'
 import { useLoader } from '../../../composables/use-request'
+import { collapseTransition } from '../../../lib/collapse-transition'
 import { useFaqSearch } from '../composables/use-faq-search'
 import { messagesApi } from '../messages-api'
 import RichTextBlock from './RichTextBlock.vue'
@@ -18,6 +19,13 @@ const categories = computed(() => faq.data.value ?? [])
 const s = useFaqSearch(categories)
 
 const JUMP_KEYS: Readonly<Record<string, number>> = { Enter: 1, ArrowDown: 1, ArrowUp: -1 }
+const isExpanded = (id: string): boolean => s.expanded.value.includes(id)
+
+function toggleCategory(id: string): void {
+  s.expanded.value = isExpanded(id)
+    ? s.expanded.value.filter((item) => item !== id)
+    : [...s.expanded.value, id]
+}
 
 function onKey(event: KeyboardEvent): void {
   const delta = JUMP_KEYS[event.key]
@@ -56,21 +64,38 @@ void faq.load()
     <AsyncReveal :ready="!(faq.loading.value && !faq.data.value)">
       <EmptyState v-if="!categories.length" :title="t('community.support.faq.empty')" />
       <div v-else class="faq__body">
-        <NCollapse v-model:expanded-names="s.expanded.value" class="faq__tree">
-          <NCollapseItem v-for="c in categories" :key="c.id" :name="c.id" :title="c.name">
+        <div class="faq__tree">
+          <section v-for="c in categories" :key="c.id" class="faq__group">
             <button
-              v-for="(q, i) in c.questions"
-              :key="q.id"
               type="button"
-              class="faq__q nw-rise"
-              :class="{ 'is-active': q.id === s.selectedId.value }"
-              :style="{ '--i': i }"
-              @click="s.select(c.id, q.id)"
+              class="faq__group-head"
+              :aria-expanded="isExpanded(c.id)"
+              @click="toggleCategory(c.id)"
             >
-              {{ q.title }}
+              <ChevronRight
+                :size="15"
+                class="faq__chevron"
+                :class="{ 'is-open': isExpanded(c.id) }"
+              />
+              <span>{{ c.name }}</span>
             </button>
-          </NCollapseItem>
-        </NCollapse>
+            <Transition name="nw-collapse" v-bind="collapseTransition">
+              <div v-if="isExpanded(c.id)" class="faq__group-body">
+                <button
+                  v-for="(q, i) in c.questions"
+                  :key="q.id"
+                  type="button"
+                  class="faq__q nw-rise"
+                  :class="{ 'is-active': q.id === s.selectedId.value }"
+                  :style="{ '--i': i }"
+                  @click="s.select(c.id, q.id)"
+                >
+                  {{ q.title }}
+                </button>
+              </div>
+            </Transition>
+          </section>
+        </div>
         <div class="faq__detail">
           <Transition name="nw-page" mode="out-in">
             <article v-if="s.selected.value" :key="s.selected.value.id">
@@ -127,6 +152,39 @@ void faq.load()
 
 .faq__tree {
   align-self: start;
+}
+
+.faq__group + .faq__group {
+  border-top: 1px solid var(--nw-border);
+}
+
+.faq__group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--nw-sp-2);
+  width: 100%;
+  padding: var(--nw-sp-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--nw-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.faq__chevron {
+  flex: none;
+  color: var(--nw-text-3);
+  transition: transform var(--nw-dur) var(--nw-ease);
+}
+
+.faq__chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.faq__group-body {
+  padding: 0 0 var(--nw-sp-2) var(--nw-sp-3);
 }
 
 .faq__q {

@@ -74,10 +74,11 @@ function closeStorage(): void {
   env.refresh()
 }
 
-/** 弹窗内的写操作完成后关闭弹窗并刷新列表。 */
+/** 弹窗内的写操作完成后关闭弹窗并刷新列表（性能评测服务还会消耗额度，一并刷新上下文）。 */
 function finish(key: 'price' | 'perfExempt' | 'perfService' | 'lobby'): void {
   dialogs[key] = null
   env.refresh()
+  if (key === 'perfService') env.refreshContext()
 }
 </script>
 

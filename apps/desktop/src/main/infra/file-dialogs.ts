@@ -64,7 +64,11 @@ export function createFileDialogs(
         const limit = `${Math.round(maxBytes / 1024 ** 2)} MB`
         return fail('invalid', `文件超过 ${limit}`, { code: 'file_too_large', params: { limit } })
       }
-      return ok({ name: basename(path), bytes: new Uint8Array(await readFile(path)) })
+      const buf = await readFile(path)
+      return ok({
+        name: basename(path),
+        bytes: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
+      })
     },
     async choosePath({ title, kind, extensions }) {
       const window = parent()

@@ -11,6 +11,7 @@ import EmptyState from '../../../components/base/EmptyState.vue'
 import PageHeader from '../../../components/base/PageHeader.vue'
 import { useLoader } from '../../../composables/use-request'
 import PageLayout from '../../../layouts/PageLayout.vue'
+import { useItemBriefsStore } from '../../../stores/item-briefs.store'
 import { useSessionStore } from '../../../stores/session.store'
 import ListingTabs from '../tabs/ListingTabs.vue'
 import { useListingTabs } from '../tabs/use-listing-tabs'
@@ -37,11 +38,16 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const tabs = useListingTabs()
+const briefsStore = useItemBriefsStore()
 const context = useLoader(() => listingApi.context())
 const query = useListingQuery()
 const actions = useListingActions({
   context: context.data,
-  refresh: () => void query.load(),
+  refresh: () => {
+    briefsStore.invalidate()
+    void query.load()
+    void loadCounts()
+  },
   refreshContext: () => void context.load()
 })
 const maintain = ref<MaintainItem[] | null>(null)
@@ -148,13 +154,14 @@ async function loadInitial(): Promise<void> {
 }
 
 /** 从首页的计数或待处理进入时带 ?status=，只看该状态的组件。 */
-function applyRouteStatus(): void {
+function applyRouteStatus(): boolean {
   const wanted = route.query['status']
   const status = STATUSES.find((s) => s === wanted)
-  if (!status) return
+  if (!status) return false
   query.filters.statuses = [status]
   query.filters.types = []
   query.page.value = 1
+  return true
 }
 
 const projectLinks = useProjectLinks()
@@ -165,15 +172,22 @@ onMounted(() => {
   void loadInitial()
 })
 
-// 页面被缓存（KeepAlive）：从详情、编辑页返回时只刷新列表，计数过期才重新读取
+// 页面被缓存（KeepAlive）：从详情、编辑页或首页状态跳转返回时同步筛选并刷新列表
 let mounted = false
 onActivated(() => {
   if (!mounted) return void (mounted = true)
   if (!accountKey.value) return
+  applyRouteStatus()
   if (!context.data.value) return void loadInitial()
   void query.load()
   if (Date.now() - countsAt > COUNTS_FRESH_MS) void loadCounts()
 })
+watch(
+  () => route.query['status'],
+  () => {
+    if (route.name === 'listing' && accountKey.value && applyRouteStatus()) void query.load()
+  }
+)
 onBeforeUnmount(() => clearTimeout(timer))
 
 // 切换账号：清掉上一个账号的配置、计数、列表与提示；页面在缓存中时由 onActivated 重新读取

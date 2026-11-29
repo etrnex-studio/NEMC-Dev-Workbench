@@ -42,6 +42,7 @@ export interface RepoPort {
 
 interface GithubPort {
   token(): Promise<string | null>
+  signedIn?(): Promise<boolean>
   createRepo(repo: {
     name: string
     private: boolean
@@ -104,6 +105,7 @@ export interface ProjectsDeps {
   }
   readonly publish: (progress: ImportProgress) => void
   readonly publishClone: (progress: CloneProgress) => void
+  readonly publishChanged?: (change: { projectId: string | null }) => void
   /** 写入 .mcwb/workbench.json 的 createdWith.workbench。 */
   readonly appVersion: string
   readonly logger: Logger

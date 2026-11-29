@@ -3,7 +3,7 @@
  * 项目页：页头为统计与图标操作；两行工具栏（搜索与筛选、分组与视图）；
  * 卡片 / 列表 / 关系图三种视图；右侧面板为选中项目的详情或全部测试存档。
  */
-import { computed, provide, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NTooltip } from 'naive-ui'
 import { FolderOpen, PanelRight, Plus, RefreshCw } from 'lucide-vue-next'
@@ -28,6 +28,7 @@ import { useProjects } from '../composables/use-projects'
 import { useProjectsWorkspace } from '../composables/use-projects-workspace'
 import { WORKSPACE } from '../composables/use-workspace'
 import type { RelationCounts } from '../project-filters'
+import { projectsApi } from '../projects-api'
 
 const { t } = useI18n()
 const projects = useProjects()
@@ -75,10 +76,11 @@ async function bindTo(componentId: string): Promise<void> {
   if (binding.value && (await workspace.bindTo(binding.value.id, componentId))) binding.value = null
 }
 
-// 绑定是否属于当前账号由主进程判断，切换账号时重新读取
+// 绑定是否属于当前账号由主进程判断，切换账号或外部变更项目时重新读取
 const session = useSessionStore()
 const accountKey = computed(() => session.view?.activeId ?? 'none')
 watch(accountKey, () => void projects.load(), { immediate: true })
+onBeforeUnmount(projectsApi.onChanged(() => void projects.load()))
 </script>
 
 <template>

@@ -68,7 +68,15 @@ function codeLanguage(node: ElementLike): string {
   return own ?? outer?.[1] ?? ''
 }
 
-function addRules(service: TurndownService, base: string): void {
+let currentBase = ''
+
+function createMarkdownConverter(): TurndownService {
+  const service = new TurndownService({
+    headingStyle: 'atx',
+    codeBlockStyle: 'fenced',
+    bulletListMarker: '-',
+    emDelimiter: '*'
+  })
   service.remove(['script', 'style', 'svg', 'noscript'])
   service.addRule('code', {
     filter: (node) => node.nodeName === 'PRE',
@@ -94,7 +102,7 @@ function addRules(service: TurndownService, base: string): void {
   service.addRule('image', {
     filter: 'img',
     replacement: (_content, node) => {
-      const src = absolute(el(node).getAttribute('src') ?? '', base)
+      const src = absolute(el(node).getAttribute('src') ?? '', currentBase)
       const alt = (el(node).getAttribute('alt') ?? '').replace(/[[\]]/g, '')
       return src ? `![${alt}](${src})` : ''
     }
@@ -102,7 +110,7 @@ function addRules(service: TurndownService, base: string): void {
   service.addRule('link', {
     filter: (node) => node.nodeName === 'A' && Boolean(node.getAttribute('href')),
     replacement: (content, node) => {
-      const href = absolute(el(node).getAttribute('href') ?? '', base)
+      const href = absolute(el(node).getAttribute('href') ?? '', currentBase)
       const text = content.trim()
       return href && text ? `[${text}](${href.replace(/\)/g, '%29')})` : text
     }
@@ -116,24 +124,25 @@ function addRules(service: TurndownService, base: string): void {
     filter: (node) => node.nodeName === 'SPAN' && /sr-only/.test(node.className),
     replacement: () => ''
   })
+  return service
 }
+
+const converter = createMarkdownConverter()
 
 /** 页面 HTML → 正文 Markdown；没有正文容器时返回 null。 */
 export function pageToMarkdown(html: string, url: string): string | null {
   const content = extractContent(html)
   if (content === null) return null
-  const service = new TurndownService({
-    headingStyle: 'atx',
-    codeBlockStyle: 'fenced',
-    bulletListMarker: '-',
-    emDelimiter: '*'
-  })
-  addRules(service, url)
-  // 去掉锚点后标题前会多出空格；列表里的块之间会留下只有空格的行
-  return service
-    .turndown(content)
-    .replace(/^(#{1,6}) +/gm, '$1 ')
-    .replace(/^[ \t]+$/gm, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
+  currentBase = url
+  try {
+    // 去掉锚点后标题前会多出空格；列表里的块之间会留下只有空格的行
+    return converter
+      .turndown(content)
+      .replace(/^(#{1,6}) +/gm, '$1 ')
+      .replace(/^[ \t]+$/gm, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  } finally {
+    currentBase = ''
+  }
 }

@@ -9,6 +9,7 @@ import EmptyState from '../../../components/base/EmptyState.vue'
 import PageHeader from '../../../components/base/PageHeader.vue'
 import { useLoader } from '../../../composables/use-request'
 import PageLayout from '../../../layouts/PageLayout.vue'
+import { useBadgesStore } from '../../../stores/badges.store'
 import { useSessionStore } from '../../../stores/session.store'
 import { analyticsApi } from '../analytics-api'
 import MonthPanel from '../components/MonthPanel.vue'
@@ -33,8 +34,14 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
+const badges = useBadgesStore()
 const context = useLoader(() => analyticsApi.context())
 const badge = ref(false)
+
+function markWishlistSeen(): void {
+  badge.value = false
+  void badges.refresh()
+}
 
 function remembered(): { cat?: string; page?: string } {
   try {
@@ -114,7 +121,7 @@ watch(context.data, (c) => void (badge.value = c?.wishlistBadge ?? false))
           <TrackPanel v-if="page === 'track'" :tab="tab" />
           <SummaryPanel v-else-if="page === 'summary'" />
           <MonthPanel v-else-if="page === 'months'" :tab="tab" />
-          <WishlistPanel v-else-if="page === 'wishlist'" :badge="badge" @seen="badge = false" />
+          <WishlistPanel v-else-if="page === 'wishlist'" :badge="badge" @seen="markWishlistSeen" />
           <RefundPanel v-else-if="page === 'refunds'" />
           <PerformancePanel v-else />
         </div>

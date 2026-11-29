@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 克隆 Git 仓库：已登录 GitHub 时默认从可访问的仓库中选择，也可以直接输入 https 地址。 */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NButton, NForm, NFormItem, NInput, NTab, NTabs } from 'naive-ui'
@@ -15,6 +15,13 @@ const { t } = useI18n()
 const router = useRouter()
 const wizard = useWizard()
 const source = ref<Source>(props.githubSignedIn ? 'github' : 'url')
+let userPicked = false
+watch(
+  () => props.githubSignedIn,
+  (signedIn) => {
+    if (!userPicked) source.value = signedIn ? 'github' : 'url'
+  }
+)
 const url = computed({
   get: () => wizard.clone.url,
   set: (value: string) => void (wizard.clone.url = value)
@@ -22,6 +29,7 @@ const url = computed({
 const invalid = computed(() => url.value.trim() !== '' && !cloneUrlValid(url.value))
 
 function switchSource(next: Source): void {
+  userPicked = true
   source.value = next
   url.value = ''
 }

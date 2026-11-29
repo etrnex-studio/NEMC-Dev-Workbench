@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSecretStore } from './secret-store'
 
 // 模拟系统加密：密文带上密钥代次，代次变化后解密结果提示需要重新加密
-const crypto = vi.hoisted(() => ({ available: true, generation: 1 }))
+const crypto = vi.hoisted(() => ({ available: true, generation: 1, decrypts: 0 }))
 vi.mock('electron', () => ({
   safeStorage: {
     isAsyncEncryptionAvailable: async () => crypto.available,
     encryptStringAsync: async (text: string) => Buffer.from(`g${crypto.generation}|${text}`),
     decryptStringAsync: async (sealed: Buffer) => {
+      crypto.decrypts += 1
       const [tag = '', ...rest] = sealed.toString().split('|')
       return { result: rest.join('|'), shouldReEncrypt: tag !== `g${crypto.generation}` }
     }
@@ -27,6 +28,7 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'secrets-'))
   crypto.available = true
   crypto.generation = 1
+  crypto.decrypts = 0
 })
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
@@ -62,5 +64,14 @@ describe('机密存储', () => {
     expect(await store.get('token')).toBe('abc')
     await expect(readFile(file(), 'utf8')).rejects.toThrow()
     expect(await createSecretStore({ file: file(), logger }).get('token')).toBeNull()
+  })
+
+  it('首次从磁盘解密后写入内存缓存，后续读取不再重复调用 DPAPI 解密', async () => {
+    await createSecretStore({ file: file(), logger }).set('token', 'abc')
+    const reader = createSecretStore({ file: file(), logger })
+    expect(await reader.get('token')).toBe('abc')
+    expect(await reader.get('token')).toBe('abc')
+    expect(await reader.get('token')).toBe('abc')
+    expect(crypto.decrypts).toBe(1)
   })
 })

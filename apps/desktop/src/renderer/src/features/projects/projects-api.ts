@@ -46,6 +46,10 @@ export const projectsApi = {
     invoke('projects:mcstudio-import', { keys, initGit }),
   onImportProgress: (listener: (progress: ImportProgress) => void) =>
     subscribe('projects:import-progress', listener),
+  onChanged: (listener: (event: { projectId: string | null }) => void) =>
+    subscribe('projects:changed', listener),
+  onTestingChanged: (listener: (event: { projectId: string }) => void) =>
+    subscribe('testing:changed', listener),
   remove: (id: string) => invoke('projects:remove', { id }),
   deleteProject: (id: string, confirmName: string, stopRunning?: boolean) =>
     invoke('projects:delete', { id, confirmName, ...(stopRunning ? { stopRunning } : {}) }),

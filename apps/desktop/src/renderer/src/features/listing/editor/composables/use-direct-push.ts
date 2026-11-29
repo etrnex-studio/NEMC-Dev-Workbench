@@ -11,6 +11,7 @@ import { validate } from '../model/validate'
 import { visibility } from '../model/visibility'
 import { useConfirm } from '../../../../composables/use-confirm'
 import { fillTemplate } from '../../../../domains/listing/listing-format'
+import { useItemBriefsStore } from '../../../../stores/item-briefs.store'
 
 export type DirectStep = 'waiting' | 'packing' | 'saving' | 'testing' | 'done' | 'failed'
 
@@ -142,6 +143,7 @@ function useDeps(projectId: string): Deps {
  */
 export function useDirectPush(projectId: string, withSelfTest: boolean) {
   const d = useDeps(projectId)
+  const briefsStore = useItemBriefsStore()
   const rows = ref<DirectRow[]>([])
   const running = ref(false)
   let cancelled = false
@@ -164,10 +166,12 @@ export function useDirectPush(projectId: string, withSelfTest: boolean) {
     check(d, pushing, true)
     update(id, { step: 'saving' })
     await save(d, pushing)
+    briefsStore.invalidate([id])
     if (withSelfTest) {
       proceed()
       update(id, { step: 'testing' })
       await selfTest(d, id)
+      briefsStore.invalidate([id])
     }
     update(id, { step: 'done' })
   }

@@ -40,29 +40,45 @@ export async function listPage(
 
 /** 按 ID 搜索时每次取的条数：搜索同时匹配名称，ID 完全一致的那一行可能不在第一条。 */
 const ROWS_SPAN = 10
+const ROWS_CONCURRENCY = 5
 
 /**
- * 指定组件在上架列表中的行（项目平台页用，与列表页同一套操作规则）：逐个按 ID 搜索，只取 ID 完全一致的行；
- * 找不到的组件（例如不属于当前账号）不返回。
+ * 指定组件在上架列表中的行（项目平台页用，与列表页同一套操作规则）：并发按 ID 搜索（限流并发），
+ * 只取 ID 完全一致的行；找不到的组件（例如不属于当前账号）不返回。
  */
 export async function rowsByIds(
   client: NemcClient,
   ids: readonly string[]
 ): Promise<Result<ListingRowView[]>> {
+  const results = new Array<Result<ListingRowView | null>>(ids.length)
+  let next = 0
+  let failed: Result<never> | null = null
+  const worker = async (): Promise<void> => {
+    while (next < ids.length && !failed) {
+      const i = next++
+      const id = ids[i] as string
+      const page = await client.listing.list({
+        start: 0,
+        span: ROWS_SPAN,
+        keyword: id,
+        statuses: [],
+        types: [],
+        playPlan: null,
+        sort: null
+      })
+      if (!isOk(page)) {
+        failed ??= page
+        return
+      }
+      const row = page.value.items.find((r) => r.id === id)
+      results[i] = ok(row ? toRowView(row) : null)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(ROWS_CONCURRENCY, ids.length) }, worker))
+  if (failed) return failed
   const rows: ListingRowView[] = []
-  for (const id of ids) {
-    const page = await client.listing.list({
-      start: 0,
-      span: ROWS_SPAN,
-      keyword: id,
-      statuses: [],
-      types: [],
-      playPlan: null,
-      sort: null
-    })
-    if (!isOk(page)) return page
-    const row = page.value.items.find((r) => r.id === id)
-    if (row) rows.push(toRowView(row))
+  for (const r of results) {
+    if (r && isOk(r) && r.value) rows.push(r.value)
   }
   return ok(rows)
 }

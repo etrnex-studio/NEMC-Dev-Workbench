@@ -23,7 +23,8 @@ export function useDevPacks() {
       if (!overview?.versions.length) return
       const result = await devpacksApi.sizes()
       if (isOk(result)) sizes.value = result.value
-    }
+    },
+    { immediate: true }
   )
 
   async function apply(fn: () => Promise<Result<DevPacksOverview>>, success?: string) {

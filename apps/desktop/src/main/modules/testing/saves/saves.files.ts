@@ -38,6 +38,7 @@ export function removeSave(ctx: TestingCtx, saveId: string): Promise<Result<null
     }
     await removeSaveFiles(ctx, save, paths)
     await updateSaves(store, (saves) => saves.filter((s) => s.id !== saveId))
+    ctx.deps.publish('testing:changed', { projectId: save.projectId })
     return ok(null)
   })
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 项目页右侧面板（检查器）：标签“项目详情 / 测试存档”与收起按钮；没有选中项目时显示测试存档。 */
 import { isOk } from '@workbench/shared'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NTab, NTabs, NTooltip } from 'naive-ui'
 import { PanelRight } from 'lucide-vue-next'
@@ -30,6 +30,11 @@ async function loadSessions(): Promise<void> {
 
 watch(shown, (value) => value === 'saves' && void loadSessions())
 onMounted(() => shown.value === 'saves' && void loadSessions())
+onBeforeUnmount(
+  projectsApi.onTestingChanged(() => {
+    if (shown.value === 'saves') void loadSessions()
+  })
+)
 </script>
 
 <template>

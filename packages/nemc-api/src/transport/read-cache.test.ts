@@ -63,4 +63,36 @@ describe('读请求缓存', () => {
     await t.request({ method: 'GET', path: 'item-tag/' })
     expect(inner.request).toHaveBeenCalledTimes(2)
   })
+
+  it('单次未缓存 GET 不调用 structuredClone；带独立 signal 时不与并发请求合并', async () => {
+    const payload = { id: 'item-1', nested: [1, 2, 3] }
+    const inner: Transport = {
+      request: vi.fn(async () => ok(payload)),
+      download: vi.fn(),
+      stream: vi.fn()
+    }
+    const cloneSpy = vi.spyOn(globalThis, 'structuredClone')
+    try {
+      const t = withReadCache(inner)
+      const single = await t.request({ method: 'GET', path: 'items/categories/pe/1' })
+      expect(single).toEqual(ok(payload))
+      expect(single.kind === 'ok' && single.value).toBe(payload)
+      expect(cloneSpy).not.toHaveBeenCalled()
+
+      // 命中缓存的规则返回隔离副本
+      const cached = await t.request({ method: 'GET', path: 'users/me' })
+      expect(cached.kind === 'ok' && cached.value).not.toBe(payload)
+      expect(cloneSpy).toHaveBeenCalled()
+
+      // 带 signal 的请求绕过 inflight 合并，避免调用方中止影响同路请求
+      const ac = new AbortController()
+      await Promise.all([
+        t.request({ method: 'GET', path: 'items/categories/pe/2' }),
+        t.request({ method: 'GET', path: 'items/categories/pe/2', signal: ac.signal })
+      ])
+      expect(inner.request).toHaveBeenCalledTimes(4)
+    } finally {
+      cloneSpy.mockRestore()
+    }
+  })
 })

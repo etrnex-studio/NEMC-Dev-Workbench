@@ -105,10 +105,12 @@ export function usePersonaForm(id: () => string) {
   async function load(): Promise<void> {
     state.loading.value = true
     try {
-      state.context.value = (await run(() => resourcesApi.context())) ?? null
-      if (isNew.value) return
-      const d = await run(() => personaApi.detail(id()))
-      if (!d) return
+      const [context, d] = await Promise.all([
+        run(() => resourcesApi.context()),
+        isNew.value ? Promise.resolve(undefined) : run(() => personaApi.detail(id()))
+      ])
+      state.context.value = context ?? null
+      if (isNew.value || !d) return
       state.parts.value = (await run(() => personaApi.parts([...d.partIds]))) ?? []
       state.detail.value = d
       fill(state, slots, d)

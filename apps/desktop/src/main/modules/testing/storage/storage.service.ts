@@ -93,6 +93,7 @@ async function clean(
   const saveDirs = await dirsIn(paths.projectDir(projectId))
   if (target === 'logs') {
     for (const dir of saveDirs) await removeTree(saveParts(dir).logs)
+    ctx.deps.publish('testing:changed', { projectId })
     return view(ctx, projectId)
   }
   const saves = (await store.read()).saves.filter((s) => s.projectId === projectId)
@@ -101,6 +102,7 @@ async function clean(
   for (const dir of saveDirs.filter((d) => SAVE_ID.test(basename(d)))) {
     await removeSaveFiles(ctx, { id: basename(dir), projectId, isolation: 'worlds' }, paths)
   }
+  ctx.deps.publish('testing:changed', { projectId })
   return view(ctx, projectId)
 }
 

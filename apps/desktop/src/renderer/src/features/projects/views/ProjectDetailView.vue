@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 项目详情：页头为元信息与常用操作；内容分为概览、信息、开发测试、审查与平台五个标签页（查询参数 tab）。 */
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { NButton, NDropdown, NTab, NTabs, NTooltip } from 'naive-ui'
@@ -28,7 +28,7 @@ import { useConfirm } from '../../../composables/use-confirm'
 import { useProjectActions } from '../composables/use-project-actions'
 import { useProjectDetail } from '../composables/use-project-detail'
 import { dangerOptions, exportFormatOf, exportOptions } from '../project-menu'
-import type { GithubRepoInput } from '../projects-api'
+import { projectsApi, type GithubRepoInput } from '../projects-api'
 
 type Dialog = 'commit' | 'publish' | 'bind' | 'delete'
 type Tab = 'overview' | 'info' | 'testing' | 'review' | 'platform'
@@ -108,10 +108,15 @@ async function unbind(componentId: string): Promise<void> {
   if (ok) await detail.unbind(componentId)
 }
 
-// 绑定是否属于当前账号由主进程判断，切换账号时重新读取
+// 绑定是否属于当前账号由主进程判断，切换账号或外部修改当前项目时重新读取
 const session = useSessionStore()
 const accountKey = computed(() => session.view?.activeId ?? 'none')
 watch([id, accountKey], ([value]) => value && void detail.load(), { immediate: true })
+onBeforeUnmount(
+  projectsApi.onChanged((event) => {
+    if (event.projectId === null || event.projectId === id.value) void detail.refresh()
+  })
+)
 </script>
 
 <template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 一个折扣券活动：生效时间、折扣区间、生效对象、参与模组；未参与时勾选“我要参与”后才能提交。 */
-import { computed, h, ref } from 'vue'
+import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   NButton,
@@ -23,6 +23,17 @@ const emit = defineEmits<{ submit: [discount: number] }>()
 const { t } = useI18n()
 const agree = ref(false)
 const discount = ref<number | null>(props.activity.minDiscount)
+watch(
+  () => [props.activity.id, props.activity.minDiscount] as const,
+  ([id, min], [prevId]) => {
+    if (id !== prevId) {
+      agree.value = false
+      discount.value = min
+      return
+    }
+    if (discount.value === null || discount.value < min) discount.value = min
+  }
+)
 
 const dotDate = (ms: number | null): string => formatDate(ms, '.')
 

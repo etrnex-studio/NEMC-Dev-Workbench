@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, type Ref } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ProjectCard, ProjectDetail } from '../../../../../shared/dto/projects'
 import { useRequest } from '../../../composables/use-request'
@@ -16,11 +16,19 @@ export function usePrerequisites(
   const all = shallowRef<readonly ProjectCard[] | null>(null)
   const busy = ref(false)
 
-  async function loadCandidates(): Promise<void> {
-    if (all.value) return
+  async function fetchCandidates(force: boolean): Promise<void> {
+    if (all.value && !force) return
     const overview = await run(projectsApi.overview)
     all.value = overview?.projects ?? []
   }
+
+  const loadCandidates = (): Promise<void> => fetchCandidates(false)
+
+  onBeforeUnmount(
+    projectsApi.onChanged(() => {
+      if (all.value !== null) void fetchCandidates(true)
+    })
+  )
 
   const byId = computed(() => new Map((all.value ?? []).map((p) => [p.id, p])))
   const candidates = computed(() => {

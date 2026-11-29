@@ -45,9 +45,16 @@ function modVersion(s: EditorSettings): EditorContextView['modVersion'] {
 // 标签库与官方联动是可选内容：超过这个时间按读取失败处理，不让编辑页一直等待
 const OPTIONAL_WAIT_MS = 8000
 
-function optional<T>(call: Promise<Result<T>>): Promise<Result<T> | null> {
-  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), OPTIONAL_WAIT_MS))
-  return Promise.race([call, timeout])
+async function optional<T>(call: Promise<Result<T>>): Promise<Result<T> | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), OPTIONAL_WAIT_MS)
+  })
+  try {
+    return await Promise.race([call, timeout])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export async function loadContext(gate: PlatformGate): Promise<Result<EditorContextView>> {

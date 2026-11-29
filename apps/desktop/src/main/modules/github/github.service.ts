@@ -43,6 +43,8 @@ export interface GithubService {
   logout(): Promise<GithubStatus>
   /** 主进程内部使用（推送、克隆）；不经 IPC 交给界面。快过期时先换新。 */
   token(): Promise<string | null>
+  /** 仅按本地凭据判断当前是否处于已登录状态，不发起任何网络刷新请求。 */
+  signedIn(): Promise<boolean>
   createRepo(repo: {
     name: string
     private: boolean
@@ -266,6 +268,15 @@ export function createGithubService(deps: GithubDeps): GithubService {
     async token() {
       const access = await accessToken(state)
       return isOk(access) ? access.value : null
+    },
+    async signedIn() {
+      if (state.deps.clientId === '') return false
+      if (state.account) return true
+      const raw = await state.deps.secrets.get(TOKEN_KEY)
+      const credential = raw ? decodeCredential(raw) : null
+      if (!credential) return false
+      if (!needsRefresh(credential, state.now())) return true
+      return Boolean(credential.refreshToken && !refreshExpired(credential, state.now()))
     },
     createRepo: (repo) => withToken(state, (token) => createUserRepo(deps.api, token, repo)),
     repos: () => withToken(state, (token) => listUserRepos(deps.api, token)),

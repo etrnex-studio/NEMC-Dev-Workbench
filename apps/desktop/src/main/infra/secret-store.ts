@@ -56,6 +56,7 @@ export function createSecretStore(options: { file: string; logger: Logger }): Se
           const resealed = await seal(opened.result)
           await update((entries) => (entries[key] = resealed))
         }
+        memory.set(key, opened.result)
         return opened.result
       } catch {
         options.logger.warn('secrets', `无法解密已保存的机密：${key}`)

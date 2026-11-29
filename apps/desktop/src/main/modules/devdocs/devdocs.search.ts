@@ -200,9 +200,10 @@ export function createTextSearch(deps: TextSearchDeps): TextSearch {
     const key = `${section ?? '*'}|${keyword}`
     const cached = memo.get(key)
     if (cached && now() - cached.at < CACHE_TTL) return ok(cached.view)
+    const sections = section ? [section] : ALL_SECTIONS
+    const catalogs = await Promise.all(sections.map((s) => deps.catalog(s)))
     const pages = new Map<string, PageRef>()
-    for (const s of section ? [section] : ALL_SECTIONS) {
-      const catalog = await deps.catalog(s)
+    for (const catalog of catalogs) {
       if (!isOk(catalog)) return catalog
       indexCatalog(catalog.value, pages)
     }

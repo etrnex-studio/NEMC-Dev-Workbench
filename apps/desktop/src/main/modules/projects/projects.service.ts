@@ -84,18 +84,22 @@ const linkOf = (card: ProjectCard): ProjectLinkView => ({
   health: card.health
 })
 
+/** 优先按本地凭据判断 GitHub 登录状态，避免打开本地项目列表时阻塞在网络 OAuth 刷新。 */
+const isGithubSignedIn = (github: ProjectsDeps['github']): Promise<boolean> =>
+  github.signedIn ? github.signedIn() : github.token().then((t) => t !== null)
+
 /** 资源库状态、Git / GitHub / VS Code 是否可用、全部项目与项目之间的依赖关系。 */
 async function overviewOf({ deps, withIndex, all }: Core): Promise<Result<ProjectsOverview>> {
   const library = await deps.library.status()
-  const [repo, token, editor] = await Promise.all([
+  const [repo, githubSignedIn, editor] = await Promise.all([
     deps.repo(),
-    deps.github.token(),
+    isGithubSignedIn(deps.github),
     deps.editor.find()
   ])
   const base = {
     library,
     gitAvailable: repo !== null,
-    githubSignedIn: token !== null,
+    githubSignedIn,
     editorAvailable: editor !== null
   }
   if (!library.configured) return ok({ ...base, projects: [], relations: [], missing: [] })
@@ -119,27 +123,38 @@ function listOps(core: Core): Pick<ProjectsService, ListOps> {
     overview: () => overviewOf(core),
     get: (id) => withIndex((index) => detail(index, id)),
     peek: (id) => withIndex((index) => detail(index, id, false)),
-    remove: (id) => withIndex((index) => removeEntry(index, id)),
+    remove: (id) =>
+      withIndex(async (index) => {
+        const removed = await removeEntry(index, id)
+        if (isOk(removed)) deps.publishChanged?.({ projectId: id })
+        return removed
+      }),
     delete: (id, confirmName, stopRunning) =>
       withIndex(async (index) => {
         const project = await loaded(index, id)
         if (!isOk(project)) return project
-        return deleteProject(deps, index, {
+        const deleted = await deleteProject(deps, index, {
           id,
           confirmName,
           name: project.value.card.name,
           ...(stopRunning ? { stopRunning } : {})
         })
+        if (isOk(deleted)) deps.publishChanged?.({ projectId: id })
+        return deleted
       }),
     relocate: (id) =>
       withIndex(async (index) => {
         const moved = await relocate(deps, index, { id, fs })
-        return isOk(moved) ? ok(await cardOf(index, moved.value)) : moved
+        if (!isOk(moved)) return moved
+        deps.publishChanged?.({ projectId: id })
+        return ok(await cardOf(index, moved.value))
       }),
     repair: (id) =>
       withIndex(async (index) => {
         const fixed = await repair(deps, index, { id, fs })
-        return isOk(fixed) ? ok(await cardOf(index, fixed.value)) : fixed
+        if (!isOk(fixed)) return fixed
+        deps.publishChanged?.({ projectId: id })
+        return ok(await cardOf(index, fixed.value))
       }),
     openFolder: (id) =>
       withIndex(async (index) => {
@@ -199,7 +214,9 @@ function createOps(core: Core): Pick<ProjectsService, CreateOps> {
     create: (input) =>
       withIndex(async (index) => {
         const made = await createFromTemplate(deps, index, input)
-        return isOk(made) ? ok(await cardOf(index, made.value.entry)) : made
+        if (!isOk(made)) return made
+        deps.publishChanged?.({ projectId: made.value.entry.id })
+        return ok(await cardOf(index, made.value.entry))
       }),
     planRegister: () => planRegister(deps, fs, plans),
     register: ({ planId, name, initGit, type }) =>
@@ -208,7 +225,9 @@ function createOps(core: Core): Pick<ProjectsService, CreateOps> {
         if (!plan)
           return fail('invalid', '登记计划已过期，请重新选择文件夹', { code: 'plan_expired' })
         const done = await register(deps, index, { plan, name, initGit, type })
-        return isOk(done) ? ok(await cardOf(index, done.value.entry)) : done
+        if (!isOk(done)) return done
+        deps.publishChanged?.({ projectId: done.value.entry.id })
+        return ok(await cardOf(index, done.value.entry))
       }),
     clone: (url) =>
       withIndex(async (index) => {
@@ -216,7 +235,9 @@ function createOps(core: Core): Pick<ProjectsService, CreateOps> {
         core.cloning = controller
         try {
           const done = await cloneProject(deps, index, { url, fs, signal: controller.signal })
-          return isOk(done) ? ok(await cardOf(index, done.value)) : done
+          if (!isOk(done)) return done
+          deps.publishChanged?.({ projectId: done.value.id })
+          return ok(await cardOf(index, done.value))
         } finally {
           if (core.cloning === controller) core.cloning = null
         }
@@ -227,6 +248,7 @@ function createOps(core: Core): Pick<ProjectsService, CreateOps> {
       withIndex(async (index) => {
         const { entries, failed } = await importMcStudio(deps, { keys, initGit, index, fs, cache })
         const imported = await Promise.all(entries.map((e) => cardOf(index, e)))
+        if (imported.length > 0) deps.publishChanged?.({ projectId: null })
         return ok({ imported, failed })
       })
   }

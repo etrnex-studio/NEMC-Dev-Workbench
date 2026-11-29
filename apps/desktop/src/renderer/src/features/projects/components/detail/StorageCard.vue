@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 存储：本项目的测试存档与运行日志的位置与占用（不在项目目录里），可以单独指定位置、清理日志或删除全部存档。 */
-import { onMounted, ref } from 'vue'
+import { isOk } from '@workbench/shared'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NCard, NDropdown, NTag } from 'naive-ui'
 import { Ellipsis, FolderOpen } from 'lucide-vue-next'
@@ -44,13 +45,13 @@ async function clean(target: ProjectCleanTarget): Promise<void> {
     )
 }
 
-const menu = [
+const menu = computed(() => [
   { key: 'choose', label: t('projects.storage.choose') },
   { key: 'reset', label: t('projects.storage.reset') },
   { type: 'divider', key: 'd' },
   { key: 'logs', label: t('projects.storage.clean.logs') },
   { key: 'saves', label: t('projects.storage.clean.saves') }
-]
+])
 
 function onMenu(key: string | number): void {
   if (key === 'choose') void act(() => projectsApi.storageChoose(props.projectId))
@@ -58,7 +59,17 @@ function onMenu(key: string | number): void {
   else void clean(key as ProjectCleanTarget)
 }
 
+async function refresh(): Promise<void> {
+  const res = await projectsApi.storage(props.projectId)
+  if (isOk(res)) view.value = res.value
+}
+
 onMounted(() => act(() => projectsApi.storage(props.projectId)))
+onBeforeUnmount(
+  projectsApi.onTestingChanged((e) => {
+    if (e.projectId === props.projectId) void refresh()
+  })
+)
 </script>
 
 <template>

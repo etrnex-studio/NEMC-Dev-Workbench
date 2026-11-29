@@ -190,7 +190,8 @@ export async function uploadProjectPackage(
       })
     }
     const name = `${built.value.fileName.replace(/\.zip$/i, '')}.${extension}`
-    const bytes = new Uint8Array(await readFile(built.value.file))
+    const buf = await readFile(built.value.file)
+    const bytes = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
     const sent = await deps.send({ bytes, name, mime: mimeOf(name) }, specOf(rule.value))
     return mapOk(sent, (upload) => ({ ...upload, planId: built.value.planId }))
   } finally {
