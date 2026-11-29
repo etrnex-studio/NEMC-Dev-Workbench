@@ -4,25 +4,9 @@ import { isOk, type Result } from '@workbench/shared'
 import type { UpdateStatus } from '../../../shared/dto/updater'
 import { subscribe } from '../ipc/client'
 import { invoke } from '../ipc/invoke'
+import { readStorageText, writeStorageText } from '../lib/web-storage'
 
 const SKIPPED_KEY = 'nw.update-skipped'
-
-function readSkipped(): string | null {
-  try {
-    return localStorage.getItem(SKIPPED_KEY)
-  } catch {
-    return null
-  }
-}
-
-function writeSkipped(version: string | null): void {
-  try {
-    if (version) localStorage.setItem(SKIPPED_KEY, version)
-    else localStorage.removeItem(SKIPPED_KEY)
-  } catch {
-    // 记不住时最多下次启动再提示一次
-  }
-}
 
 /** 应用内更新的状态：设置 › 关于与主窗口更新日志弹窗共用，以主进程推送的状态为准。 */
 export const useUpdaterStore = defineStore('updater', () => {
@@ -31,7 +15,7 @@ export const useUpdaterStore = defineStore('updater', () => {
   /** 用户点了“检查更新”：本次检查发现新版本时无视“跳过此版本”直接展示弹窗。 */
   const manual = ref(false)
   const changelogOpen = ref(false)
-  const skippedVersion = ref<string | null>(readSkipped())
+  const skippedVersion = ref<string | null>(readStorageText(SKIPPED_KEY))
   let subscribed = false
 
   function accept(result: Result<UpdateStatus>): Result<UpdateStatus> {
@@ -71,7 +55,7 @@ export const useUpdaterStore = defineStore('updater', () => {
 
   function skipVersion(version: string): void {
     skippedVersion.value = version
-    writeSkipped(version)
+    writeStorageText(SKIPPED_KEY, version)
     changelogOpen.value = false
   }
 

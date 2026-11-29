@@ -1,11 +1,10 @@
 /** 开发者中心：等级、月度贡献、信用分、协作成员的 IPC 契约与通道白名单。 */
-import type { Page } from '@workbench/nemc-api'
 import type {
-  DeveloperBadge,
   DeveloperOverview,
   MemberCandidateView,
   MemberPermissions,
   MembersView,
+  Page,
   RankRowView,
   RuleBreakView
 } from '../../dto/developer'
@@ -15,7 +14,6 @@ type MemberKey = { key: string }
 export interface DeveloperContract {
   /** 未登录时为 null。 */
   'developer:overview': { request: null; response: DeveloperOverview | null }
-  'developer:badge': { request: null; response: DeveloperBadge }
   'developer:rank': { request: null; response: readonly RankRowView[] }
   'developer:rule-breaks': {
     request: { start: number; span: number }
@@ -41,7 +39,6 @@ export interface DeveloperContract {
 
 export const DEVELOPER_CHANNELS = [
   'developer:overview',
-  'developer:badge',
   'developer:rank',
   'developer:rule-breaks',
   'developer:read-credit',

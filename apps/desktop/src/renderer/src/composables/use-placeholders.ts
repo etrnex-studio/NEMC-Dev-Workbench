@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { runPool } from '@workbench/shared'
 import { useI18n } from 'vue-i18n'
 import { useDialog, useMessage } from 'naive-ui'
 import {
@@ -44,17 +45,11 @@ async function uploadImageSlots(
   caption: PlaceholderText
 ): Promise<number> {
   let done = 0
-  let next = 0
-  const worker = async (): Promise<void> => {
-    while (next < targets.length) {
-      const i = next++
-      const slot = targets[i] as PlaceholderSlot
-      const bytes = await placeholderImage(slot, caption)
-      const fileName = `placeholder-${i + 1}-${slot.width}x${slot.height}.png`
-      if ((await slot.upload(bytes, fileName)) !== undefined) done += 1
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(3, targets.length) }, worker))
+  await runPool(targets, { limit: 3 }, async (slot, i) => {
+    const bytes = await placeholderImage(slot, caption)
+    const fileName = `placeholder-${i + 1}-${slot.width}x${slot.height}.png`
+    if ((await slot.upload(bytes, fileName)) !== undefined) done += 1
+  })
   return done
 }
 

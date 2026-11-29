@@ -1,4 +1,4 @@
-import { isOk } from '@workbench/shared'
+import { isOk, runPool } from '@workbench/shared'
 import { computed, shallowRef, watch, type Ref } from 'vue'
 import { useItemBriefsStore } from '../../../stores/item-briefs.store'
 import { useSessionStore } from '../../../stores/session.store'
@@ -43,15 +43,10 @@ export function usePlatformInfo(componentIds: Ref<readonly string[]>) {
     const now = Date.now()
     const todo = ids.filter((id) => force || (cache.get(key(id))?.at ?? 0) < now - TTL_MS)
     const known = (id: string) => cache.get(key(id))?.info ?? null
-    let next = 0
-    const worker = async () => {
-      while (next < todo.length && current === generation) {
-        const id = todo[next++] as string
-        cache.set(key(id), { info: await fetchOne(id), at: Date.now() })
-      }
-    }
     map.value = new Map(ids.filter((id) => cache.has(key(id))).map((id) => [id, known(id)]))
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, todo.length) }, worker))
+    await runPool(todo, { limit: CONCURRENCY, stop: () => current !== generation }, async (id) => {
+      cache.set(key(id), { info: await fetchOne(id), at: Date.now() })
+    })
     if (current === generation) map.value = new Map(ids.map((id) => [id, known(id)]))
   }
 

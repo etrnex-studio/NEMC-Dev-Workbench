@@ -9,6 +9,7 @@ import { NTag, useMessage } from 'naive-ui'
 import { DEBUG_PANEL_WIDTH } from '../../../../../shared/dto/logs'
 import { isRunning } from '../../../../../shared/dto/testing'
 import { useRequest } from '../../../composables/use-request'
+import { readStorageText, writeStorageText } from '../../../lib/web-storage'
 import DebugPanel from '../components/DebugPanel.vue'
 import InstanceActions from '../components/InstanceActions.vue'
 import LogToolbar from '../components/LogToolbar.vue'
@@ -35,24 +36,10 @@ const follow = ref(true)
 const view = ref<InstanceType<typeof LogView> | null>(null)
 
 /** 窗口偏好（字号、语法着色）记在本机；读写失败时用默认值，不影响查看。 */
-function stored(key: string): string | null {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-function remember(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    // 记不住偏好不影响查看
-  }
-}
-const fontSize = ref(Number(stored(FONT_KEY)) || 13)
-const syntax = ref(stored(SYNTAX_KEY) !== 'off')
-watch(fontSize, (size) => remember(FONT_KEY, String(size)))
-watch(syntax, (on) => remember(SYNTAX_KEY, on ? 'on' : 'off'))
+const fontSize = ref(Number(readStorageText(FONT_KEY)) || 13)
+const syntax = ref(readStorageText(SYNTAX_KEY) !== 'off')
+watch(fontSize, (size) => writeStorageText(FONT_KEY, String(size)))
+watch(syntax, (on) => writeStorageText(SYNTAX_KEY, on ? 'on' : 'off'))
 
 const source = computed(() => sources.selected.value)
 const live = computed(() => source.value?.kind === 'live' && isRunning(source.value.state))
@@ -100,7 +87,12 @@ onMounted(sources.load)
         :sources="sources.sources.value"
         :selected-id="sources.selectedId.value"
         @select="(id) => (sources.selectedId.value = id)"
-        @dismiss="sources.dismiss"
+        @dismiss="
+          (id) => {
+            lines.forget(id)
+            void sources.dismiss(id)
+          }
+        "
       />
       <main v-if="source" class="main">
         <div class="head">

@@ -1,24 +1,14 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { readStorageText, writeStorageText } from '../lib/web-storage'
 
 const STORAGE_KEY = 'nw.sider.collapsed'
 
 export function readSiderCollapsed(storage?: Storage): boolean {
-  try {
-    const target = storage ?? (typeof localStorage === 'undefined' ? null : localStorage)
-    return target?.getItem(STORAGE_KEY) === '1'
-  } catch {
-    // 禁用存储时退回默认展开
-    return false
-  }
+  return readStorageText(STORAGE_KEY, { storage }) === '1'
 }
 
 export function writeSiderCollapsed(value: boolean, storage?: Storage): void {
-  try {
-    const target = storage ?? (typeof localStorage === 'undefined' ? null : localStorage)
-    target?.setItem(STORAGE_KEY, value ? '1' : '0')
-  } catch {
-    // 存储不可用时仅在本次运行保持状态
-  }
+  writeStorageText(STORAGE_KEY, value ? '1' : '0', { storage })
 }
 
 interface EditableLike {

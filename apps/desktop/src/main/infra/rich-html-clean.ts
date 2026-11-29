@@ -28,8 +28,10 @@ const esc = (text: string): string =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
 
-// 清洗时只看地址的协议；是否允许回传由保存时的校验决定
-const check = checkAttr((src) => /^(https?:|data:image\/)/i.test(src))
+// 清洗时只放行 https 与位图 data:image，阻止 http 与 svg data URL
+const check = checkAttr((src) =>
+  /^(https:|data:image\/(?:png|jpeg|jpg|webp|gif);base64,)/i.test(src)
+)
 
 function cleanValue(tag: string, name: string, value: string): string | null {
   if (name === 'class') {

@@ -1,5 +1,5 @@
 import { defineRoute, type AnyRoute } from '../../../../ipc/router'
-import { approve } from '../../webapp.approve'
+import { approve, approveTarget } from '../../webapp.approve'
 import type { WebappContext } from '../../webapp.context'
 import { idSchema } from '../resources.schema'
 import {
@@ -54,7 +54,12 @@ export function personaRoutes(ctx: WebappContext, page: PersonaPageService): Any
       channel: 'persona:remove',
       schema: idSchema,
       handle: ({ id }) =>
-        gate.write('deleteItem', (c) => c.resources.persona.remove(id, approve(ctx, id, 'delete')))
+        gate.write('deleteItem', (c) =>
+          c.resources.persona.remove(
+            id,
+            approveTarget(ctx, { channel: 'pe_persona', itemId: id, action: 'delete' })
+          )
+        )
     })
   ]
 }

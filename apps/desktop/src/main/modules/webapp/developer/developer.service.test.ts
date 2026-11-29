@@ -62,7 +62,6 @@ describe('开发者中心概览', () => {
   it('未登录时为 null', async () => {
     const page = createDeveloperPage(context(fakeDeveloper(), { signedIn: false }))
     expect(await page.overview()).toEqual(ok(null))
-    expect(await page.badge()).toEqual(ok({ visible: false, creditUnread: false }))
   })
 
   it('等级、能力贡献与信用分；配置读取失败时没有称号', async () => {

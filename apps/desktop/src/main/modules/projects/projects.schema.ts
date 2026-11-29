@@ -41,7 +41,9 @@ const gameType = z.union([z.literal(0), z.literal(1), z.literal(2)])
 const difficulty = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])
 const generator = z.union([z.literal(1), z.literal(2)])
 const seed = z.string().regex(/^-?\d{1,20}$/)
-const flags = z.record(z.string().regex(/^[A-Za-z0-9_]{1,64}$/), z.boolean())
+const flags = z
+  .record(z.string().regex(/^[A-Za-z0-9_]{1,64}$/), z.boolean())
+  .refine((r) => Object.keys(r).length <= 64)
 
 const worldSettings = z
   .object({ gameType, difficulty, generator, seed: seed.nullable(), cheats: z.boolean() })

@@ -19,6 +19,7 @@ import { MCP_TOOLS } from './tools'
 
 export interface McpService {
   start(): Promise<void>
+  stop(): Promise<void>
   overview(): McpOverview
   setEnabled(enabled: boolean): Promise<McpOverview>
   setUnrestricted(unrestricted: boolean): Promise<McpOverview>
@@ -73,6 +74,11 @@ export function createMcpService(deps: McpDeps): McpService {
     async start() {
       ctx.state.settings = await deps.store.read()
       if (ctx.state.settings.enabled) await applySettings(ctx)
+    },
+    async stop() {
+      ctx.stopPublish()
+      ctx.approvals.clear()
+      await ctx.runtime.stop()
     },
     overview: () => overviewOf(ctx),
     async setEnabled(enabled) {

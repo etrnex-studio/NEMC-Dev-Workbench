@@ -2,6 +2,7 @@ import { ref, type Ref } from 'vue'
 import { isOk } from '@workbench/shared'
 import type { CodeRunResult, CodeSide } from '../../../../../shared/dto/logs'
 import { useRequest } from '../../../composables/use-request'
+import { readStorageJson, writeStorageJson } from '../../../lib/web-storage'
 import { logsApi } from '../logs-api'
 
 /** 快捷指令：常用代码与执行端。 */
@@ -32,21 +33,11 @@ const isSnippet = (v: unknown): v is Snippet =>
 
 /** 快捷指令记在本机；读写失败时当作没有，不影响执行。 */
 function loadSnippets(): Snippet[] {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(SNIPPETS_KEY) ?? '[]')
-    return Array.isArray(parsed) ? parsed.filter(isSnippet).slice(0, MAX_SNIPPETS) : []
-  } catch {
-    return []
-  }
+  const parsed = readStorageJson<unknown>(SNIPPETS_KEY)
+  return Array.isArray(parsed) ? parsed.filter(isSnippet).slice(0, MAX_SNIPPETS) : []
 }
 
-function storeSnippets(list: readonly Snippet[]): void {
-  try {
-    localStorage.setItem(SNIPPETS_KEY, JSON.stringify(list))
-  } catch {
-    // 记不住快捷指令不影响执行
-  }
-}
+const storeSnippets = (list: readonly Snippet[]): void => writeStorageJson(SNIPPETS_KEY, list)
 
 /** 快捷指令的名称：代码的第一行非空内容。 */
 const nameOf = (code: string): string =>

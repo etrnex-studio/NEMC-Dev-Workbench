@@ -24,8 +24,8 @@ function setup(isolated = false) {
     baseUrl: PLATFORM_API_BASE,
     approvals
   })
-  const issue = (itemId: string, action: string) =>
-    approvals.issue({ channel: 'pe', itemId, action })
+  const issue = (itemId: string, action: string, channel = 'pe') =>
+    approvals.issue({ channel, itemId, action })
   return { service: createResourcesService(transport), issue }
 }
 
@@ -134,7 +134,13 @@ describe('演示平台：联机大厅商品', () => {
     const added = value(await lobby.addGroup('demo-lobby-1', '新分类'))
     value(await lobby.sortGroups('demo-lobby-1', [added.id, 'g1', 'g2']))
     expect(value(await lobby.groups('demo-lobby-1'))[0]?.name).toBe('新分类')
-    value(await lobby.scheduleShowWindow('demo-lobby-1', new Date(2026, 11, 1, 10).getTime()))
+    value(
+      await lobby.scheduleShowWindow(
+        'demo-lobby-1',
+        new Date(2026, 11, 1, 10).getTime(),
+        issue('demo-lobby-1', 'appoint_submit')
+      )
+    )
     expect(value(await lobby.showWindow('demo-lobby-1')).appointOnlineAt).not.toBeNull()
   })
 })
@@ -159,7 +165,7 @@ describe('演示平台：个性化皮肤', () => {
     ])
     const saved = value(await persona.save(null, { ...detail, name: '新套装' }))
     expect(saved.id).not.toBe('')
-    value(await persona.remove(saved.id, issue(saved.id, 'delete')))
+    value(await persona.remove(saved.id, issue(saved.id, 'delete', 'pe_persona')))
     const after = value(
       await persona.list({ id: saved.id, name: '', status: '', start: 0, span: 10 })
     )

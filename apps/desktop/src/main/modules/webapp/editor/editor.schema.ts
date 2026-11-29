@@ -166,7 +166,9 @@ const category = {
 
 const media = {
   resources: z.array(resource).max(1),
-  channels: z.record(z.string().regex(/^\d{1,6}$/), mediaRef),
+  channels: z
+    .record(z.string().regex(/^\d{1,6}$/), mediaRef)
+    .refine((r) => Object.keys(r).length <= 64),
   banner: mediaRef,
   video: z.object({ video: mediaRef, cover: mediaRef }).strict().nullable()
 }

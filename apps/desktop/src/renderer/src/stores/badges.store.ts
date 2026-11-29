@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { onScopeDispose, ref, watch } from 'vue'
 import { isOk } from '@workbench/shared'
 import type { CommunityBadges } from '../../../shared/dto/community'
 import { invoke } from '../ipc/invoke'
@@ -42,6 +42,14 @@ export const useBadgesStore = defineStore('badges', () => {
       { immediate: true }
     )
   }
+
+  function stop(): void {
+    if (!timer) return
+    clearInterval(timer)
+    timer = undefined
+  }
+
+  onScopeDispose(stop)
 
   return { badges, refresh, start }
 })

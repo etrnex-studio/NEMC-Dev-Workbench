@@ -65,7 +65,10 @@ const relOf = (id: string): RelationCounts => ({
   missing: missing.value.filter((m) => m.from === id).length
 })
 const open = (p: ProjectCard): void => workspace.act(p, 'open')
-const openId = (id: string): void => void (workspace.byId(id) && open(workspace.byId(id)!))
+const openId = (id: string): void => {
+  const found = workspace.byId(id)
+  if (found) open(found)
+}
 
 function refresh(): void {
   void projects.load()

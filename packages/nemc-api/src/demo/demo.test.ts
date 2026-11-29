@@ -1,5 +1,6 @@
 import { isOk, type Result } from '@workbench/shared'
 import { describe, expect, it } from 'vitest'
+import { createApprovalRegistry } from '../approval/approval'
 import { createNemcClient } from '../client'
 import { candidateDates } from '../domains/flash-sale/rules'
 import { uploadVoucher } from '../files/filepicker'
@@ -7,7 +8,15 @@ import { PROMOTION_SLOTS } from '../domains/promotion/slots'
 import type { PromotionApplicationInput } from '../domains/promotion/promotion.types'
 import { createDemoPlatform, DEMO_PAY_CODE } from './index'
 
-const client = () => createNemcClient({ fetch: createDemoPlatform({ latencyMs: 0 }).fetch })
+const clientWithApprovals = () => {
+  const approvals = createApprovalRegistry()
+  const c = createNemcClient({ fetch: createDemoPlatform({ latencyMs: 0 }).fetch, approvals })
+  const issue = (itemId: string, action: string) =>
+    approvals.issue({ channel: 'pe', itemId, action })
+  return { c, issue }
+}
+
+const client = () => clientWithApprovals().c
 
 function value<T>(result: Result<T>): T {
   if (!isOk(result)) throw new Error(`${result.kind}: ${result.message}`)
@@ -173,7 +182,7 @@ describe('周末秒杀的可报名日期', () => {
 
 describe('演示平台：编辑页与上架管理共用组件', () => {
   it('编辑页新建的组件出现在上架列表里，可以自测与提审', async () => {
-    const c = client()
+    const { c, issue } = clientWithApprovals()
     const saved = await c.transport.request({
       method: 'POST',
       path: 'items/categories/pe/upload',
@@ -194,11 +203,17 @@ describe('演示平台：编辑页与上架管理共用组件', () => {
       name: '工作台新建的组件',
       status: 'draft'
     })
-    value(await c.listing.selfTest(id, { skipCheck: true, confirmQueue: false }))
+    value(
+      await c.listing.selfTest(
+        id,
+        { skipCheck: true, confirmQueue: false },
+        issue(id, 'self-test-apply')
+      )
+    )
     expect(value(await c.listing.detail(id)).status).toBe('selfTest')
-    value(await c.listing.cancelSelfTest(id))
+    value(await c.listing.cancelSelfTest(id, issue(id, 'cancel_self_test')))
     const review = { text: '', confirmQueue: true, conflict: null }
-    value(await c.listing.applyReview(id, review))
+    value(await c.listing.applyReview(id, review, issue(id, 'apply_review')))
     expect(value(await c.listing.detail(id)).status).toBe('reviewing')
   })
 })

@@ -11,7 +11,7 @@ export interface Shape {
 }
 
 type Tones = Readonly<Record<string, string>>
-export type Vec3 = readonly [number, number, number]
+type Vec3 = readonly [number, number, number]
 type Texture = (u: number, v: number) => string
 
 /** 细节层级：small 用于 24 像素及以下，面板改成浅底。 */
@@ -29,7 +29,7 @@ export interface Material {
 }
 
 /** 候选材质；OFFICIAL 是正式图标使用的一套。 */
-export const MATERIALS = {
+const MATERIALS = {
   ember: {
     top: { M: '#D9773A', m: '#C86A31', L: '#E58747' },
     side: { M: '#BF6130', m: '#AD562A', L: '#CC6E3B' },
@@ -56,8 +56,8 @@ export const MATERIALS = {
   }
 } as const satisfies Record<string, Material>
 
-export type MaterialName = keyof typeof MATERIALS
-export const OFFICIAL: MaterialName = 'amber'
+type MaterialName = keyof typeof MATERIALS
+const OFFICIAL: MaterialName = 'amber'
 
 const SCREEN_TONES: Tones = {
   S: '#1B1E22',
@@ -217,7 +217,7 @@ function faceTexture(
 
 // 等距投影：x 轴向右下、y 轴向左下、z 轴向上；方块为 [0,2]³，中心落在画布中心 (128,128)
 /** 三个可见面的参数方程：u、v 都在 [0,1]，顶面 u 向右下、v 向左下；两个侧面 v 向下。 */
-export const SURFACES = {
+const SURFACES = {
   top: (u: number, v: number): Vec3 => [2 * u, 2 * v, 2],
   right: (u: number, v: number): Vec3 => [2, 2 - 2 * u, 2 - 2 * v],
   left: (u: number, v: number): Vec3 => [2 * u, 2, 2 - 2 * v]
@@ -226,7 +226,7 @@ export const SURFACES = {
 const ISO_X = Math.sqrt(3) / 2
 const UNIT = 40
 
-export function project([x, y, z]: Vec3, scale: number): Point {
+function project([x, y, z]: Vec3, scale: number): Point {
   const dx = (x - y) * ISO_X * UNIT
   const dy = ((x + y) / 2 - z) * UNIT
   return [128 + dx * scale, 128 + dy * scale]

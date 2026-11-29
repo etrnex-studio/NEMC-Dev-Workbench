@@ -8,7 +8,7 @@ import type { McdkTargetPort } from '../testing.ports'
 
 export interface TailState {
   /** 正在读的文件（文件系统的编号）；变了说明 MCDK 已轮换文件。 */
-  ino: number | null
+  ino: bigint | null
   /** 已读到的字节位置。 */
   offset: number
   /** 还没遇到换行的半行（字节，避免截断多字节字符）。 */
@@ -27,7 +27,7 @@ const MAX_REST = 1024 * 1024
 /** 轮换后的 .1 里最多补读这么多（MCDK 在 8 MB 时轮换）。 */
 const ROTATED_MAX = 16 * 1024 * 1024
 
-const statOf = (file: string) => stat(file).catch(() => null)
+const statOf = (file: string) => stat(file, { bigint: true }).catch(() => null)
 
 async function readRange(file: string, from: number, to: number): Promise<Buffer> {
   const handle = await open(file, 'r')
@@ -58,12 +58,12 @@ function completeLines(bytes: Buffer, state: TailState): string[] {
 export async function readNewLines(file: string, state: TailState): Promise<string[]> {
   const info = await statOf(file)
   if (!info) return []
-  const size = info.size
+  const size = Number(info.size)
   const parts: Buffer[] = [state.rest]
   const switched = state.ino !== null && info.ino !== state.ino
   if (switched || size < state.offset) {
     const rotated = `${file}.1`
-    const old = (await statOf(rotated))?.size ?? 0
+    const old = Number((await statOf(rotated))?.size ?? 0n)
     const until = Math.min(old, state.offset + ROTATED_MAX)
     if (until > state.offset) parts.push(await readRange(rotated, state.offset, until))
     state.offset = 0

@@ -46,6 +46,7 @@ interface Ctx {
   init: RpcRequest | null
   stream: AbortController | null
   retry: ReturnType<typeof setTimeout> | null
+  reconnecting: Promise<boolean> | null
 }
 
 const OFFLINE =
@@ -136,6 +137,7 @@ async function reconnect(ctx: Ctx): Promise<void> {
 async function initialize(ctx: Ctx, request: RpcRequest): Promise<void> {
   ctx.init = request
   const result = await ctx.upstream.connect(request.params)
+  if (closed(ctx)) return
   if (result.kind === 'ok') {
     goOnline(ctx)
     return send(ctx, resultOf(request.id, result.result))
@@ -149,11 +151,23 @@ async function initialize(ctx: Ctx, request: RpcRequest): Promise<void> {
   goOffline(ctx)
 }
 
+/** 合并并发重连，避免工作台重启时多条并发请求互相覆盖 sessionId。 */
+function ensureReconnected(ctx: Ctx): Promise<boolean> {
+  if (!ctx.init) return Promise.resolve(false)
+  if (ctx.reconnecting) return ctx.reconnecting
+  const init = ctx.init
+  ctx.reconnecting = ctx.upstream
+    .connect(init.params)
+    .then((res) => !closed(ctx) && applyConnected(ctx, res))
+    .finally(() => {
+      ctx.reconnecting = null
+    })
+  return ctx.reconnecting
+}
+
 /** 会话过期（工作台重启过）时用原来的参数重新连接，再发一次。 */
 async function resend(ctx: Ctx, raw: unknown): Promise<Posted> {
-  if (!ctx.init || !applyConnected(ctx, await ctx.upstream.connect(ctx.init.params))) {
-    return { kind: 'offline' }
-  }
+  if (!(await ensureReconnected(ctx)) || closed(ctx)) return { kind: 'offline' }
   return ctx.upstream.post(raw)
 }
 
@@ -182,7 +196,9 @@ async function forward(ctx: Ctx, raw: unknown, incoming: Incoming): Promise<void
   }
   if (ctx.state !== 'online') return standIn(ctx, incoming)
   let posted = await ctx.upstream.post(raw)
+  if (closed(ctx)) return
   if (posted.kind === 'expired') posted = await resend(ctx, raw)
+  if (closed(ctx)) return
   deliver(ctx, posted, incoming)
 }
 
@@ -213,7 +229,8 @@ export async function runStdioBridge(options: StdioBridgeOptions): Promise<void>
     state: 'idle',
     init: null,
     stream: null,
-    retry: null
+    retry: null,
+    reconnecting: null
   }
   const failed = (error: unknown) => options.log(`处理消息失败：${String(error)}`)
   // initialize 处理完之前，后面的消息先等着；其余消息并行转发（工具调用等确认时仍能回复 ping）

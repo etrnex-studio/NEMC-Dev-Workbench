@@ -170,6 +170,27 @@ describe('审核类请求门禁', () => {
     ).toBe('invalid')
     expect(mock.calls).toHaveLength(0)
   })
+
+  it('凭证渠道不匹配以及大厅删除/橱窗提交端点缺少凭证时均拒绝发出', async () => {
+    const { mock, approvals, transport } = setup(() => jsonResponse({ status: 'ok', data: null }))
+    const wrongChannel = { channel: 'pe', itemId: '4668', action: 'delete' }
+    expect(
+      (
+        await transport.request({
+          method: 'DELETE',
+          path: 'items/categories/pe_persona/4668',
+          approval: { token: approvals.issue(wrongChannel), target: wrongChannel }
+        })
+      ).kind
+    ).toBe('invalid')
+    expect(
+      (await transport.request({ method: 'POST', path: 'goods/pe/9001/delete_good' })).kind
+    ).toBe('invalid')
+    expect(
+      (await transport.request({ method: 'POST', path: 'goods/pe/9001/show-window/submit' })).kind
+    ).toBe('invalid')
+    expect(mock.calls).toHaveLength(0)
+  })
 })
 
 describe('审核门禁按最终地址判断', () => {

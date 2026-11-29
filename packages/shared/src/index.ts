@@ -1,5 +1,7 @@
 /** @workbench/shared：跨包共享的结果模型、脱敏工具、Cookie 文本解析与项目类型档案，零运行时依赖。 */
 export { fail, isOk, mapOk, ok } from './result'
+export { mapConcurrent, runPool } from './concurrency'
+export type { PoolOptions } from './concurrency'
 export { compareVersions } from './version'
 export type { Failure, FailureKind, FailureParams, Ok, Result } from './result'
 export { REDACTED, redactHeaders, redactText, redactUrl } from './redact'

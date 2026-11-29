@@ -37,17 +37,23 @@ function enqueue<R>(file: string, task: () => Promise<R>): Promise<R> {
   return next
 }
 
-async function renameRetrying(from: string, to: string): Promise<void> {
+async function retryBusy<R>(action: () => Promise<R>): Promise<R> {
   for (const wait of [...RETRY_MS, -1]) {
     try {
-      return await rename(from, to)
+      return await action()
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code ?? ''
       if (wait < 0 || !BUSY_CODES.has(code)) throw error
       await new Promise((resolve) => setTimeout(resolve, wait))
     }
   }
+  throw new Error('unreachable')
 }
+
+const renameRetrying = (from: string, to: string): Promise<void> =>
+  retryBusy(() => rename(from, to))
+
+const readRetrying = (file: string): Promise<string> => retryBusy(() => readFile(file, 'utf8'))
 
 /** 先写临时文件再改名，读者不会看到写了一半的内容；其他模块写别的程序的配置文件时也用它。 */
 export async function writeAtomically(file: string, text: string): Promise<void> {
@@ -73,9 +79,11 @@ export function createJsonStore<T>({
     async read() {
       let raw: string
       try {
-        raw = await readFile(file, 'utf8')
-      } catch {
-        return defaults()
+        raw = await readRetrying(file)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return defaults()
+        logger.error('json-store', `读取失败，中止操作以保留原文件：${file}（${String(error)}）`)
+        throw error
       }
       try {
         const parsed = schema.safeParse(JSON.parse(raw))

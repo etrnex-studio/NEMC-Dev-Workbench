@@ -1,5 +1,5 @@
 import type { ListingQuery, NemcClient } from '@workbench/nemc-api'
-import { isOk, ok, type Result } from '@workbench/shared'
+import { isOk, ok, runPool, type Result } from '@workbench/shared'
 import type { ItemBrief, ListingCounts, ListingCountsRequest } from '../../../../shared/dto/listing'
 import { safeImageUrl } from '../../../infra/image-url'
 
@@ -58,13 +58,10 @@ export async function loadBriefs(
   if (queue.length > 0) {
     const types = await client.siteConfig.peItemTypes()
     const names = isOk(types) ? types.value : {}
-    const worker = async (): Promise<void> => {
-      for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-        const brief = await readBrief(client, id, names)
-        if (brief) cache.set(id, { at: now, brief })
-      }
-    }
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker))
+    await runPool(queue, { limit: CONCURRENCY }, async (id) => {
+      const brief = await readBrief(client, id, names)
+      if (brief) cache.set(id, { at: now, brief })
+    })
   }
   return ok(ids.map(fresh).filter((b): b is ItemBrief => b !== null))
 }

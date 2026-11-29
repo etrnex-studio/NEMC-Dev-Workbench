@@ -23,19 +23,31 @@ const today = (): string => new Date().toISOString().slice(0, 10)
 /** 当天的日志文件名（按 UTC 日期分文件）；清理日志时保留它。 */
 export const currentLogFile = (): string => `main-${today()}.log`
 
-export function createLogger({ dir, console: toConsole }: LoggerOptions): Logger {
+export interface ManagedLogger extends Logger {
+  close(): void
+}
+
+export function createLogger({ dir, console: toConsole }: LoggerOptions): ManagedLogger {
   mkdirSync(dir, { recursive: true })
   let day = ''
   let stream: WriteStream | undefined
 
+  const openStream = (): WriteStream => {
+    const next = createWriteStream(join(dir, currentLogFile()), { flags: 'a' })
+    next.on('error', () => {
+      if (stream === next) stream = undefined
+    })
+    return next
+  }
+
   const write = (level: Level, scope: string, message: string): void => {
-    if (day !== today()) {
+    if (day !== today() || !stream) {
       stream?.end()
       day = today()
-      stream = createWriteStream(join(dir, currentLogFile()), { flags: 'a' })
+      stream = openStream()
     }
     const line = `${new Date().toISOString()} ${level.toUpperCase()} [${scope}] ${redactText(message)}`
-    stream?.write(`${line}\n`)
+    if (!stream.writableEnded && !stream.destroyed) stream.write(`${line}\n`)
     if (toConsole) process.stdout.write(`${line}\n`)
   }
 
@@ -43,6 +55,10 @@ export function createLogger({ dir, console: toConsole }: LoggerOptions): Logger
     debug: (scope, message) => write('debug', scope, message),
     info: (scope, message) => write('info', scope, message),
     warn: (scope, message) => write('warn', scope, message),
-    error: (scope, message) => write('error', scope, message)
+    error: (scope, message) => write('error', scope, message),
+    close: () => {
+      stream?.end()
+      stream = undefined
+    }
   }
 }

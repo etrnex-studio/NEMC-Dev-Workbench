@@ -111,33 +111,42 @@ const instanceView = (s: LogSource): TestInstanceView => ({
 interface Shared {
   readonly sources: Map<string, LogSource>
   changed(projectId: string): void
+  publishSources(): void
 }
 
-/** 新的日志行写入内存与文件，并推送给界面。 */
-function append(deps: RegistryDeps, s: LogSource, texts: readonly string[]): void {
+interface PullCtx {
+  readonly deps: RegistryDeps
+  readonly shared: Shared
+}
+
+/** 新的日志行写入内存与文件，并推送给界面；错误数变化时同步刷新来源列表。 */
+function append({ deps, shared }: PullCtx, s: LogSource, texts: readonly string[]): void {
   if (!texts.length) return
+  const prevErrors = s.buffer.stats().errors
   const lines = s.buffer.append(texts, Date.now())
   s.writer?.write(lines)
   const next = lines.at(-1)?.seq ?? 0
   deps.publish('logs:appended', { sourceId: s.id, lines, next, dropped: 0 })
+  if (s.buffer.stats().errors !== prevErrors) shared.publishSources()
 }
 
 /** 追读会话日志的新行；文件暂时读不了（例如还没建出来）时下次再试。 */
-async function pullLogs(deps: RegistryDeps, s: LogSource): Promise<void> {
+async function pullLogs(ctx: PullCtx, s: LogSource): Promise<void> {
   if (!s.target) return
   const texts = await readNewLines(sessionLogOf(s.target), s.tail).catch(() => [])
-  append(deps, s, texts)
+  append(ctx, s, texts)
 }
 
 /** 定时拉取：运行中的实例每次拉日志，每 STATE_EVERY 次刷新状态；没有运行中的实例时停下。 */
 function createPoller(deps: RegistryDeps, shared: Shared) {
+  const pullCtx: PullCtx = { deps, shared }
   let timer: ReturnType<typeof setInterval> | undefined
   let ticking = false
   let ticks = 0
 
   async function finish(s: LogSource, session: SessionPort | null) {
-    await pullLogs(deps, s)
-    append(deps, s, flushRest(s.tail))
+    await pullLogs(pullCtx, s)
+    append(pullCtx, s, flushRest(s.tail))
     s.live = false
     s.endedAt = Date.now()
     await s.writer?.close()
@@ -176,7 +185,7 @@ function createPoller(deps: RegistryDeps, shared: Shared) {
     try {
       const live = [...shared.sources.values()].filter((s) => s.live)
       if (!live.length) return void (clearInterval(timer), (timer = undefined))
-      await Promise.all(live.map((s) => pullLogs(deps, s)))
+      await Promise.all(live.map((s) => pullLogs(pullCtx, s)))
       if (!force && ++ticks % STATE_EVERY !== 0) return
       const cli = await deps.cli()
       if (isOk(cli)) await refresh(cli.value, live)
@@ -227,11 +236,14 @@ function queries(sources: Map<string, LogSource>) {
 
 export function createRegistry(deps: RegistryDeps): Registry {
   const sources = new Map<string, LogSource>()
-  const changed = (projectId: string): void => {
+  const publishSources = (): void => {
     deps.publish('logs:sources-changed', [...sources.values()].map(viewOf))
+  }
+  const changed = (projectId: string): void => {
+    publishSources()
     deps.publish('testing:changed', { projectId })
   }
-  const poller = createPoller(deps, { sources, changed })
+  const poller = createPoller(deps, { sources, changed, publishSources })
 
   function add(source: LogSource): LogSource {
     sources.set(source.id, source)

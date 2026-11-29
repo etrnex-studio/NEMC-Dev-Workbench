@@ -39,11 +39,13 @@ export function hardenWebContents(
     openExternalSafely(url)
     return { action: 'deny' }
   })
-  contents.on('will-navigate', (event, url) => {
+  const blockUntrusted = (event: Electron.Event, url: string): void => {
     if (isTrusted(url)) return
     event.preventDefault()
     openExternalSafely(url)
-  })
+  }
+  contents.on('will-navigate', blockUntrusted)
+  contents.on('will-redirect', blockUntrusted)
 }
 
 /** 页面能用的权限：只有写剪贴板（复制日志、邀请链接）。 */

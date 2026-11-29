@@ -56,15 +56,23 @@ export interface LobbyService {
   /** goodsId 为 null 时新建。 */
   saveGoods(lobbyId: string, goodsId: string | null, input: GoodsInput): Promise<Result<null>>
   act(request: GoodsActionRequest, approval?: ReviewApproval): Promise<Result<null>>
-  remove(lobbyId: string, goodsIds: readonly string[]): Promise<Result<null>>
-  /** submit 为真时提交橱窗（直接在客户端上架），否则只保存。 */
+  remove(
+    lobbyId: string,
+    goodsIds: readonly string[],
+    approval?: ReviewApproval
+  ): Promise<Result<null>>
+  /** submit 为真时提交橱窗（直接在客户端上架，须附审批凭证），否则只保存。 */
   saveShowWindow(
     lobbyId: string,
-    edits: readonly LobbyWindowEdit[],
-    submit: boolean
+    input: { readonly edits: readonly LobbyWindowEdit[]; readonly submit: boolean },
+    approval?: ReviewApproval
   ): Promise<Result<null>>
   /** 定时提交橱窗；at 为 null 时取消定时。 */
-  scheduleShowWindow(lobbyId: string, at: number | null): Promise<Result<null>>
+  scheduleShowWindow(
+    lobbyId: string,
+    at: number | null,
+    approval?: ReviewApproval
+  ): Promise<Result<null>>
   addGroup(lobbyId: string, name: string): Promise<Result<{ id: string }>>
   renameGroup(lobbyId: string, group: GoodsGroup): Promise<Result<null>>
   deleteGroup(lobbyId: string, groupId: string, approval?: ReviewApproval): Promise<Result<null>>
@@ -148,7 +156,6 @@ function createGroupWrites(transport: Transport): GroupWrites {
 type Writes = Omit<LobbyService, keyof Reads | keyof GroupWrites>
 
 function createWrites(transport: Transport): Writes {
-  const post = (path: string, body: unknown) => transport.request({ method: 'POST', path, body })
   return {
     saveGoods: async (id, goodsId, input) =>
       toNull(
@@ -167,19 +174,31 @@ function createWrites(transport: Transport): Writes {
           ...withApproval(approval)
         })
       ),
-    remove: async (id, goodsIds) =>
-      toNull(await post(handleDeleteGood.path(PE, id), { goods_id_list: goodsIds })),
-    saveShowWindow: async (id, edits, submit) =>
+    remove: async (id, goodsIds, approval) =>
       toNull(
-        await post(
-          postGoodsListByGameType.path(PE, id, submit ? 'submit' : 'save'),
-          toEditsBody(edits)
-        )
+        await transport.request({
+          method: 'POST',
+          path: handleDeleteGood.path(PE, id),
+          body: { goods_id_list: goodsIds },
+          ...withApproval(approval)
+        })
       ),
-    scheduleShowWindow: async (id, at) =>
+    saveShowWindow: async (id, { edits, submit }, approval) =>
       toNull(
-        await post(postGoodsListByGameType.path(PE, id, 'appoint_submit'), {
-          appoint_online_time: at === null ? null : platformTime(at)
+        await transport.request({
+          method: 'POST',
+          path: postGoodsListByGameType.path(PE, id, submit ? 'submit' : 'save'),
+          body: toEditsBody(edits),
+          ...(submit ? withApproval(approval) : {})
+        })
+      ),
+    scheduleShowWindow: async (id, at, approval) =>
+      toNull(
+        await transport.request({
+          method: 'POST',
+          path: postGoodsListByGameType.path(PE, id, 'appoint_submit'),
+          body: { appoint_online_time: at === null ? null : platformTime(at) },
+          ...withApproval(approval)
         })
       )
   }

@@ -17,7 +17,7 @@ function value<T>(result: Result<T>): T {
 }
 
 /** 按演示平台的接法组合：账号字段合并进 users/me，配置由 setting/common 应答。 */
-function setup(withApprovals = true) {
+function setup() {
   const demo = listingDemo()
   const routes: DemoRoute[] = [
     ...identityDemoRoutes(demo.userInfo),
@@ -37,7 +37,9 @@ function setup(withApprovals = true) {
       return new Response(JSON.stringify(reply.body), { status: 200 })
     }
   })
-  return createListingService(transport, withApprovals ? approvals : undefined)
+  const issue = (itemId: string, action: string) =>
+    approvals.issue({ channel: 'pe', itemId, action })
+  return { listing: createListingService(transport), issue }
 }
 
 const query = (patch: Partial<ListingQuery> = {}): ListingQuery => ({
@@ -53,7 +55,7 @@ const query = (patch: Partial<ListingQuery> = {}): ListingQuery => ({
 
 describe('上架管理演示数据', () => {
   it('列表覆盖每个状态，筛选与账号开关可用', async () => {
-    const listing = setup()
+    const { listing } = setup()
     const rows = value(await listing.list(query())).items
     const statuses = new Set(rows.map((r) => r.status))
     for (const s of ['online', 'accepted', 'rejected', 'reviewing', 'preparing', 'draft'] as const)
@@ -71,37 +73,54 @@ describe('上架管理演示数据', () => {
   })
 
   it('提审先确认排队，确认后进入审核中；撤销回到待提交', async () => {
-    const listing = setup()
+    const { listing, issue } = setup()
     const id = demoId(110)
     const input = { text: '', conflict: null }
-    expect(value(await listing.applyReview(id, { ...input, confirmQueue: false }))).toEqual({
+    expect(
+      value(
+        await listing.applyReview(id, { ...input, confirmQueue: false }, issue(id, 'apply_review'))
+      )
+    ).toEqual({
       needConfirm: true,
       queueLength: 30
     })
-    expect(value(await listing.applyReview(id, { ...input, confirmQueue: true })).needConfirm).toBe(
-      false
-    )
-    value(await listing.cancelReview(id))
+    expect(
+      value(
+        await listing.applyReview(id, { ...input, confirmQueue: true }, issue(id, 'apply_review'))
+      ).needConfirm
+    ).toBe(false)
+    value(await listing.cancelReview(id, issue(id, 'cancel_review')))
     const row = value(await listing.list(query({ keyword: id }))).items[0]
     expect(row?.status).toBe('draft')
   })
 
   it('首次上架提示保证金，免审弱下架消耗当日次数，删除后列表减少', async () => {
-    const listing = setup()
+    const { listing, issue } = setup()
     const id = demoId(104)
     const online = { at: null, platform: null }
-    expect(value(await listing.online(id, online))).toEqual({ depositRequired: 50 })
-    expect(value(await listing.online(id, online))).toEqual({ depositRequired: null })
-    value(await listing.exemptWeakOffline(id, '原因', false))
+    expect(value(await listing.online(id, online, issue(id, 'online')))).toEqual({
+      depositRequired: 50
+    })
+    expect(value(await listing.online(id, online, issue(id, 'online')))).toEqual({
+      depositRequired: null
+    })
+    value(
+      await listing.exemptWeakOffline(
+        id,
+        { reason: '原因', syncPc: false },
+        issue(id, 'exempt_review')
+      )
+    )
     expect(value(await listing.account()).weakOfflineRemain).toBe(0)
     expect(await listing.copy(demoId(103))).toMatchObject({ code: 'price_type_unavailable' })
     const before = value(await listing.list(query())).total
-    value(await listing.remove(demoId(122)))
+    value(await listing.remove(demoId(122), issue(demoId(122), 'delete')))
     expect(value(await listing.list(query())).total).toBe(before - 1)
   })
 
-  it('没有审批登记处时审核类请求不会发出', async () => {
-    const listing = setup(false)
+  it('未传外部审批凭证时审核与删除请求不会发出', async () => {
+    const { listing } = setup()
     expect(await listing.cancelReview(demoId(107))).toMatchObject({ kind: 'invalid' })
+    expect(await listing.remove(demoId(122))).toMatchObject({ kind: 'invalid' })
   })
 })

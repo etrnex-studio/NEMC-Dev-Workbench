@@ -1,6 +1,6 @@
 /** 项目服务各组操作共用的上下文：资源库索引、文件读取、登记与导入计划、最近一次扫描。 */
 import { createNodeFileSystem, type FileSystemPort } from '@workbench/workspace-core'
-import { fail, isOk, ok, type Result } from '@workbench/shared'
+import { fail, isOk, mapConcurrent, ok, type Result } from '@workbench/shared'
 import type { ProjectCard, ProjectDetail } from '../../../shared/dto/projects'
 import { createArchivePlans } from './create/projects.archive'
 import { createIndexAccess, entryPath, findEntry, type IndexAccess } from './projects.index'
@@ -24,23 +24,7 @@ import {
   type ViewContext
 } from './projects.view'
 
-/** 依次处理，最多同时 limit 个（每个项目要读文件并运行 git status）。 */
-async function mapLimited<T, R>(
-  items: readonly T[],
-  limit: number,
-  fn: (item: T) => Promise<R>
-): Promise<R[]> {
-  const out: R[] = new Array(items.length)
-  let next = 0
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++
-      out[i] = await fn(items[i] as T)
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  return out
-}
+const mapLimited = mapConcurrent
 
 export interface Core {
   readonly deps: ProjectsDeps

@@ -18,8 +18,10 @@ const SENSITIVE_HEADERS = new Set([
 /** 文本中的整行 Cookie / Set-Cookie 头：值里可能含任意名称的 Cookie，整体替换。 */
 const COOKIE_HEADER = /\b(cookie|set-cookie)(\s*:\s*)[^\r\n]*/gi
 const COOKIE_PAIR = new RegExp(`\\b(${SESSION_COOKIES.join('|')})=([^;\\s]+)`, 'g')
+const AUTH_SCHEME = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi
+const GITHUB_TOKEN = /\b(?:gh[opusr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+)\b/g
 const SECRET_FIELD =
-  /(["']?(?:token|sign|signature|authorization|password|account_token)["']?\s*[:=]\s*["']?)([^"',;\s&}]+)/gi
+  /(["']?(?:token|sign|signature|authorization|password|account_token)["']?\s*[:=]\s*["']?)((?:(?:Bearer|Basic)\s+)?[^"',;\s&}]+)/gi
 
 /** 替换文本中的 Cookie 头、会话 Cookie 值，以及常见的令牌、签名、密码字段。 */
 export function redactText(text: string): string {
@@ -27,6 +29,8 @@ export function redactText(text: string): string {
     .replace(COOKIE_HEADER, `$1$2${REDACTED}`)
     .replace(COOKIE_PAIR, `$1=${REDACTED}`)
     .replace(SECRET_FIELD, `$1${REDACTED}`)
+    .replace(AUTH_SCHEME, `$1 ${REDACTED}`)
+    .replace(GITHUB_TOKEN, REDACTED)
 }
 
 /** 返回脱敏后的请求头副本；不修改入参。 */

@@ -166,7 +166,10 @@ function createModules(paths: AppPaths, logger: Logger, ui: BootstrapUi) {
     publish,
     start: () =>
       Promise.all([session.start(), mcp.start(), updater.service.start(), local.start()]),
-    stop: local.stop
+    stop: () => {
+      local.stop()
+      void mcp.stop()
+    }
   }
 }
 
@@ -231,8 +234,11 @@ export async function bootstrap(): Promise<void> {
 
   registerLifecycle(openWindow, focusMain)
   quitGuard.attachApp()
-  // 真正退出前结束模拟审查与 pip 的子进程，不留下孤儿进程
-  app.on('will-quit', modules.stop)
+  // 真正退出前结束子进程、停掉 MCP 监听并关闭主日志流
+  app.on('will-quit', () => {
+    modules.stop()
+    logger.close()
+  })
   openWindow()
   logger.info('app', `启动完成，版本 ${app.getVersion()}`)
   modules.start().catch((error: unknown) => logger.error('app', `启动检查失败：${String(error)}`))

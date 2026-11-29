@@ -29,7 +29,11 @@ const router = useRouter()
 const session = useSessionStore()
 const badges = useBadgesStore()
 const overview = useLoader(() => developerApi.overview())
-const status = ref<'loading' | 'ready' | 'failed'>('loading')
+const status = computed<'loading' | 'ready' | 'failed'>(() => {
+  if (!accountKey.value) return 'ready'
+  if (overview.loading.value) return 'loading'
+  return overview.failed.value ? 'failed' : 'ready'
+})
 const creditUnread = ref(false)
 
 /** 当前标签记录在查询参数中，便于从其他页面直接跳到某个标签。 */
@@ -51,16 +55,15 @@ const subtitles = computed(() => {
   }
 })
 
+let loadGen = 0
+
 async function load(): Promise<void> {
+  const current = ++loadGen
   overview.reset()
   creditUnread.value = false
-  if (!accountKey.value) {
-    status.value = 'ready'
-    return
-  }
-  status.value = 'loading'
-  status.value = (await overview.load()) ? 'ready' : 'failed'
-  creditUnread.value = data.value?.credit.unread ?? false
+  if (!accountKey.value) return
+  await overview.load()
+  if (current === loadGen) creditUnread.value = data.value?.credit.unread ?? false
 }
 
 /** 网页端进入页面就清除信用分红点；这里在用户打开信用分标签时才清除，失败时保留红点。 */

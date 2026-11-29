@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** GitHub：设备码登录（界面只显示用户码，令牌留在主进程）、账号与已授予的权限。 */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NAvatar, NButton, NCard, NTag } from 'naive-ui'
 import { useGithub } from '../composables/use-vcs'
@@ -21,14 +21,23 @@ const expiresAt = computed(() =>
     : ''
 )
 
+let copyTimer: ReturnType<typeof setTimeout> | null = null
+
 async function copy(): Promise<void> {
   if (!code.value) return
   await navigator.clipboard.writeText(code.value.userCode)
   copied.value = true
-  setTimeout(() => (copied.value = false), 1500)
+  if (copyTimer) clearTimeout(copyTimer)
+  copyTimer = setTimeout(() => {
+    copied.value = false
+    copyTimer = null
+  }, 1500)
 }
 
 onMounted(github.load)
+onBeforeUnmount(() => {
+  if (copyTimer) clearTimeout(copyTimer)
+})
 </script>
 
 <template>

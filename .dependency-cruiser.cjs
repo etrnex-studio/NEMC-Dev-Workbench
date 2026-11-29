@@ -26,9 +26,9 @@ module.exports = {
     {
       name: 'shared-package-is-leaf',
       severity: 'error',
-      comment: 'packages/shared 不依赖任何工作区包或第三方运行时包',
+      comment: 'packages/shared 不依赖 Node 内置模块、工作区包或第三方运行时包（渲染进程也会导入）',
       from: { path: '^packages/shared/src', pathNot: '\\.test\\.ts$' },
-      to: { pathNot: '^packages/shared/src', dependencyTypesNot: ['core', 'type-only'] }
+      to: { pathNot: '^packages/shared/src', dependencyTypesNot: ['type-only'] }
     },
     {
       name: 'nemc-api-boundary',
@@ -79,6 +79,13 @@ module.exports = {
       to: { path: '^packages/nemc-api/', dependencyTypesNot: ['type-only'] }
     },
     {
+      name: 'desktop-shared-ipc-no-nemc-api',
+      severity: 'error',
+      comment: 'IPC 契约区文件只引用 dto/，不直接导入 @workbench/nemc-api',
+      from: { path: `${DESKTOP}/shared/ipc/` },
+      to: { path: '^packages/nemc-api/' }
+    },
+    {
       name: 'desktop-shared-no-node',
       severity: 'error',
       from: { path: `${DESKTOP}/shared` },
@@ -103,6 +110,23 @@ module.exports = {
       comment: '业务模块不直接使用 Electron，依赖经由 infra 注入',
       from: { path: `${DESKTOP}/main/modules/` },
       to: { path: '(^|/)node_modules/electron/' }
+    },
+    {
+      name: 'main-modules-no-windows-or-bootstrap',
+      severity: 'error',
+      comment: '业务模块在运行时不依赖 windows/ 与组合根 bootstrap*',
+      from: { path: `${DESKTOP}/main/modules/`, pathNot: '\\.test\\.ts$' },
+      to: {
+        path: `${DESKTOP}/main/(windows/|bootstrap)`,
+        dependencyTypesNot: ['type-only']
+      }
+    },
+    {
+      name: 'main-infra-is-leaf',
+      severity: 'error',
+      comment: 'main/infra 不反向依赖 modules、windows、ipc 与组合根',
+      from: { path: `${DESKTOP}/main/infra/`, pathNot: '\\.test\\.ts$' },
+      to: { path: `${DESKTOP}/main/(modules|windows|ipc)/|${DESKTOP}/main/bootstrap` }
     },
     {
       name: 'main-modules-infra-injected',
@@ -168,6 +192,13 @@ module.exports = {
       comment: 'components/ 不依赖 features、domains、stores 与 ipc',
       from: { path: `${RENDERER}/components/` },
       to: { path: `${RENDERER}/(features|domains|stores|ipc)/` }
+    },
+    {
+      name: 'renderer-shared-not-features',
+      severity: 'error',
+      comment: '渲染进程共享层（layouts/stores/composables/lib/theme/i18n）不反向依赖 features/',
+      from: { path: `${RENDERER}/(layouts|stores|composables|lib|theme|i18n)/` },
+      to: { path: `${RENDERER}/features/` }
     },
     {
       name: 'renderer-invoke-only-in-api',

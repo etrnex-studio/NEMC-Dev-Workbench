@@ -8,6 +8,7 @@ import EmptyState from '../../../components/base/EmptyState.vue'
 import PageHeader from '../../../components/base/PageHeader.vue'
 import { useLoader } from '../../../composables/use-request'
 import PageLayout from '../../../layouts/PageLayout.vue'
+import { readStorageText, writeStorageText } from '../../../lib/web-storage'
 import { useSessionStore } from '../../../stores/session.store'
 import CommentPanel from '../components/CommentPanel.vue'
 import FeedbackPanel from '../components/FeedbackPanel.vue'
@@ -24,23 +25,14 @@ const router = useRouter()
 const session = useSessionStore()
 const context = useLoader(() => feedbackApi.context())
 
-function remembered(): Tab {
-  try {
-    return TABS.find((x) => x === sessionStorage.getItem(STORAGE_KEY)) ?? 'feedback'
-  } catch {
-    return 'feedback'
-  }
-}
+const remembered = (): Tab =>
+  TABS.find((x) => x === readStorageText(STORAGE_KEY, { area: 'session' })) ?? 'feedback'
 
 /** 子页记在查询参数里，便于从其他页面直接跳转；同时存进会话存储，下次进入时恢复。 */
 const tab = computed<Tab>({
   get: () => TABS.find((x) => x === route.query['tab']) ?? remembered(),
   set: (value) => {
-    try {
-      sessionStorage.setItem(STORAGE_KEY, value)
-    } catch {
-      // 存储不可用时只是不记住子页
-    }
+    writeStorageText(STORAGE_KEY, value, { area: 'session' })
     void router.replace({ query: { tab: value } })
   }
 })

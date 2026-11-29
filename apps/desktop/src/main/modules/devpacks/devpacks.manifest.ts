@@ -1,6 +1,7 @@
 /** 版本目录中的清单 patch.json：读取 md5 表、检查清单中的文件是否存在。 */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { runPool } from '@workbench/shared'
 import { isFile } from '../../infra/fs-probe'
 
 export const MANIFEST = 'patch.json'
@@ -49,28 +50,6 @@ export async function readManifest(dir: string): Promise<ManifestEntry[] | null>
   return text === null ? null : parseManifest(text, dir)
 }
 
-interface PoolOptions {
-  readonly limit: number
-  /** 返回 true 时不再取新的任务。 */
-  readonly stop?: () => boolean
-}
-
-/** 以固定并发逐个执行任务。 */
-export async function runPool<T>(
-  items: readonly T[],
-  options: PoolOptions,
-  task: (item: T) => Promise<void>
-): Promise<void> {
-  let next = 0
-  const worker = async (): Promise<void> => {
-    while (next < items.length && !options.stop?.()) {
-      const item = items[next++]
-      if (item !== undefined) await task(item)
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(options.limit, items.length) }, worker))
-}
-
 /** 清单中列出但不存在的文件数；只检查存在性，不计算 MD5。 */
 export async function countMissing(entries: readonly ManifestEntry[]): Promise<number> {
   let missing = 0
@@ -79,3 +58,5 @@ export async function countMissing(entries: readonly ManifestEntry[]): Promise<n
   })
   return missing
 }
+
+export { runPool }

@@ -32,21 +32,31 @@ export interface McpCtx {
   readonly state: McpState
   readonly approvals: Approvals
   readonly runtime: McpRuntime
+  readonly stopPublish: () => void
+  tokenPromise: Promise<string> | null
 }
 
-function debounce(ms: number, run: () => void): () => void {
+function coalesce(ms: number, run: () => void): { trigger: () => void; cancel: () => void } {
   let timer: ReturnType<typeof setTimeout> | null = null
-  return () => {
-    timer ??= setTimeout(() => {
+  return {
+    trigger() {
+      timer ??= setTimeout(() => {
+        timer = null
+        run()
+      }, ms)
+    },
+    cancel() {
+      if (!timer) return
+      clearTimeout(timer)
       timer = null
-      run()
-    }, ms)
+    }
   }
 }
 
 export function createMcpContext(deps: McpDeps): McpCtx {
   const state: McpState = { settings: emptyMcpFile(), token: '', calls: [] }
-  const changed = debounce(PUBLISH_DELAY_MS, () => deps.publish('mcp:changed', overviewOf(ctx)))
+  const publisher = coalesce(PUBLISH_DELAY_MS, () => deps.publish('mcp:changed', overviewOf(ctx)))
+  const changed = publisher.trigger
   const approvals = createApprovals({
     changed: (views) => deps.publish('mcp:approvals-changed', views),
     focus: deps.focusWindow,
@@ -79,7 +89,14 @@ export function createMcpContext(deps: McpDeps): McpCtx {
     changed,
     logger: deps.logger
   })
-  const ctx: McpCtx = { deps, state, approvals, runtime }
+  const ctx: McpCtx = {
+    deps,
+    state,
+    approvals,
+    runtime,
+    stopPublish: publisher.cancel,
+    tokenPromise: null
+  }
   return ctx
 }
 
@@ -98,20 +115,29 @@ export const overviewOf = (ctx: McpCtx): McpOverview => ({
 
 export async function ensureToken(ctx: McpCtx): Promise<string> {
   if (ctx.state.token) return ctx.state.token
-  const saved = await ctx.deps.secrets.get(TOKEN_KEY)
-  ctx.state.token = saved ?? randomBytes(32).toString('base64url')
-  if (!saved) await ctx.deps.secrets.set(TOKEN_KEY, ctx.state.token)
-  return ctx.state.token
+  if (ctx.tokenPromise) return ctx.tokenPromise
+  ctx.tokenPromise = (async () => {
+    const saved = await ctx.deps.secrets.get(TOKEN_KEY)
+    const token = saved ?? randomBytes(32).toString('base64url')
+    if (!saved) await ctx.deps.secrets.set(TOKEN_KEY, token)
+    ctx.state.token = token
+    return token
+  })().finally(() => {
+    ctx.tokenPromise = null
+  })
+  return ctx.tokenPromise
 }
 
 export async function renewToken(ctx: McpCtx): Promise<void> {
-  ctx.state.token = randomBytes(32).toString('base64url')
-  await ctx.deps.secrets.set(TOKEN_KEY, ctx.state.token)
+  const next = randomBytes(32).toString('base64url')
+  await ctx.deps.secrets.set(TOKEN_KEY, next)
+  ctx.state.token = next
 }
 
 export async function saveSettings(ctx: McpCtx, change: (file: McpFile) => McpFile): Promise<void> {
-  ctx.state.settings = change(ctx.state.settings)
-  await ctx.deps.store.write(ctx.state.settings)
+  const next = change(ctx.state.settings)
+  await ctx.deps.store.write(next)
+  ctx.state.settings = next
 }
 
 /** 按设置启停监听；关闭时回绝全部等待确认的调用。 */

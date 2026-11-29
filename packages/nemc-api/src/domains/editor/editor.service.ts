@@ -1,5 +1,5 @@
-import { fail, isOk, ok, type Result, mapOk } from '@workbench/shared'
-import type { ApprovalRegistry } from '../../approval/approval'
+import { isOk, ok, type Result, mapOk } from '@workbench/shared'
+import type { ReviewApproval } from '../../approval/approval'
 import {
   changeItemStatus,
   getApplyContent,
@@ -17,6 +17,7 @@ import {
 } from '../../endpoints/endpoints.gen'
 import { asArray, asRecord, readFlag, readNumber, readString, type Raw } from '../../mapping/read'
 import type { Transport } from '../../transport/transport'
+import { withApproval } from '../resources/review-approval'
 import { toSaveBody } from './editor-body.mapper'
 import {
   EDITOR_SETTING_NAMES,
@@ -71,8 +72,12 @@ export interface EditorService {
     guide: { id: string | null; title: string; contentHtml: string }
   ): Promise<Result<{ guideId: string }>>
   removeGuide(itemId: string, guideId: string): Promise<Result<null>>
-  /** 提交审核属于 L3：调用方须在界面确认之后再调用，这里签发一次性凭证。 */
-  applyReview(itemId: string, input: ApplyReviewInput): Promise<Result<QueueOutcome>>
+  /** 提交审核属于 L3：调用方须在界面确认后传入一次性审批凭证。 */
+  applyReview(
+    itemId: string,
+    input: ApplyReviewInput,
+    approval?: ReviewApproval
+  ): Promise<Result<QueueOutcome>>
 }
 
 const map = <T, U>(result: Result<T>, fn: (value: T) => U): Result<U> => mapOk(result, (v) => fn(v))
@@ -138,10 +143,7 @@ function createReads(transport: Transport): Reads {
   }
 }
 
-function createWrites(
-  transport: Transport,
-  approvals: ApprovalRegistry | undefined
-): Omit<EditorService, keyof Reads> {
+function createWrites(transport: Transport): Omit<EditorService, keyof Reads> {
   const send = (method: 'POST' | 'PUT', path: string, body: unknown) =>
     transport.request({ method, path, body })
   return {
@@ -177,8 +179,7 @@ function createWrites(
         await send('POST', postItemGuide.path('remove', itemId), { guide_id: guideId }),
         () => null
       ),
-    applyReview: async (itemId, input) => {
-      if (!approvals) return fail('invalid', '审核类操作缺少有效的审批凭证，请求未发出')
+    applyReview: async (itemId, input, approval) => {
       const conflict = input.conflict
       // 范围含 0（全部）时不发送 conflict_notify_type
       const scoped = conflict && conflict.notify !== 0 && !conflict.scopes.includes(0)
@@ -188,22 +189,18 @@ function createWrites(
         ...(conflict ? { conflict_notify: conflict.notify } : {}),
         ...(scoped ? { conflict_notify_type: [...conflict.scopes] } : {})
       }
-      const target = { channel: 'pe', itemId, action: 'apply_review' }
       const result = await transport.request({
         method: 'PUT',
         path: changeItemStatus.path('pe', itemId, 'apply_review'),
         body,
-        approval: { token: approvals.issue(target), target }
+        ...withApproval(approval)
       })
       return map(result, toQueue)
     }
   }
 }
 
-/** approvals 须与 transport 使用同一个登记处，否则提交审核会被拒绝、不会发出。 */
-export function createEditorService(
-  transport: Transport,
-  approvals?: ApprovalRegistry
-): EditorService {
-  return { ...createReads(transport), ...createWrites(transport, approvals) }
+/** 审核动作需要调用方传入一次性审批凭证，由传输层核对后才发出请求。 */
+export function createEditorService(transport: Transport): EditorService {
+  return { ...createReads(transport), ...createWrites(transport) }
 }

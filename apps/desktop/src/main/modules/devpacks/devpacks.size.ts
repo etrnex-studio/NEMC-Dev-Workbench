@@ -30,15 +30,17 @@ async function sumSizes(files: readonly string[]): Promise<number> {
 
 /** 版本目录的修改时间与清单的修改时间之和作为缓存键：更新或修复后重新统计。 */
 async function cacheKey(dir: string): Promise<number> {
-  const times = await Promise.all(
-    [dir, join(dir, MANIFEST)].map((p) =>
-      stat(p).then(
-        (s) => s.mtimeMs,
-        () => 0
-      )
+  const [dirTime, manifestTime] = await Promise.all([
+    stat(dir).then(
+      (s) => s.mtimeMs,
+      () => 0
+    ),
+    stat(join(dir, MANIFEST)).then(
+      (s) => s.mtimeMs,
+      () => 0
     )
-  )
-  return times[0]! + times[1]!
+  ])
+  return dirTime + manifestTime
 }
 
 export async function dirSize(dir: string): Promise<number> {

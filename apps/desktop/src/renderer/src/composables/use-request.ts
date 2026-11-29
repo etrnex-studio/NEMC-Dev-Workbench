@@ -68,6 +68,8 @@ export function useLoader<T>(call: () => Promise<Result<T>>) {
   const { failureText } = useRequest()
   const data = shallowRef<T | null>(null) as Ref<T | null>
   const loading = ref(false)
+  const failed = ref(false)
+  const loaded = ref(false)
   let generation = 0
   let latest: Promise<boolean> = Promise.resolve(false)
 
@@ -81,10 +83,13 @@ export function useLoader<T>(call: () => Promise<Result<T>>) {
     try {
       const result = await call()
       if (current !== generation) return await latest
+      loaded.value = true
       if (isOk(result)) {
         data.value = result.value
+        failed.value = false
         return true
       }
+      failed.value = true
       notifyFailure(result)
       return false
     } finally {
@@ -94,6 +99,7 @@ export function useLoader<T>(call: () => Promise<Result<T>>) {
 
   function load(): Promise<boolean> {
     loading.value = true
+    failed.value = false
     latest = fetch(++generation)
     return latest
   }
@@ -104,7 +110,9 @@ export function useLoader<T>(call: () => Promise<Result<T>>) {
     latest = Promise.resolve(false)
     data.value = null
     loading.value = false
+    failed.value = false
+    loaded.value = false
   }
 
-  return { data, loading, load, reset }
+  return { data, loading, failed, loaded, load, reset }
 }

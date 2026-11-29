@@ -8,6 +8,7 @@ import EmptyState from '../../../components/base/EmptyState.vue'
 import PageHeader from '../../../components/base/PageHeader.vue'
 import { useLoader } from '../../../composables/use-request'
 import PageLayout from '../../../layouts/PageLayout.vue'
+import { readStorageJson, writeStorageJson } from '../../../lib/web-storage'
 import { useSessionStore } from '../../../stores/session.store'
 import type { IncomeItemRow } from '../../../../../shared/dto/income'
 import { incomeApi } from '../income-api'
@@ -31,14 +32,10 @@ const accountKey = computed(() => session.view?.activeId ?? null)
 // 与网页端一样只在本次会话内记住标签；存储不可用时退回默认标签
 const STORE_KEY = 'nw.income.tabs'
 function restore(): { tab: Tab; kind: Kind } {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(STORE_KEY) ?? '{}') as Record<string, unknown>
-    return {
-      tab: TABS.find((x) => x === saved['tab']) ?? 'view',
-      kind: KINDS.find((x) => x === saved['kind']) ?? 'pe'
-    }
-  } catch {
-    return { tab: 'view', kind: 'pe' }
+  const saved = readStorageJson<Record<string, unknown>>(STORE_KEY, { area: 'session' }) ?? {}
+  return {
+    tab: TABS.find((x) => x === saved['tab']) ?? 'view',
+    kind: KINDS.find((x) => x === saved['kind']) ?? 'pe'
   }
 }
 const saved = restore()
@@ -47,11 +44,7 @@ const kind = ref<Kind>(saved.kind)
 const target = ref<OrderTarget | null>(null)
 
 watch([tab, kind], ([tabValue, kindValue]) => {
-  try {
-    sessionStorage.setItem(STORE_KEY, JSON.stringify({ tab: tabValue, kind: kindValue }))
-  } catch {
-    // 存储不可用时只是不记住标签
-  }
+  writeStorageJson(STORE_KEY, { tab: tabValue, kind: kindValue }, { area: 'session' })
 })
 
 function viewIncome(row: IncomeItemRow): void {

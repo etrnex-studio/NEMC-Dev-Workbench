@@ -218,7 +218,7 @@ export function createMcdkCli(exe: string, run: ProcessRunner): McdkCli {
 }
 
 const CLI_OUTPUT_MAX = 256 * 1024
-const FORBIDDEN_DC = /(?:^|[\s.=/-])dc_[A-Za-z0-9_]/i
+const FORBIDDEN_DC = /(?:^|[^A-Za-z0-9_])dc_[A-Za-z0-9_]/i
 
 const clip = (text: string) =>
   text.length > CLI_OUTPUT_MAX
