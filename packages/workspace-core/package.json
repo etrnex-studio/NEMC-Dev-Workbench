@@ -1,6 +1,6 @@
 {
   "name": "@workbench/workspace-core",
-  "version": "0.0.4-alpha",
+  "version": "0.1.0-beta",
   "private": true,
   "description": "本地模组工程：manifest、项目标记、识别、模板与导入",
   "type": "module",
