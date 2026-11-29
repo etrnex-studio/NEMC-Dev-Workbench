@@ -142,9 +142,27 @@ async function replyAll(ctx: Ctx, incoming: readonly Incoming[], session: Sessio
   return replies
 }
 
+const MAX_BATCH = 32
+
+function writeSse(res: ServerResponse, chunk: string): boolean {
+  if (res.writableEnded || res.destroyed) return false
+  try {
+    res.write(chunk)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** 处理解析后的消息（单条，或早期协议的批量）。 */
 async function processMessages(ctx: Ctx, parsed: unknown, http: Http): Promise<void> {
   const batch = Array.isArray(parsed)
+  if (batch && parsed.length > MAX_BATCH) {
+    return sendError(http[1], 400, {
+      message: `批量请求超过上限（最多 ${MAX_BATCH} 条）`,
+      code: RPC_ERRORS.invalidRequest
+    })
+  }
   const incoming = (batch ? parsed : [parsed]).map(classify)
   const session = sessionOfMessages(ctx, incoming, http)
   if (!session) return
@@ -193,15 +211,23 @@ function handleGet(ctx: Ctx, req: IncomingMessage, res: ServerResponse): void {
     'Cache-Control': 'no-cache',
     Connection: 'keep-alive'
   })
-  res.write(': connected\n\n')
+  writeSse(res, ': connected\n\n')
   session.stream = res
-  const timer = setInterval(() => res.write(': keepalive\n\n'), KEEPALIVE_MS)
-  timer.unref()
-  res.on('close', () => {
+  let cleaned = false
+  const cleanup = (): void => {
+    if (cleaned) return
+    cleaned = true
     clearInterval(timer)
     if (session.stream === res) session.stream = null
     ctx.options.onActivity?.()
-  })
+  }
+  const timer = setInterval(() => {
+    if (!writeSse(res, ': keepalive\n\n')) cleanup()
+  }, KEEPALIVE_MS)
+  timer.unref()
+  res.on('close', cleanup)
+  res.on('finish', cleanup)
+  res.on('error', cleanup)
   ctx.options.onActivity?.()
 }
 
@@ -244,7 +270,9 @@ export function createMcpHttp(options: McpHttpOptions): McpHttp {
     },
     notify(method) {
       const frame = `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', method })}\n\n`
-      for (const session of ctx.table.all()) session.stream?.write(frame)
+      for (const session of ctx.table.all()) {
+        if (session.stream && !writeSse(session.stream, frame)) session.stream = null
+      }
     },
     sessions: () => ctx.table.all().map(infoOf),
     closeAll: () => ctx.table.clear()

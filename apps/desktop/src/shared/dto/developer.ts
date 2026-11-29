@@ -6,7 +6,7 @@ import type {
   RuleBreakStatus
 } from '@workbench/nemc-api'
 
-export type { MemberAuthStatus, MemberPermissions, MemberStatus } from '@workbench/nemc-api'
+export type { MemberAuthStatus, MemberPermissions, MemberStatus, Page } from '@workbench/nemc-api'
 
 /** 经验刻度的一格：level 为“LV.n”中的 n；upgrade 为“即将升阶”，max 为“MAX”。 */
 export interface LevelScaleCell {
@@ -71,12 +71,6 @@ export interface DeveloperOverview {
   readonly level: LevelView
   readonly contribution: ContributionView
   readonly credit: { readonly score: number; readonly unread: boolean }
-}
-
-/** 侧栏入口：显示条件与信用分红点。 */
-export interface DeveloperBadge {
-  readonly visible: boolean
-  readonly creditUnread: boolean
 }
 
 export interface RankRowView {

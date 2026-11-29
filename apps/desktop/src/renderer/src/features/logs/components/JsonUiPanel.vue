@@ -38,15 +38,19 @@ async function request<T>(call: (sourceId: string) => Promise<Result<T>>): Promi
   return isOk(done) ? done.value : null
 }
 
+let screensGen = 0
+let selectGen = 0
+
 async function loadScreens(): Promise<void> {
+  const current = ++screensGen
   loading.value = true
   try {
     const listed = await request(logsApi.jsonUiScreens)
-    if (!listed) return
+    if (current !== screensGen || !listed) return
     screens.value = [...listed.screens]
     screen.value = listed.top ?? screens.value[0] ?? null
   } finally {
-    loading.value = false
+    if (current === screensGen) loading.value = false
   }
 }
 
@@ -62,6 +66,7 @@ async function onLoad(node: TreeOption): Promise<void> {
   const current = screen.value
   if (!current) return
   const listed = await request((id) => logsApi.jsonUiChildren(id, current, String(node.key)))
+  if (screen.value !== current) return
   node.children = (listed?.nodes ?? []).map(optionOf)
   if (node.children.length === 0) node.isLeaf = true
 }
@@ -69,8 +74,10 @@ async function onLoad(node: TreeOption): Promise<void> {
 async function select(keys: (string | number)[]): Promise<void> {
   const path = keys[0]
   const current = screen.value
+  const gen = ++selectGen
   if (path === undefined || !current) return
-  detail.value = (await request((id) => logsApi.jsonUiNode(id, current, String(path)))) ?? ''
+  const text = await request((id) => logsApi.jsonUiNode(id, current, String(path)))
+  if (gen === selectGen && screen.value === current) detail.value = text ?? ''
 }
 
 watch(screen, async (current) => {

@@ -24,7 +24,6 @@ import { createDeveloperPage, type DeveloperPageService } from './developer.serv
 function pageRoutes(page: DeveloperPageService): AnyRoute[] {
   return [
     defineRoute({ channel: 'developer:overview', schema: z.null(), handle: () => page.overview() }),
-    defineRoute({ channel: 'developer:badge', schema: z.null(), handle: () => page.badge() }),
     defineRoute({ channel: 'developer:rank', schema: z.null(), handle: () => page.rank() }),
     defineRoute({
       channel: 'developer:rule-breaks',

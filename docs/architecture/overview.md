@@ -87,7 +87,7 @@ apps/desktop (renderer) ──► 只依赖 src/shared 中的契约类型与 @wo
 - 登录窗口单独配置：独立分区，不挂 preload，只允许导航到平台和 URS 相关域名。
 - 单实例锁。
 - 机密（GitHub 令牌、MCP 访问令牌）经 `safeStorage` 加密保存，只在主进程使用，不进渲染进程与日志。
-- MCP 服务（默认关闭）只监听 `127.0.0.1`：Host 只认回环地址加端口，带 `Origin` 的请求拒绝，请求须带访问令牌；平台写入类工具每次在主窗口确认，审核类动作不注册。只支持 stdio 的 Agent 启动同一程序的 `--mcp-stdio` 桥，它只连本机地址、令牌经环境变量传入、不开窗口、用单独的数据目录（[MCP 服务](mcp.md)）。
+- MCP 服务（默认关闭）只监听 `127.0.0.1`：Host 只认回环地址加端口，带 `Origin` 的请求拒绝，请求须带访问令牌；平台写入与受限高风险工具默认每次在主窗口弹窗确认（含 4 个平台审核/上架工具，仅在用户主动经 10 秒冷静期开启“强制解禁权限”后才允许放开直接执行，详见 [平台安全规则 §2](../conventions/platform-safety.md#2-mcp-工具边界)）。只支持 stdio 的 Agent 启动同一程序的 `--mcp-stdio` 桥，它只连本机回环地址、令牌经环境变量传入、不开窗口、用单独的数据目录（[MCP 服务](mcp.md)）。
 - 子进程一律不经 shell、以参数数组运行，有超时与输出上限（`infra/process-runner.ts`）。
 - 不启用 `remote` 模块。
 
@@ -112,5 +112,5 @@ apps/desktop (renderer) ──► 只依赖 src/shared 中的契约类型与 @wo
 
 审核类动作的风险分级与确认规则，见 [平台安全规则](../conventions/platform-safety.md)。实现上分两层：
 
-1. **界面与主进程**：审核类动作与删除只在界面确认后才经 IPC 调用；确认框只说明要执行的动作（[ADR-0012](../project/decisions/0012-client-scope-and-copy.md)）。主进程为这一次调用签发一次性审批凭证，绑定 `(渠道, 组件 ID, 动作)`（`modules/webapp/webapp.approve.ts`）。MCP 不注册审核类工具。
-2. **传输层**：`nemc-api` 按最终地址解码后的路径段识别审核类请求：所有 `DELETE`，以及末段为提审、撤销、自测、加急、免审、上架（`online`、`appoint_online`）、催审（`remind`）等动作的非 GET 请求。凭证缺失、已用过或与请求不匹配时，在发出网络请求之前就拒绝；含编码分隔符或点段的路径一律拒绝。
+1. **界面与主进程**：审核类动作与删除只在界面确认（或经 MCP 调用确认 / 强制解禁策略放行）后才经 IPC 调用；确认框只说明要执行的动作（[ADR-0012](../project/decisions/0012-client-scope-and-copy.md)）。主进程在 IPC 边界为这一次调用签发一次性审批凭证，绑定 `(渠道, 组件 ID, 动作)`（`modules/webapp/webapp.approve.ts`），`nemc-api` 领域服务自身不签发凭证。
+2. **传输层**：`nemc-api` 按最终地址解码后的路径段识别 L3 请求：所有 `DELETE`，以及末段为提审、撤销、自测、加急、免审、上架（`online`、`appoint_online`）、催审（`remind`）、大厅商品删除（`delete_good`）与橱窗提交（`show-window/submit`、`appoint_submit`）等动作的非 GET 请求。凭证缺失、已用过或与请求的渠道/组件/动作不匹配时，在发出网络请求之前就拒绝；含编码分隔符或点段的路径一律拒绝。

@@ -27,7 +27,7 @@ export function pythonEnvRoutes(service: PythonEnvService): AnyRoute[] {
     }),
     defineRoute({
       channel: 'python-env:install',
-      schema: z.object({ module: z.enum(['pylint', 'sdk']) }),
+      schema: z.object({ module: z.enum(['pylint', 'sdk']) }).strict(),
       handle: ({ module }) => service.install(module)
     }),
     defineRoute({

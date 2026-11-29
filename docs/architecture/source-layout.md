@@ -347,7 +347,7 @@ src/
 
 只依赖 Node 内置模块（dependency-cruiser 的 `mcp-server-is-protocol-only`），不知道有哪些工具。工具、权限与调用确认在桌面端主进程的 `modules/mcp`（[MCP 服务](mcp.md)、[ADR-0020](../project/decisions/0020-mcp-in-app-http.md)）。
 
-约束（详见[平台安全规则](../conventions/platform-safety.md)）：不提供任意 HTTP 请求或任意命令执行的工具（游戏内执行代码只作用于工作台启动的测试实例）；工具输出不含 Cookie、令牌、文件签名；不注册审核类工具。
+约束（详见[平台安全规则](../conventions/platform-safety.md)）：不提供任意 HTTP 请求工具；游戏内执行代码与 MCDK 工具调用仅作用于本机测试实例；工具输出不含 Cookie、令牌、文件签名；平台写入与受限高风险工具默认每次由主窗口确认，仅在用户主动经冷静期开启“强制解禁权限”后才允许放开。
 
 ## 5. `tools/`
 
@@ -387,23 +387,25 @@ tools/
 
 由 `.dependency-cruiser.cjs` 在 `pnpm check` 中检查，违反即失败。
 
-| 来源                              | 允许导入                                                                           | 禁止导入                                                                               |
-| --------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `packages/shared`（测试除外）     | 只有 Node 内置模块与类型                                                           | 任何工作区包、任何第三方运行时包                                                       |
-| `packages/nemc-api`               | `shared`                                                                           | `electron`、`node:fs`、`vue`、`naive-ui`、`pinia`、`workspace-core`、`apps/*`          |
-| `packages/workspace-core`         | `shared`                                                                           | `electron`、`vue`、`naive-ui`、`pinia`、`nemc-api`、`apps/*`                           |
-| `packages/mcp-server`（测试除外） | 只有 Node 内置模块与类型                                                           | 任何工作区包、任何第三方运行时包                                                       |
-| `nemc-api/src/testing`            | —                                                                                  | 只能被 `*.test.ts` 引用                                                                |
-| `desktop/src/shared`              | `@workbench/shared`；`@workbench/nemc-api` 仅限 `import type`                      | `electron`、`vue`、`naive-ui`、`node:*`、其他工作区包、`main` / `preload` / `renderer` |
-| `desktop/src/main`                | 包的公开出口、`src/shared`                                                         | `src/renderer`、`src/preload`                                                          |
-| `main/modules/A`                  | 自身、`ipc/`、包；`infra/` 的类型，以及纯函数与文件读写的 infra（§3.2）            | 其他模块；`electron`；有副作用的 infra 的运行时导入                                    |
-| `desktop/src/preload`             | `electron`、`src/shared`、`@workbench/shared`                                      | `node:*`、其他工作区包、`main` / `renderer`                                            |
-| `desktop/src/renderer`            | `vue`、`naive-ui`、`pinia`、`vue-i18n` 等界面库、`src/shared`、`@workbench/shared` | `electron`、`node:*`、其他工作区包、`main` / `preload`                                 |
-| `renderer/features/A`             | `components/`、`domains/`、`stores/`、`ipc/`、`i18n/`、`layouts/`、`theme/`        | `features/B`                                                                           |
-| `renderer/domains/A`              | `components/`、`composables/`、`stores/`、`lib/`、`ipc/`（经 `*-api.ts`）、`i18n/` | `features/`、`domains/B`                                                               |
-| `renderer/components`             | `theme/`、`i18n/`、`src/shared` 的类型                                             | `features/`、`domains/`、`stores/`、`ipc/`                                             |
-| `renderer` 中的其他文件           | `ipc/client.ts`（订阅事件）                                                        | `ipc/invoke.ts`（只有 `*-api.ts` 与 `stores/` 可以导入）                               |
-| 所有代码                          | 包的公开出口                                                                       | `packages/x/src/...` 深层路径；循环依赖；无法解析的导入（未声明的依赖）；孤立文件      |
+| 来源                               | 允许导入                                                                           | 禁止导入                                                                                                                |
+| ---------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `packages/shared`（测试除外）      | 只有类型与同目录源码                                                               | Node 内置模块、任何工作区包、任何第三方运行时包                                                                         |
+| `packages/nemc-api`                | `shared`                                                                           | `electron`、`node:fs`、`vue`、`naive-ui`、`pinia`、`workspace-core`、`apps/*`                                           |
+| `packages/workspace-core`          | `shared`                                                                           | `electron`、`vue`、`naive-ui`、`pinia`、`nemc-api`、`apps/*`                                                            |
+| `packages/mcp-server`（测试除外）  | 只有 Node 内置模块与类型                                                           | 任何工作区包、任何第三方运行时包                                                                                        |
+| `nemc-api/src/testing`             | —                                                                                  | 只能被 `*.test.ts` 引用                                                                                                 |
+| `desktop/src/shared`               | `@workbench/shared`；`dto/` 可 `import type` `@workbench/nemc-api`                 | `electron`、`vue`、`naive-ui`、`node:*`、其他工作区包、`main`/`preload`/`renderer`；`shared/ipc/` 不直接导入 `nemc-api` |
+| `desktop/src/main`                 | 包的公开出口、`src/shared`                                                         | `src/renderer`、`src/preload`                                                                                           |
+| `main/infra`                       | Node 内置、包、`src/shared`                                                        | `modules/`、`windows/`、`ipc/`、`bootstrap*`                                                                            |
+| `main/modules/A`                   | 自身、`ipc/`、包；`infra/` 与 `windows/` 的类型，以及允许的纯函数/文件读写 infra   | 其他模块；`electron`；`windows/`、`bootstrap*` 与有副作用 infra 的运行时导入                                            |
+| `desktop/src/preload`              | `electron`、`src/shared`、`@workbench/shared`                                      | `node:*`、其他工作区包、`main` / `renderer`                                                                             |
+| `desktop/src/renderer`             | `vue`、`naive-ui`、`pinia`、`vue-i18n` 等界面库、`src/shared`、`@workbench/shared` | `electron`、`node:*`、其他工作区包、`main` / `preload`                                                                  |
+| `renderer/features/A`              | `components/`、`domains/`、`stores/`、`ipc/`、`i18n/`、`layouts/`、`theme/`        | `features/B`                                                                                                            |
+| `renderer/domains/A`               | `components/`、`composables/`、`stores/`、`lib/`、`ipc/`（经 `*-api.ts`）、`i18n/` | `features/`、`domains/B`                                                                                                |
+| `renderer/components`              | `theme/`、`i18n/`、`src/shared` 的类型                                             | `features/`、`domains/`、`stores/`、`ipc/`                                                                              |
+| `renderer` 共享层（`layouts/` 等） | `components/`、`domains/`、`stores/`、`ipc/`、`i18n/`、`theme/`、`lib/`            | `features/`（路由汇总只在 `app/router.ts`）                                                                             |
+| `renderer` 中的其他文件            | `ipc/client.ts`（订阅事件）                                                        | `ipc/invoke.ts`（只有 `*-api.ts` 与 `stores/` 可以导入）                                                                |
+| 所有代码                           | 包的公开出口                                                                       | `packages/x/src/...` 深层路径；循环依赖；无法解析的导入（未声明的依赖）；孤立文件                                       |
 
 ## 8. 守护工具
 

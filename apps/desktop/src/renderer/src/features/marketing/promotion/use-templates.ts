@@ -40,11 +40,15 @@ export function useTemplates(target: Ref<ApplicationTarget | null>) {
 
   watch(target, async (value) => {
     rows.value = []
-    if (!value || value.mode !== 'apply' || value.editing) return
+    if (!value || value.mode !== 'apply' || value.editing) {
+      loading.value = false
+      return
+    }
     loading.value = true
     const result = await promotionApi.templates(value.platform)
+    if (target.value !== value) return
     loading.value = false
-    if (isOk(result) && target.value === value) rows.value = result.value
+    if (isOk(result)) rows.value = result.value
   })
 
   const usable = computed(() => {

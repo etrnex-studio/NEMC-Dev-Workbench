@@ -55,7 +55,7 @@ export function defineTool<S extends z.ZodRawShape>(def: ToolDef<S>): McpTool {
   const { input, run, ...meta } = def
   return {
     ...meta,
-    schema: z.object(input),
+    schema: z.object(input).strict(),
     run: (args, ctx) => run(args as z.infer<z.ZodObject<S>>, ctx)
   }
 }

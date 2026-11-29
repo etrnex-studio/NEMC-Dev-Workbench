@@ -61,20 +61,16 @@ function onAgreement(agree: boolean): void {
   if (agree && id) openActivity(id)
 }
 
-const loaded = ref(false)
-const failed = ref(false)
+const { loaded, failed } = overview
+let loadGen = 0
 
 async function load(): Promise<void> {
+  const current = ++loadGen
   agreed.value = false
   overview.reset()
-  if (!accountKey.value) {
-    failed.value = false
-    loaded.value = false
-    return
-  }
-  failed.value = !(await overview.load())
-  loaded.value = true
-  if (!failed.value) promptAgreement()
+  if (!accountKey.value) return
+  const ok = await overview.load()
+  if (current === loadGen && ok) promptAgreement()
 }
 
 watch(accountKey, load, { immediate: true })

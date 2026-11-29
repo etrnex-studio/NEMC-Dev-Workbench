@@ -12,7 +12,6 @@ import { isOk, ok, type Result } from '@workbench/shared'
 import type {
   ContributionView,
   DateParts,
-  DeveloperBadge,
   DeveloperOverview,
   LevelView,
   RankRowView,
@@ -130,7 +129,6 @@ async function loadOverview(ctx: WebappContext): Promise<Result<DeveloperOvervie
 
 export interface DeveloperPageService {
   overview(): Promise<Result<DeveloperOverview | null>>
-  badge(): Promise<Result<DeveloperBadge>>
   rank(): Promise<Result<RankRowView[]>>
   ruleBreaks(page: { start: number; span: number }): Promise<Result<Page<RuleBreakView>>>
   /** 只在有红点时发出清除请求。 */
@@ -140,16 +138,6 @@ export interface DeveloperPageService {
 export function createDeveloperPage(ctx: WebappContext): DeveloperPageService {
   return {
     overview: () => loadOverview(ctx),
-    async badge() {
-      if ((await ctx.gate.demo()) === null) return ok({ visible: false, creditUnread: false })
-      return ctx.gate.read(async ({ developer: d }) => {
-        const [setting, notice] = await Promise.all([d.levelSetting(), d.creditNotice()])
-        return ok({
-          visible: isOk(setting) && setting.value.showPage,
-          creditUnread: isOk(notice) && notice.value.unread
-        })
-      })
-    },
     rank: () =>
       ctx.gate.read(async ({ developer: d }) => {
         const page = await d.contributionRank()
