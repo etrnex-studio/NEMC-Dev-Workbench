@@ -2,15 +2,29 @@
 import { copyFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fail, isOk, ok, type Result } from '@workbench/shared'
-import type { LogChunk, LogHistoryEntry, LogSourceView } from '../../../../shared/dto/logs'
+import type {
+  LogChunk,
+  LogHistoryEntry,
+  LogSourceView,
+  LogWaitResult
+} from '../../../../shared/dto/logs'
 import { openSaves, withSave, type TestingCtx } from '../testing.ctx'
 import { stampOf, startedAtOf } from '../testing.ids'
 import { listHistory, readHistory } from './logs.files'
 import { viewOf, type LogSource } from './logs.registry'
 
+interface LogWaitInput {
+  readonly sourceId: string
+  readonly pattern: string
+  readonly regex: boolean
+  readonly since?: number
+  readonly timeoutMs: number
+}
+
 export interface LogService {
   sources(): LogSourceView[]
   read(sourceId: string, since: number): Result<LogChunk>
+  wait(input: LogWaitInput): Promise<Result<LogWaitResult>>
   history(projectId: string): Promise<Result<LogHistoryEntry[]>>
   openHistory(projectId: string, file: string): Promise<Result<LogSourceView>>
   dismiss(sourceId: string): Result<null>
@@ -60,6 +74,50 @@ async function openHistory(
   })
 }
 
+const WAIT_POLL_MS = 250
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+function matcherOf(pattern: string, regex: boolean): Result<(text: string) => boolean> {
+  if (!regex) {
+    const needle = pattern.toLowerCase()
+    return ok((text) => text.toLowerCase().includes(needle))
+  }
+  try {
+    const re = new RegExp(pattern, 'i')
+    return ok((text) => re.test(text))
+  } catch {
+    return fail('invalid', '正则表达式语法不正确', { code: 'invalid_request' })
+  }
+}
+
+/** 轮询内存日志缓冲直到命中规则、实例结束或超时。 */
+async function waitForLog(ctx: TestingCtx, input: LogWaitInput): Promise<Result<LogWaitResult>> {
+  const match = matcherOf(input.pattern, input.regex)
+  if (!isOk(match)) return match
+  const initial = ctx.registry.read(input.sourceId, input.since ?? Number.MAX_SAFE_INTEGER)
+  if (!isOk(initial)) return initial
+  let cursor = input.since ?? initial.value.next
+  const deadline = Date.now() + input.timeoutMs
+  for (;;) {
+    const chunk = ctx.registry.read(input.sourceId, cursor)
+    if (!isOk(chunk)) return chunk
+    cursor = chunk.value.next
+    const hit = chunk.value.lines.find((l) => match.value(l.text))
+    if (hit) return ok({ matched: true, timedOut: false, ended: false, line: hit, next: cursor })
+    const source = ctx.registry.get(input.sourceId)
+    if (!source?.live) {
+      return ok({ matched: false, timedOut: false, ended: true, line: null, next: cursor })
+    }
+    const left = deadline - Date.now()
+    if (left <= 0) {
+      return ok({ matched: false, timedOut: true, ended: false, line: null, next: cursor })
+    }
+    await sleep(Math.min(WAIT_POLL_MS, left))
+    await ctx.registry.tick()
+  }
+}
+
 /** 来源所在存档的日志目录。 */
 async function logsDirOf(ctx: TestingCtx, source: LogSource): Promise<Result<string>> {
   const opened = await openSaves(ctx)
@@ -75,6 +133,7 @@ export function createLogService(ctx: TestingCtx): LogService {
   return {
     sources: () => ctx.registry.list(),
     read: (id, since) => ctx.registry.read(id, since),
+    wait: (input) => waitForLog(ctx, input),
     async history(projectId) {
       const opened = await openSaves(ctx)
       if (!isOk(opened)) return opened

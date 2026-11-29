@@ -48,6 +48,11 @@ export function useMcpServer() {
     busy,
     load: () => apply(mcpApi.overview),
     setEnabled: (enabled: boolean) => apply(() => mcpApi.setEnabled(enabled)),
+    setUnrestricted: (unrestricted: boolean) =>
+      apply(
+        () => mcpApi.setUnrestricted(unrestricted),
+        t(unrestricted ? 'mcp.unrestricted.enabledToast' : 'mcp.unrestricted.disabledToast')
+      ),
     setPort: (port: number) => apply(() => mcpApi.setPort(port), t('mcp.server.portSaved')),
     rotateToken,
     copyConfig: (transport: McpTransport) =>

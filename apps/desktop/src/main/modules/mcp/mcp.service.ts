@@ -13,7 +13,7 @@ import {
   urlOf,
   type McpCtx
 } from './mcp.context'
-import { choicesOf, toolViewOf } from './mcp.permissions'
+import { choicesOf, isRestricted, toolViewOf } from './mcp.permissions'
 import type { McpDeps } from './mcp.ports'
 import { MCP_TOOLS } from './tools'
 
@@ -21,6 +21,7 @@ export interface McpService {
   start(): Promise<void>
   overview(): McpOverview
   setEnabled(enabled: boolean): Promise<McpOverview>
+  setUnrestricted(unrestricted: boolean): Promise<McpOverview>
   setPort(port: number): Promise<McpOverview>
   rotateToken(): Promise<McpOverview>
   copyConfig(transport: McpTransport): Promise<null>
@@ -35,15 +36,29 @@ export interface McpService {
 }
 
 const toolViews = (ctx: McpCtx) =>
-  MCP_TOOLS.map((tool) => toolViewOf(tool, ctx.state.settings.permissions))
+  MCP_TOOLS.map((tool) =>
+    toolViewOf(tool, ctx.state.settings.permissions, ctx.state.settings.unrestricted)
+  )
+
+/** 关闭强制解禁时，把受限工具曾经设过的 allow 收回为默认权限。 */
+function clampPermissions(
+  saved: Readonly<Record<string, McpPermission>>
+): Record<string, McpPermission> {
+  const next: Record<string, McpPermission> = { ...saved }
+  for (const tool of MCP_TOOLS) {
+    if (isRestricted(tool) && next[tool.name] === 'allow') delete next[tool.name]
+  }
+  return next
+}
 
 async function setPermission(
   ctx: McpCtx,
   names: readonly string[],
   permission: McpPermission
 ): Promise<Result<readonly McpToolView[]>> {
+  const unrestricted = ctx.state.settings.unrestricted
   const tools = names.map((name) => MCP_TOOLS.find((t) => t.name === name))
-  if (tools.some((t) => !t || !choicesOf(t.risk).includes(permission))) {
+  if (tools.some((t) => !t || !choicesOf(t, unrestricted).includes(permission))) {
     return fail('invalid', '工具不存在或不支持这个权限', { code: 'mcp_permission_invalid' })
   }
   const changes = Object.fromEntries(names.map((name) => [name, permission]))
@@ -63,6 +78,19 @@ export function createMcpService(deps: McpDeps): McpService {
     async setEnabled(enabled) {
       await saveSettings(ctx, (file) => ({ ...file, enabled }))
       return applySettings(ctx)
+    },
+    async setUnrestricted(unrestricted) {
+      await saveSettings(ctx, (file) => ({
+        ...file,
+        unrestricted,
+        permissions: unrestricted ? file.permissions : clampPermissions(file.permissions)
+      }))
+      if (unrestricted) ctx.approvals.clear()
+      ctx.runtime.toolsChanged()
+      const next = overviewOf(ctx)
+      deps.publish('mcp:changed', next)
+      deps.logger.warn('mcp', unrestricted ? '已开启强制解禁权限' : '已关闭强制解禁权限')
+      return next
     },
     async setPort(port) {
       await saveSettings(ctx, (file) => ({ ...file, port }))

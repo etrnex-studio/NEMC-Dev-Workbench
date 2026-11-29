@@ -1,4 +1,6 @@
 /** MCP 服务的界面文本（简体中文，源语言）：MCP 服务页与调用确认弹窗。 */
+import toolNames from './mcp-tools.zh-CN'
+
 export default {
   server: {
     title: 'MCP 服务',
@@ -62,14 +64,34 @@ export default {
   },
   tools: {
     title: '工具与权限',
-    help: '允许：直接执行；询问：每次在工作台弹窗确认；停用：Agent 看不到这个工具。向开发者平台写入的工具只能询问或停用。\n修改立即生效，已连接的 Agent 会收到工具列表的变化。',
+    help: '允许：直接执行；询问：每次在工作台弹窗确认；停用：Agent 看不到这个工具。平台写入与高风险受限工具默认只能询问或停用，开启“强制解禁权限”后可解锁全部限制。\n修改立即生效，已连接的 Agent 会收到工具列表的变化。',
     reset: '恢复默认',
     resetConfirm: '把全部工具的权限恢复为默认值。',
     summary: '{total} 个工具 · 允许 {allow} · 询问 {ask} · 停用 {deny}',
     mixed: '各不相同',
-    allowLocked: '向开发者平台写入的工具不能直接执行',
+    allowLocked: '高风险受限工具默认不能直接执行，开启“强制解禁权限”后可解锁',
     expand: '展开',
     collapse: '收起'
+  },
+  unrestricted: {
+    title: '强制解禁权限',
+    desc: '解除所有受限工具的权限锁定，并且不再弹出主界面确认框（所有未停用工具直接执行）。',
+    activeTag: '已解禁',
+    banner:
+      '强制解禁权限已开启：所有高风险工具的“允许”选项均已解锁，且调用未停用工具时不再弹出主界面确认框。请确认你完全信任当前连接的 Agent，所有操作风险由你自行承担。',
+    dialogTitle: '开启强制解禁权限',
+    alertTitle: '高风险操作确认',
+    alertBody:
+      '开启后工作台将关闭所有 MCP 调用的二次保护，由此造成的全部后果与风险由用户自行承担。',
+    pointUnlock:
+      '解除所有受限工具（平台发布/提审/上架/推广、MCDK CLI 透传、删除项目与 Git 推送等）的“允许”锁定。',
+    pointNoPopup: '主界面不再弹出任何 MCP 调用确认框，所有未停用的工具均会被 Agent 直接执行。',
+    pointUserRisk:
+      '账号安全、线上组件状态、推广提交及本地文件修改风险均由用户自行承担，随时可在此关闭恢复保护。',
+    confirm: '我已知晓风险并强制解禁',
+    confirmLocked: '请阅读风险提示（{seconds}s）',
+    enabledToast: '已开启强制解禁权限',
+    disabledToast: '已关闭强制解禁权限，受限工具已恢复保护'
   },
   groups: {
     workbench: '工作台',
@@ -81,56 +103,7 @@ export default {
   },
   risks: { read: '只读', local: '本机测试', write: '修改本地', platform: '写入平台' },
   permissions: { allow: '允许', ask: '询问', deny: '停用' },
-  toolNames: {
-    workbench_status: { title: '工作台状态', desc: '账号、资源库、MCDK、开发包与 Tracy 是否就绪' },
-    projects_list: { title: '列出项目', desc: '本地项目的类型、版本、路径、Git 状态与前置关系' },
-    project_detail: { title: '项目详情', desc: '包与 manifest 依赖、前置、Git 改动、平台绑定' },
-    project_add_dependency: { title: '添加前置项目', desc: '写入 .mcwb 与包的 manifest 依赖' },
-    project_remove_dependency: { title: '移除前置项目', desc: '同时从 manifest 依赖中删除' },
-    project_update_info: { title: '修改项目信息', desc: '名称、简介与标签（.mcwb）' },
-    project_update_packs: { title: '修改包信息与版本', desc: '各包 manifest 的名称、描述与版本' },
-    project_set_remote: { title: '设置 Git 远程', desc: '设置或移除 origin 地址' },
-    project_set_cover: { title: '设置项目封面', desc: '包图标、预设渐变或平台组件图标' },
-    project_review: { title: '模拟审查', desc: '按推断的机审流程检查推送时会上传的包' },
-    project_review_result: { title: '模拟审查结果', desc: '上一次模拟审查的结果与运行中的进度' },
-    testing_saves: { title: '测试存档', desc: '存档、运行状态、快照，以及 MCDK 的会话名' },
-    testing_launch: { title: '启动测试', desc: '新建或再次启动测试存档' },
-    testing_stop: { title: '停止测试', desc: '结束运行中的游戏' },
-    testing_reload: { title: '动态重载', desc: '脚本、资源、着色器、材质与粒子' },
-    testing_logs: { title: '测试日志', desc: '完整的会话日志，可只看错误或增量读取' },
-    testing_execute: { title: '执行代码', desc: '在客户端或服务端执行 Python 2 代码' },
-    testing_jsonui: { title: 'JSON UI 检查', desc: '当前界面与控件树' },
-    testing_perf_start: { title: '开始性能采集', desc: 'Native 性能分析' },
-    testing_perf_result: { title: '性能采集结果', desc: '采集记录与热点函数' },
-    testing_snapshot: { title: '创建快照', desc: '复制测试存档的世界' },
-    testing_restore: { title: '恢复快照', desc: '用快照替换当前世界' },
-    testing_delete: { title: '删除测试存档', desc: '世界、隔离目录与运行日志一起删除' },
-    platform_items: { title: '平台组件列表', desc: '组件的状态、类别、定价与时间' },
-    platform_item_detail: { title: '组件详情', desc: '版本、类别与标签、介绍文字' },
-    platform_review_feedback: { title: '审核意见', desc: '最近一次审核的意见' },
-    platform_player_feedback: { title: '玩家反馈', desc: '玩家的问题反馈' },
-    platform_comments: { title: '玩家评论', desc: '星级、内容与是否已回复' },
-    platform_messages: { title: '系统消息', desc: '消息列表与正文' },
-    platform_developer: { title: '开发者概况', desc: '等级、贡献值与信用分' },
-    platform_reply_feedback: { title: '回复玩家反馈', desc: '以开发者身份公开回复' },
-    platform_reply_comment: { title: '回复玩家评论', desc: '以开发者身份公开回复' },
-    platform_mark_messages_read: { title: '标记消息已读', desc: '只标记指定的消息' },
-    stats_overview: {
-      title: '数据概览',
-      desc: '本月与昨日的钻石收益和销售总量、本月激励金、组件数'
-    },
-    stats_daily: { title: '逐日数据', desc: '全部作品的每日合计或逐个组件的每日指标' },
-    stats_by_item: { title: '按作品汇总', desc: '日期范围内每个作品的购买、销量与收益' },
-    stats_monthly: { title: '月度明细', desc: '每月的钻石流水、可分成流水与开发者分成' },
-    stats_item: { title: '单组件数据', desc: '与同类作品的对比与评分' },
-    stats_refunds: { title: '退款分析', desc: '每个作品的退款数与退款原因' },
-    stats_performance: { title: '线上性能分析', desc: '玩家设备上的加载、帧率、内存与卡顿函数' },
-    income_settlements: { title: '收益结算', desc: '按月的结算记录与收益详情（元）' },
-    income_orders: { title: '订单统计', desc: '一个作品的订单、每日合计与退款情况' },
-    docs_search: { title: '检索开发文档', desc: '按标题与小标题检索官网文档' },
-    docs_search_text: { title: '全文检索开发文档', desc: '经官网的搜索接口在正文中查找关键词' },
-    docs_read: { title: '读取开发文档', desc: '在线读取官网文档的正文' }
-  },
+  toolNames,
   args: {
     projectId: '项目',
     dependencyProjectId: '前置项目',

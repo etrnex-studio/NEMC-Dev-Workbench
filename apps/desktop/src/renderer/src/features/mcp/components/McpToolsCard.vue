@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /** 工具与权限：按分组列出全部工具，每个工具一行三段开关；分组标题上的开关一次设置整组（不支持的工具跳过）。 */
-import { computed, onMounted, reactive } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight } from 'lucide-vue-next'
-import { NButton, NCard, NCollapseTransition, NTag } from 'naive-ui'
+import { NAlert, NButton, NCard, NSwitch, NTag } from 'naive-ui'
 import {
   MCP_TOOL_GROUPS,
   type McpPermission,
@@ -13,11 +13,17 @@ import {
 } from '../../../../../shared/dto/mcp'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
+import { collapseTransition } from '../../../lib/collapse-transition'
 import { useMcpTools } from '../composables/use-mcp'
+import McpUnrestrictedDialog from './McpUnrestrictedDialog.vue'
 import PermissionSwitch from './PermissionSwitch.vue'
+
+const props = defineProps<{ unrestricted: boolean; busy: boolean }>()
+const emit = defineEmits<{ toggleUnrestricted: [value: boolean] }>()
 
 const { t } = useI18n()
 const mcp = useMcpTools()
+const showConfirm = ref(false)
 /** 收起的分组；默认全部收起，分组标题行已经显示数量与整组开关。 */
 const collapsed = reactive(new Set<McpToolGroup>(MCP_TOOL_GROUPS))
 
@@ -27,6 +33,21 @@ const RISK_TONES: Record<McpRisk, 'default' | 'info' | 'warning' | 'error'> = {
   write: 'warning',
   platform: 'error'
 }
+
+function onSwitchUnrestricted(next: boolean): void {
+  if (next) showConfirm.value = true
+  else emit('toggleUnrestricted', false)
+}
+
+function confirmUnrestricted(): void {
+  showConfirm.value = false
+  emit('toggleUnrestricted', true)
+}
+
+watch(
+  () => props.unrestricted,
+  () => void mcp.load()
+)
 
 const groups = computed(() =>
   MCP_TOOL_GROUPS.map((group) => {
@@ -71,66 +92,131 @@ onMounted(mcp.load)
       </NButton>
     </template>
     <AsyncReveal :ready="mcp.tools.value !== null">
-      <div class="groups">
-        <section v-for="g in groups" :key="g.group" class="group">
-          <header class="group__head">
-            <button
-              type="button"
-              class="group__toggle"
-              :aria-expanded="!collapsed.has(g.group)"
-              :aria-label="t(collapsed.has(g.group) ? 'mcp.tools.expand' : 'mcp.tools.collapse')"
-              @click="toggle(g.group)"
-            >
-              <ChevronRight
-                :size="16"
-                class="group__chevron"
-                :class="{ 'is-open': !collapsed.has(g.group) }"
-              />
-              <span class="group__name">{{ t(`mcp.groups.${g.group}`) }}</span>
-              <span class="group__summary">{{ t('mcp.tools.summary', g.counts) }}</span>
-            </button>
-            <PermissionSwitch
-              :value="g.value"
-              :choices="['allow', 'ask', 'deny']"
-              @change="(p) => setGroup(g.tools, p)"
-            />
-          </header>
-          <NCollapseTransition :show="!collapsed.has(g.group)">
-            <ul class="tools">
-              <li
-                v-for="(tool, i) in g.tools"
-                :key="tool.name"
-                class="tool nw-rise"
-                :style="{ '--i': i }"
+      <div class="body">
+        <div class="unrestricted" :class="{ 'is-active': props.unrestricted }">
+          <div class="unrestricted__text">
+            <div class="unrestricted__title">
+              <span>{{ t('mcp.unrestricted.title') }}</span>
+              <NTag v-if="props.unrestricted" size="tiny" :bordered="false" type="error">
+                {{ t('mcp.unrestricted.activeTag') }}
+              </NTag>
+            </div>
+            <div class="unrestricted__desc">{{ t('mcp.unrestricted.desc') }}</div>
+          </div>
+          <NSwitch
+            :value="props.unrestricted"
+            :disabled="props.busy"
+            @update:value="onSwitchUnrestricted"
+          />
+        </div>
+        <NAlert v-if="props.unrestricted" type="warning" :bordered="false">
+          {{ t('mcp.unrestricted.banner') }}
+        </NAlert>
+        <div class="groups">
+          <section v-for="g in groups" :key="g.group" class="group">
+            <header class="group__head">
+              <button
+                type="button"
+                class="group__toggle"
+                :aria-expanded="!collapsed.has(g.group)"
+                :aria-label="t(collapsed.has(g.group) ? 'mcp.tools.expand' : 'mcp.tools.collapse')"
+                @click="toggle(g.group)"
               >
-                <div class="tool__text">
-                  <div class="tool__title">
-                    <span>{{ t(`mcp.toolNames.${tool.name}.title`) }}</span>
-                    <NTag size="tiny" :bordered="false" :type="RISK_TONES[tool.risk]">
-                      {{ t(`mcp.risks.${tool.risk}`) }}
-                    </NTag>
-                  </div>
-                  <div class="tool__meta">
-                    <code class="tool__name">{{ tool.name }}</code>
-                    <span>{{ t(`mcp.toolNames.${tool.name}.desc`) }}</span>
-                  </div>
-                </div>
-                <PermissionSwitch
-                  :value="tool.permission"
-                  :choices="tool.choices"
-                  :locked-hint="t('mcp.tools.allowLocked')"
-                  @change="(p) => mcp.setPermission([tool.name], p)"
+                <ChevronRight
+                  :size="16"
+                  class="group__chevron"
+                  :class="{ 'is-open': !collapsed.has(g.group) }"
                 />
-              </li>
-            </ul>
-          </NCollapseTransition>
-        </section>
+                <span class="group__name">{{ t(`mcp.groups.${g.group}`) }}</span>
+                <span class="group__summary">{{ t('mcp.tools.summary', g.counts) }}</span>
+              </button>
+              <PermissionSwitch
+                :value="g.value"
+                :choices="['allow', 'ask', 'deny']"
+                @change="(p) => setGroup(g.tools, p)"
+              />
+            </header>
+            <Transition name="nw-collapse" v-bind="collapseTransition">
+              <ul v-if="!collapsed.has(g.group)" class="tools">
+                <li
+                  v-for="(tool, i) in g.tools"
+                  :key="tool.name"
+                  class="tool nw-rise"
+                  :style="{ '--i': i }"
+                >
+                  <div class="tool__text">
+                    <div class="tool__title">
+                      <span>{{ t(`mcp.toolNames.${tool.name}.title`) }}</span>
+                      <NTag size="tiny" :bordered="false" :type="RISK_TONES[tool.risk]">
+                        {{ t(`mcp.risks.${tool.risk}`) }}
+                      </NTag>
+                    </div>
+                    <div class="tool__meta">
+                      <code class="tool__name">{{ tool.name }}</code>
+                      <span>{{ t(`mcp.toolNames.${tool.name}.desc`) }}</span>
+                    </div>
+                  </div>
+                  <PermissionSwitch
+                    :value="tool.permission"
+                    :choices="tool.choices"
+                    :locked-hint="t('mcp.tools.allowLocked')"
+                    @change="(p) => mcp.setPermission([tool.name], p)"
+                  />
+                </li>
+              </ul>
+            </Transition>
+          </section>
+        </div>
       </div>
     </AsyncReveal>
+    <McpUnrestrictedDialog
+      :show="showConfirm"
+      :busy="props.busy"
+      @close="showConfirm = false"
+      @confirm="confirmUnrestricted"
+    />
   </NCard>
 </template>
 
 <style scoped>
+.body {
+  display: grid;
+  gap: var(--nw-sp-3);
+}
+
+.unrestricted {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nw-sp-3);
+  padding: var(--nw-sp-2) var(--nw-sp-3);
+  border: 1px solid var(--nw-border);
+  border-radius: var(--nw-radius-md);
+  background: var(--nw-bg-panel);
+}
+
+.unrestricted.is-active {
+  border-color: var(--nw-error);
+}
+
+.unrestricted__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.unrestricted__title {
+  display: flex;
+  align-items: center;
+  gap: var(--nw-sp-2);
+  font-weight: 600;
+}
+
+.unrestricted__desc {
+  color: var(--nw-text-3);
+  font-size: var(--nw-fs-xs);
+}
+
 .groups {
   display: grid;
   gap: var(--nw-sp-2);

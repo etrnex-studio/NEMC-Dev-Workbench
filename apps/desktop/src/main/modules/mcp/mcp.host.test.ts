@@ -29,7 +29,7 @@ const read = defineTool({
   run: async () => ok('文本')
 })
 
-function setup(permissions: Record<string, McpPermission>) {
+function setup(permissions: Record<string, McpPermission>, unrestricted = false) {
   const changed = vi.fn()
   const record = vi.fn()
   const account = { platformKey: 'a'.repeat(64), name: '甲' }
@@ -37,6 +37,7 @@ function setup(permissions: Record<string, McpPermission>) {
   const host = createToolHost({
     tools: [reply, read],
     permission: (tool) => permissions[tool.name] ?? 'allow',
+    unrestricted: () => unrestricted,
     approvals,
     identity: async () => ({ ...account }),
     ctx: { call: vi.fn() as never },
@@ -131,6 +132,14 @@ describe('createToolHost', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('强制解禁权限开启时跳过主界面确认弹窗，但停用的工具仍然禁止', async () => {
+    const { host, approvals } = setup({ reply: 'ask', read: 'deny' }, true)
+    const okRes = await host.call(call('reply', { id: '9', content: '直接执行' }))
+    expect(approvals.pending()).toHaveLength(0)
+    expect(okRes).toMatchObject({ content: [{ text: '{\n  "sent": "直接执行"\n}' }] })
+    expect(await host.call(call('read', {}))).toMatchObject({ isError: true })
   })
 })
 

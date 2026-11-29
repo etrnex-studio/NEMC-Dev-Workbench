@@ -55,7 +55,9 @@ export function createMcpContext(deps: McpDeps): McpCtx {
   })
   const host = createToolHost({
     tools: MCP_TOOLS,
-    permission: (tool) => permissionOf(tool, state.settings.permissions),
+    permission: (tool) =>
+      permissionOf(tool, state.settings.permissions, state.settings.unrestricted),
+    unrestricted: () => state.settings.unrestricted,
     approvals,
     identity: deps.identity,
     ctx: { call: deps.call },
@@ -86,6 +88,7 @@ export const urlOf = (ctx: McpCtx): string =>
 
 export const overviewOf = (ctx: McpCtx): McpOverview => ({
   enabled: ctx.state.settings.enabled,
+  unrestricted: ctx.state.settings.unrestricted,
   port: ctx.state.settings.port,
   url: urlOf(ctx),
   ...ctx.runtime.status(),
