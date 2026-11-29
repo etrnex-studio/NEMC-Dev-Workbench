@@ -1,5 +1,5 @@
 import type { ListingRow, NemcClient } from '@workbench/nemc-api'
-import { isOk, mapOk, ok, type Result } from '@workbench/shared'
+import { isOk, mapOk, ok, runPool, type Result } from '@workbench/shared'
 import type {
   AgreementView,
   FeedbackGuide,
@@ -51,30 +51,24 @@ export async function rowsByIds(
   ids: readonly string[]
 ): Promise<Result<ListingRowView[]>> {
   const results = new Array<Result<ListingRowView | null>>(ids.length)
-  let next = 0
   let failed: Result<never> | null = null
-  const worker = async (): Promise<void> => {
-    while (next < ids.length && !failed) {
-      const i = next++
-      const id = ids[i] as string
-      const page = await client.listing.list({
-        start: 0,
-        span: ROWS_SPAN,
-        keyword: id,
-        statuses: [],
-        types: [],
-        playPlan: null,
-        sort: null
-      })
-      if (!isOk(page)) {
-        failed ??= page
-        return
-      }
-      const row = page.value.items.find((r) => r.id === id)
-      results[i] = ok(row ? toRowView(row) : null)
+  await runPool(ids, { limit: ROWS_CONCURRENCY, stop: () => failed !== null }, async (id, i) => {
+    const page = await client.listing.list({
+      start: 0,
+      span: ROWS_SPAN,
+      keyword: id,
+      statuses: [],
+      types: [],
+      playPlan: null,
+      sort: null
+    })
+    if (!isOk(page)) {
+      failed ??= page
+      return
     }
-  }
-  await Promise.all(Array.from({ length: Math.min(ROWS_CONCURRENCY, ids.length) }, worker))
+    const row = page.value.items.find((r) => r.id === id)
+    results[i] = ok(row ? toRowView(row) : null)
+  })
   if (failed) return failed
   const rows: ListingRowView[] = []
   for (const r of results) {

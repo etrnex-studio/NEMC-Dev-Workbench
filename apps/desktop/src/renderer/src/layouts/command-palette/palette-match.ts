@@ -1,4 +1,5 @@
 /** 命令面板的纯匹配逻辑：前缀解析、多词评分与最近使用记录。 */
+import { readStorageJson, writeStorageJson } from '../../lib/web-storage'
 import type { PalettePrefix } from './palette-types'
 
 const RECENT_KEY = 'nw.palette.recent'
@@ -77,38 +78,14 @@ export function scorePaletteMatch(query: string, candidate: MatchCandidate): num
   return total
 }
 
-function storageOrDefault(storage?: Storage): Storage | null {
-  if (storage) return storage
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage
-  } catch {
-    return null
-  }
-}
-
 export function loadRecentIds(storage?: Storage): string[] {
-  const target = storageOrDefault(storage)
-  if (!target) return []
-  try {
-    const raw = target.getItem(RECENT_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw) as unknown
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter((x): x is string => typeof x === 'string').slice(0, MAX_RECENT)
-  } catch {
-    return []
-  }
+  const parsed = readStorageJson<unknown>(RECENT_KEY, { storage })
+  if (!Array.isArray(parsed)) return []
+  return parsed.filter((x): x is string => typeof x === 'string').slice(0, MAX_RECENT)
 }
 
 export function recordRecentId(id: string, storage?: Storage): string[] {
   const next = [id, ...loadRecentIds(storage).filter((item) => item !== id)].slice(0, MAX_RECENT)
-  const target = storageOrDefault(storage)
-  if (target) {
-    try {
-      target.setItem(RECENT_KEY, JSON.stringify(next))
-    } catch {
-      // 存储不可用时退回内存状态
-    }
-  }
+  writeStorageJson(RECENT_KEY, next, { storage })
   return next
 }

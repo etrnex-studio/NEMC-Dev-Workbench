@@ -9,6 +9,7 @@ import EmptyState from '../../../components/base/EmptyState.vue'
 import PageHeader from '../../../components/base/PageHeader.vue'
 import { useLoader } from '../../../composables/use-request'
 import PageLayout from '../../../layouts/PageLayout.vue'
+import { readStorageJson, writeStorageJson } from '../../../lib/web-storage'
 import { useBadgesStore } from '../../../stores/badges.store'
 import { useSessionStore } from '../../../stores/session.store'
 import { analyticsApi } from '../analytics-api'
@@ -43,14 +44,8 @@ function markWishlistSeen(): void {
   void badges.refresh()
 }
 
-function remembered(): { cat?: string; page?: string } {
-  try {
-    return JSON.parse(sessionStorage.getItem(LAST_KEY) ?? '{}') as { cat?: string; page?: string }
-  } catch {
-    // 记录损坏时回到默认标签
-    return {}
-  }
-}
+const remembered = (): { cat?: string; page?: string } =>
+  readStorageJson<{ cat?: string; page?: string }>(LAST_KEY, { area: 'session' }) ?? {}
 
 const tab = computed<AnalyticsTab>(() => {
   const wanted = route.query['cat'] ?? remembered().cat
@@ -62,11 +57,7 @@ const page = computed<Page>(() => {
 })
 
 function go(cat: AnalyticsTab, next: Page): void {
-  try {
-    sessionStorage.setItem(LAST_KEY, JSON.stringify({ cat, page: next }))
-  } catch {
-    // 记不住上次的位置不影响切换
-  }
+  writeStorageJson(LAST_KEY, { cat, page: next }, { area: 'session' })
   void router.replace({ query: { cat, page: next } })
 }
 

@@ -1,5 +1,6 @@
 import { computed, reactive, watch, type Ref } from 'vue'
 import type { ProjectCard } from '../../../../../shared/dto/projects'
+import { readStorageJson, writeStorageJson } from '../../../lib/web-storage'
 import type { InspectorTab } from '../components/inspector/ProjectInspector.vue'
 import type { ProjectView } from '../components/list/ProjectsToolbar.vue'
 import {
@@ -41,28 +42,24 @@ const defaults = (): ListState => ({
 /** 读取上次的状态；存储不可用或内容不合法时用默认值。 */
 function restore(): ListState {
   const state = defaults()
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<ListState>
-    if (PROJECT_FILTERS.includes(saved.filter as ProjectFilter)) state.filter = saved.filter!
-    if (GROUPINGS.includes(saved.grouping as ProjectGrouping)) state.grouping = saved.grouping!
-    if (VIEWS.includes(saved.view as ProjectView)) state.view = saved.view!
-    if (typeof saved.highlight === 'boolean') state.highlight = saved.highlight
-    if (saved.collapsed && typeof saved.collapsed === 'object') state.collapsed = saved.collapsed
-    if (typeof saved.selected === 'string') state.selected = saved.selected
-    if (typeof saved.inspector?.open === 'boolean') state.inspector.open = saved.inspector.open
-  } catch {
-    // 存储不可用时使用默认值
-  }
+  const saved = readStorageJson<Partial<ListState>>(STORAGE_KEY, { area: 'session' })
+  if (!saved) return state
+  const filter = PROJECT_FILTERS.find((x) => x === saved.filter)
+  const grouping = GROUPINGS.find((x) => x === saved.grouping)
+  const view = VIEWS.find((x) => x === saved.view)
+  if (filter) state.filter = filter
+  if (grouping) state.grouping = grouping
+  if (view) state.view = view
+  if (typeof saved.highlight === 'boolean') state.highlight = saved.highlight
+  if (saved.collapsed && typeof saved.collapsed === 'object') state.collapsed = saved.collapsed
+  if (typeof saved.selected === 'string') state.selected = saved.selected
+  if (typeof saved.inspector?.open === 'boolean') state.inspector.open = saved.inspector.open
   return state
 }
 
 function persist(state: ListState): void {
-  try {
-    const { keyword: _keyword, ...rest } = state
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(rest))
-  } catch {
-    // 存储不可用时不保存
-  }
+  const { keyword: _keyword, ...rest } = state
+  writeStorageJson(STORAGE_KEY, rest, { area: 'session' })
 }
 
 /** 项目页的搜索、筛选、分组、视图、选中与右侧面板；状态在本次运行期间保留。 */

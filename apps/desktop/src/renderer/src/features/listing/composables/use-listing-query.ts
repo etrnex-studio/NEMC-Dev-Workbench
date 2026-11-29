@@ -5,6 +5,7 @@ import type {
   ListingSort
 } from '../../../../../shared/dto/listing'
 import { useLoader } from '../../../composables/use-request'
+import { readStorageJson, writeStorageJson } from '../../../lib/web-storage'
 import { useSessionStore } from '../../../stores/session.store'
 import { listingApi } from '../../../domains/listing/listing-api'
 
@@ -26,23 +27,9 @@ interface Saved {
 }
 
 /** 筛选与页码按账号在本次运行内保留，从详情返回列表时恢复。 */
-function restore(key: string): Saved | null {
-  try {
-    const text = sessionStorage.getItem(key)
-    return text ? (JSON.parse(text) as Saved) : null
-  } catch {
-    // 存储不可用或内容损坏时从默认筛选开始
-    return null
-  }
-}
-
-function persist(key: string, saved: Saved): void {
-  try {
-    sessionStorage.setItem(key, JSON.stringify(saved))
-  } catch {
-    // 存储不可用只影响返回列表时的恢复，忽略
-  }
-}
+const restore = (key: string): Saved | null => readStorageJson<Saved>(key, { area: 'session' })
+const persist = (key: string, saved: Saved): void =>
+  writeStorageJson(key, saved, { area: 'session' })
 
 const picked = <T>(values: readonly (T | 'all')[]): T[] =>
   values.includes('all') ? [] : (values.filter((v) => v !== 'all') as T[])
@@ -58,7 +45,6 @@ export function useListingQuery() {
   const sort = ref<ListingSort | null>(null)
   /** 模组池档位列只在上次请求筛选了“已加入畅玩计划”时显示。 */
   const showRating = ref(false)
-  const failed = ref(false)
 
   const toQuery = (): ListingQuery => ({
     start: (page.value - 1) * PAGE_SIZE,
@@ -74,7 +60,7 @@ export function useListingQuery() {
   async function load(): Promise<void> {
     showRating.value = filters.playPlan === true
     persist(storageKey(), { filters: { ...filters }, page: page.value })
-    failed.value = !(await loader.load())
+    await loader.load()
   }
 
   /** 切换账号：换成该账号保存的筛选与页码，丢弃上一个账号的列表。 */
@@ -83,7 +69,6 @@ export function useListingQuery() {
     Object.assign(filters, next?.filters ?? noFilters())
     page.value = next?.page ?? 1
     sort.value = null
-    failed.value = false
     loader.reset()
   }
 
@@ -92,7 +77,7 @@ export function useListingQuery() {
     page,
     sort,
     showRating,
-    failed,
+    failed: loader.failed,
     pageSize: PAGE_SIZE,
     data: loader.data,
     loading: loader.loading,
