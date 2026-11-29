@@ -4,6 +4,12 @@ import type { ThemePreference } from '../theme'
 export const LOCALES = ['zh-CN', 'en-US'] as const
 export type Locale = (typeof LOCALES)[number]
 
+/** 应用内更新设置；autoCheck 为启动后自动检查，prerelease 为是否接收测试版（默认关闭）。 */
+export interface UpdateSettings {
+  autoCheck: boolean
+  prerelease: boolean
+}
+
 /** 应用设置：只存非敏感信息，保存在 userData/settings.json。 */
 export interface AppSettings {
   locale: Locale
@@ -29,9 +35,11 @@ export interface AppSettings {
   storageRoot: string | null
   /** 单独指定了位置的项目：项目 ID → 目录。只在本机有效。 */
   projectStorage: Record<string, string>
-  /** 应用内更新；autoCheck 为启动后自动检查一次。 */
-  updates: { autoCheck: boolean }
+  /** 应用内更新设置。 */
+  updates: UpdateSettings
 }
 
 /** 界面可以修改的设置；git 路径只能经系统对话框选择。 */
-export type AppSettingsPatch = Partial<Pick<AppSettings, 'locale' | 'theme' | 'updates'>>
+export type AppSettingsPatch = Partial<Pick<AppSettings, 'locale' | 'theme'>> & {
+  updates?: Partial<UpdateSettings>
+}

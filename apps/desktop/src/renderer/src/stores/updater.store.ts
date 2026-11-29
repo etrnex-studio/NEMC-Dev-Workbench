@@ -5,11 +5,33 @@ import type { UpdateStatus } from '../../../shared/dto/updater'
 import { subscribe } from '../ipc/client'
 import { invoke } from '../ipc/invoke'
 
-/** 应用内更新的状态：设置 › 关于与全局的更新提示共用，以主进程推送的状态为准。 */
+const SKIPPED_KEY = 'nw.update-skipped'
+
+function readSkipped(): string | null {
+  try {
+    return localStorage.getItem(SKIPPED_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeSkipped(version: string | null): void {
+  try {
+    if (version) localStorage.setItem(SKIPPED_KEY, version)
+    else localStorage.removeItem(SKIPPED_KEY)
+  } catch {
+    // 记不住时最多下次启动再提示一次
+  }
+}
+
+/** 应用内更新的状态：设置 › 关于与主窗口更新日志弹窗共用，以主进程推送的状态为准。 */
 export const useUpdaterStore = defineStore('updater', () => {
   const status = shallowRef<UpdateStatus | null>(null)
-  /** 用户点了“检查更新”：这次检查发现的新版本不再弹出全局提示。 */
+  const currentVersion = ref<string | null>(null)
+  /** 用户点了“检查更新”：本次检查发现新版本时无视“跳过此版本”直接展示弹窗。 */
   const manual = ref(false)
+  const changelogOpen = ref(false)
+  const skippedVersion = ref<string | null>(readSkipped())
   let subscribed = false
 
   function accept(result: Result<UpdateStatus>): Result<UpdateStatus> {
@@ -22,7 +44,12 @@ export const useUpdaterStore = defineStore('updater', () => {
       subscribed = true
       subscribe('updater:changed', (next) => (status.value = next))
     }
-    accept(await invoke('updater:status', null))
+    const [next, info] = await Promise.all([
+      invoke('updater:status', null),
+      currentVersion.value ? Promise.resolve(null) : invoke('app:get-info', null)
+    ])
+    accept(next)
+    if (info && isOk(info)) currentVersion.value = info.value.version
   }
 
   async function check(): Promise<Result<UpdateStatus>> {
@@ -39,5 +66,27 @@ export const useUpdaterStore = defineStore('updater', () => {
 
   const install = (): Promise<Result<null>> => invoke('updater:install', null)
 
-  return { status, manual, load, check, download, install }
+  const openChangelog = (): void => void (changelogOpen.value = true)
+  const closeChangelog = (): void => void (changelogOpen.value = false)
+
+  function skipVersion(version: string): void {
+    skippedVersion.value = version
+    writeSkipped(version)
+    changelogOpen.value = false
+  }
+
+  return {
+    status,
+    currentVersion,
+    manual,
+    changelogOpen,
+    skippedVersion,
+    load,
+    check,
+    download,
+    install,
+    openChangelog,
+    closeChangelog,
+    skipVersion
+  }
 })

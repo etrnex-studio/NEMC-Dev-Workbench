@@ -16,6 +16,7 @@ import { accountFallback } from './nav'
 import QuitConfirmDialog from './QuitConfirmDialog.vue'
 import SideNav from './SideNav.vue'
 import TitleBar from './TitleBar.vue'
+import UpdateChangelogDialog from './UpdateChangelogDialog.vue'
 import { useUpdateNotice } from './use-update-notice'
 
 const settings = useSettingsStore()
@@ -105,6 +106,7 @@ watch(
       :busy="quitBusy"
       @decide="decideQuit"
     />
+    <UpdateChangelogDialog />
   </div>
 </template>
 

@@ -1,9 +1,13 @@
 <script setup lang="ts">
-/** 软件更新（设置 › 关于）：状态、检查、下载与重启安装，以及启动后自动检查的开关。 */
+/** 软件更新（设置 › 关于）：状态、检查、下载与重启安装，以及自动检查与接收测试版开关。 */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NButton, NCard, NProgress, NSpin, NSwitch, NTag } from 'naive-ui'
-import type { UpdateStatus } from '../../../../../shared/dto/updater'
+import {
+  releaseChannelOf,
+  type UpdateReleaseChannel,
+  type UpdateStatus
+} from '../../../../../shared/dto/updater'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
 import InfoRow from '../../../components/base/InfoRow.vue'
@@ -12,7 +16,7 @@ import { useUpdates } from '../composables/use-updates'
 
 defineProps<{ version: string | null }>()
 
-type Tone = 'default' | 'info' | 'success' | 'primary'
+type Tone = 'default' | 'info' | 'success' | 'primary' | 'warning'
 /** 状态 → 标签的文案键与颜色；失败按失败码区分“无法检查”与“下载未完成”。 */
 const TAGS: Record<Exclude<UpdateStatus['state'], 'error'>, [string, Tone]> = {
   unsupported: ['unsupported', 'default'],
@@ -22,6 +26,13 @@ const TAGS: Record<Exclude<UpdateStatus['state'], 'error'>, [string, Tone]> = {
   'not-available': ['notAvailable', 'success'],
   downloading: ['downloading', 'info'],
   downloaded: ['downloaded', 'success']
+}
+const CHANNEL_TONES: Record<UpdateReleaseChannel, Tone> = {
+  stable: 'success',
+  rc: 'info',
+  beta: 'warning',
+  alpha: 'warning',
+  prerelease: 'warning'
 }
 
 const { t } = useI18n()
@@ -33,12 +44,16 @@ const tag = computed<[string, Tone] | null>(() => {
   if (status.state !== 'error') return TAGS[status.state]
   return [status.code === 'update_download_failed' ? 'downloadFailed' : 'checkFailed', 'default']
 })
-/** 新版本的版本号与发布说明（下载中与已下载时也显示）。 */
+/** 新版本的版本号与渠道（下载中与已下载时也显示）。 */
 const target = computed(() => {
   const status = s.value
-  if (status?.state === 'available') return { version: status.version, notes: status.notes }
-  if (status?.state === 'downloading' || status?.state === 'downloaded')
-    return { version: status.version, notes: undefined }
+  if (
+    status?.state === 'available' ||
+    status?.state === 'downloading' ||
+    status?.state === 'downloaded'
+  ) {
+    return { version: status.version, channel: releaseChannelOf(status.version) }
+  }
   return null
 })
 const canCheck = computed(() =>
@@ -75,8 +90,13 @@ const checkPrimary = computed(() => canCheck.value && s.value?.state !== 'availa
             <InfoRow v-if="version" :label="t('settings.updates.current')">
               <span class="mono">{{ `v${version}` }}</span>
             </InfoRow>
-            <InfoRow :label="t('settings.updates.latest')" :hint="target.notes">
-              <span class="mono">{{ `v${target.version}` }}</span>
+            <InfoRow :label="t('settings.updates.latest')">
+              <span class="latest-val">
+                <span class="mono">{{ `v${target.version}` }}</span>
+                <NTag size="tiny" :bordered="false" :type="CHANNEL_TONES[target.channel]">
+                  {{ t(`settings.updates.channels.${target.channel}`) }}
+                </NTag>
+              </span>
             </InfoRow>
           </template>
           <InfoRow
@@ -88,6 +108,17 @@ const checkPrimary = computed(() => canCheck.value && s.value?.state !== 'availa
               :value="updates.autoCheck.value"
               :disabled="s.state === 'unsupported'"
               @update:value="updates.setAutoCheck"
+            />
+          </InfoRow>
+          <InfoRow
+            :label="t('settings.updates.prerelease')"
+            :hint="t('settings.updates.prereleaseHint')"
+          >
+            <NSwitch
+              size="small"
+              :value="updates.prerelease.value"
+              :disabled="s.state === 'unsupported'"
+              @update:value="updates.setPrerelease"
             />
           </InfoRow>
         </InfoRows>
@@ -111,6 +142,9 @@ const checkPrimary = computed(() => canCheck.value && s.value?.state !== 'availa
             @click="updates.install"
           >
             {{ t('settings.updates.restart') }}
+          </NButton>
+          <NButton v-if="target" size="small" @click="updates.openChangelog">
+            {{ t('settings.updates.changelog.view') }}
           </NButton>
           <NButton
             size="small"
@@ -137,6 +171,12 @@ const checkPrimary = computed(() => canCheck.value && s.value?.state !== 'availa
 .body {
   display: grid;
   gap: var(--nw-sp-3);
+}
+
+.latest-val {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nw-sp-2);
 }
 
 .progress {

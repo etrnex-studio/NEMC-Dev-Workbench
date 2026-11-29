@@ -212,8 +212,8 @@ renderer/src/
 │  ├─ index.ts            vue-i18n 实例；MACHINE_TRANSLATED 列表
 │  ├─ locales/            zh-CN（源语言）、en-US（机器翻译，未经人工复审），按功能分文件
 │  └─ *.test.ts           各语言键一致、无空文本、无保留字符；失败码与 MCP 工具都有对应文案
-├─ layouts/               AppShell、TitleBar、SideNav、PageLayout、QuitConfirmDialog；nav.ts 为侧栏数据，app-api.ts 为退出确认调用，use-account-menu.ts 为账号下拉，
-│                         use-update-notice.ts 为右下角的更新提示
+├─ layouts/               AppShell、TitleBar、SideNav、PageLayout、QuitConfirmDialog、UpdateChangelogDialog；nav.ts 为侧栏数据，app-api.ts 为退出确认与外链调用，changelog-markdown.ts 为更新日志渲染，use-account-menu.ts 为账号下拉，
+│                         use-update-notice.ts 为更新日志弹窗触发与后台下载完成提醒
 ├─ components/            在组件规范中登记过的共享组件
 │  ├─ base/               与业务无关：AppDialog、AsyncReveal、CardTitle、CollapsibleCard、EmptyState、FilterChip、HelpTip、
 │  │                      InfoRows + InfoRow、LoadingSkeleton、MarqueeText、OptionCard、PageHeader、StatCard、TranslationNotice、

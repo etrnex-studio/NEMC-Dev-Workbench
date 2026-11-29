@@ -65,9 +65,9 @@
 - 应用内更新由 electron-updater 完成（主进程 `modules/updater`，界面在 设置 › 关于 的“软件更新”）：
   - 打包时按 `publish` 写入 `app-update.yml`，应用据此读取最新 Release 的 `latest.yml`。发现新版本后由用户点“下载更新”（有 `.blockmap` 时只下载差异部分），下载完成后点“重启并更新”静默安装并重新启动；不点时在退出应用时安装。
   - `electron-builder.yml` 设置了 `win.verifyUpdateCodeSignature: false`，`app-update.yml` 中没有 `publisherName`，下载的安装程序不做签名校验。应用自己下载的安装程序不带网页下载的标记（Mark of the Web），安装更新时不会出现 SmartScreen 的提示，只有第一次从网页下载安装时会出现。
-  - 启动约 10 秒后检查一次（设置项 `updates.autoCheck`，默认开启，可在“软件更新”中关闭），发现新版本时主窗口右下角提示一次（每个版本一次）；也可以手动检查。只在打包后的 Windows 版中可用；开发模式与其他系统显示“不可用”及原因。
+  - 启动约 10 秒后检查一次（设置项 `updates.autoCheck`，默认开启，可在“软件更新”中关闭），发现新版本时在主界面直接弹出更新日志窗口（标注稳定版或 Alpha / Beta / RC 测试版，按 Markdown 渲染发布说明，可立即更新、稍后提醒或跳过此版本；也可以在 设置 › 关于 手动检查或重新查看）；后台下载完成后右下角提示重启安装。只在打包后的 Windows 版中可用；开发模式与其他系统显示“不可用”及原因。
   - 检查需要仓库与 Release 公开。仓库私有、网络不通或发布页不可访问时，界面显示“无法检查更新”，只写日志，不弹对话框。
-  - 只有已发布的 Release 会被检查到（草稿不会）。当前版本不是预发布版本时，不会收到预发布版本（electron-updater 的 `allowPrerelease` 默认行为）。
+  - 只有已发布的 Release 会被检查到（草稿不会）。是否接收预发布版本由设置项 `updates.prerelease` 控制（默认关闭，只检查正式稳定版；开启后接收 Alpha / Beta / RC 等预发布版本，主进程显式覆写 `electron-updater` 的 `allowPrerelease`）。
 - 本地打包用 `dist:win` 或 `dist:dir`（都不上传）；只有发布流程运行 `dist:release`。
 - 其他系统上应用仍应能启动和浏览：Windows 专有的功能（MC Studio、开发包、MCDK、Tracy 等）按“没有找到”的状态显示，不另写其他系统的实现。
 - `appId` 为 `land.eternia.etrnex-studio.nemc-dev-workbench`（`apps/desktop/electron-builder.yml`，与主进程的 AppUserModelID 一致）。它决定安装程序能否覆盖升级，第一个公开安装包之后不再修改。

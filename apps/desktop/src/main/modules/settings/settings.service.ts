@@ -1,10 +1,14 @@
-import type { AppSettings, Locale } from '../../../shared/dto/settings'
+import type { AppSettings, Locale, UpdateSettings } from '../../../shared/dto/settings'
 import type { JsonStore } from '../../infra/json-store'
+
+type SettingsUpdate = Omit<Partial<AppSettings>, 'updates'> & {
+  updates?: Partial<UpdateSettings>
+}
 
 export interface SettingsService {
   get(): Promise<AppSettings>
   /** 主进程内部可以改任意字段；界面能改哪些由 IPC 的 schema 限制。 */
-  update(patch: Partial<AppSettings>): Promise<AppSettings>
+  update(patch: SettingsUpdate): Promise<AppSettings>
 }
 
 export interface SettingsDeps {
@@ -29,7 +33,7 @@ export function defaultSettings(systemLocale: string): AppSettings {
     pythonPath: null,
     storageRoot: null,
     projectStorage: {},
-    updates: { autoCheck: true }
+    updates: { autoCheck: true, prerelease: false }
   }
 }
 
@@ -39,7 +43,9 @@ export function createSettingsService({ store, changed }: SettingsDeps): Setting
   return {
     get,
     async update(patch) {
-      const next = { ...(await get()), ...patch }
+      const prev = await get()
+      const updates = patch.updates ? { ...prev.updates, ...patch.updates } : prev.updates
+      const next: AppSettings = { ...prev, ...patch, updates }
       await store.write(next)
       cache = next
       changed?.(next)

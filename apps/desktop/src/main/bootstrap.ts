@@ -96,6 +96,7 @@ function createUpdater(settings: SettingsService, logger: Logger, publish: Publi
   return createUpdaterModule({
     backend: unsupported ? { unsupported } : { port: createAppUpdater(logger) },
     autoCheck: async () => (await settings.get()).updates.autoCheck,
+    allowPrerelease: async () => (await settings.get()).updates.prerelease,
     changed: (status) => publish('updater:changed', status),
     schedule: (task, ms) => void setTimeout(task, ms),
     logger
