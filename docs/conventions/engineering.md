@@ -1,6 +1,6 @@
 # 工程规范
 
-> 状态：生效 · 更新：2026-11-27
+> 状态：生效 · 更新：2026-11-30
 
 ## 1. 语言
 
@@ -162,6 +162,21 @@
 - 长列表使用虚拟滚动。
 - 页面只能使用[组件规范](../ui/design-system.md)中登记的元素。
 - 显示当前账号数据的页面按 `accountKey`（`session.view.activeId`）监听：切换账号时先清空（`useLoader().reset()`）再读取；绑定某个组件、活动等 ID 的子页面不用自己处理，由外壳换回列表页。自己维护异步结果的组合式函数与 store 按代丢弃切换前的响应。规则见[架构总览 §2.1](../architecture/overview.md#21-切换账号)。
+
+### 实时刷新与响应性
+
+- 折叠面板与动态内容不得依赖 Naive UI 编译为静态插槽（`_: 1`）的容器（`NCollapseTransition`、`NCollapse`、`NCollapseItem`）：展开/收起统一使用 Vue 原生 `<Transition name="nw-collapse" v-bind="collapseTransition">`（`renderer/src/lib/collapse-transition.ts`）配合 `v-if`，保证展开期间内部控件与状态随数据实时更新。
+- 主进程的所有写操作（包括经 MCP 触发的写操作）完成后必须广播对应的变更事件（如 `testing:changed`、`projects:changed`、`mcdk:options-changed`、`settings:changed`），渲染进程相关视图与卡片在订阅后静默刷新并在 `onBeforeUnmount` 中退订，避免只在当前点击分支手动更新。
+- 跨视图共享的渲染进程缓存（如 `item-briefs` store、`use-platform-info`、列表计数、`badges` store）在写操作完成后必须显式失效或刷新；被 `<KeepAlive>` 缓存的页面在 `onActivated` 中同步路由查询参数并重新拉取。
+- 需要随 `props` 或界面语言变化的局部状态使用 `computed` 或配合 `watch` 同步，不在 `setup` 中用 `ref(props.x)` 拍一次性静态快照。
+
+### 性能与主线程非阻塞
+
+- 彼此独立的 HTTP / IPC 读取用 `Promise.all` 并发执行，按 ID 逐项查询的批处理使用有界并发（如 4–6 并发），不写串行 `for ... await` 瀑布流。
+- 本地页面（如项目列表、项目详情）只读本地状态与缓存凭据，不在渲染路径中触发远端 OAuth 刷新等阻塞性网络请求；系统加密机密（`safeStorage`）首次解密后写入内存缓存，避免重复调用 DPAPI。
+- 公共读缓存层（`read-cache`）只在结果写入缓存或被并发合并共享时做防御性 `structuredClone`，单次未缓存 GET 直接返回结果；IPC 请求脱代理（`plain()`）对不含 Vue 代理的普通对象直接透传。
+- 图片尺寸与 MP4 元数据校验优先解析文件头或按盒头步进（跳过 `mdat` 负荷），避免在主进程全量解码大图或线性扫描大视频；`Buffer` 转 `Uint8Array` 使用零拷贝视图（`new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)`）。
+- 流式下载与高频推送对进度回调做时间节流（例如 100ms 一次并在完成时补发终值）并附带超时或 `AbortSignal`；`Promise.race` 超时包装必须在 `finally` 中 `clearTimeout`；数据聚合与日志追加避免在循环中用 `[...arr, item]` 或重复 `concat` 产生 $O(N^2)$ 拷贝。
 
 ### 本地化
 
