@@ -287,19 +287,19 @@ def run_pylint(config, scans, lint):
             files[at] = to_fs(path)
     stub_dir = to_fs(config['stubs'])
     roots = [to_fs(root) for root in config['roots']]
-    sys.path[0:0] = roots + prepare_stubs(stub_dir, lint['fixes'])
     index = dict((norm(path), at) for at, path in files.items())
     reporter = make_reporter(index, len(files))
+    # 先加载全部内置插件与依赖，再追加项目与存根目录到 sys.path 末尾，防止被项目同名文件劫持
     linter = pylint_lint.PyLinter(reporter=reporter)
     linter.load_default_plugins()
     linter.disable('I')
     linter.error_mode()
     for msg_id in lint['disable']:
         linter.disable(msg_id)
+    sys.path.extend(prepare_stubs(stub_dir, lint['fixes']) + roots)
     targets = [files[at] for at in sorted(files)]
     if targets:
-        with pylint_lint.fix_import_path(targets):
-            linter.check(targets)
+        linter.check(targets)
     progress(len(files), len(files))
     extra = unresolvable_messages(files, scans, lint['fixes']['unresolvable'])
     return reporter.messages + extra

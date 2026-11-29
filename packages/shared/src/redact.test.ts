@@ -18,6 +18,13 @@ describe('redactText', () => {
       `{"token":"${REDACTED}","sign":"${REDACTED}","name":"ok"}`
     )
     expect(redactText('Authorization=abc&file=1')).toBe(`Authorization=${REDACTED}&file=1`)
+    expect(redactText('Authorization: Bearer secret_jwt_token_123')).toBe(
+      `Authorization: ${REDACTED}`
+    )
+    expect(redactText('Basic dXNlcjpwYXNz==')).toBe(`Basic ${REDACTED}`)
+    expect(redactText('token leak gho_1234567890abcdef and github_pat_abc_XYZ')).toBe(
+      `token leak ${REDACTED} and ${REDACTED}`
+    )
   })
 })
 

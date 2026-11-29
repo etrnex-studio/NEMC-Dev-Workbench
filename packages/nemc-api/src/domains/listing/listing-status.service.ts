@@ -1,5 +1,5 @@
 import { fail, isOk, ok, type Result } from '@workbench/shared'
-import type { ApprovalRegistry } from '../../approval/approval'
+import type { ReviewApproval } from '../../approval/approval'
 import type { HttpMethod } from '../../endpoints/endpoint'
 import {
   applyUrgent,
@@ -16,6 +16,7 @@ import {
 } from '../../endpoints/endpoints.gen'
 import { asRecord, readFlag, readNumber } from '../../mapping/read'
 import type { Transport } from '../../transport/transport'
+import { withApproval } from '../resources/review-approval'
 import {
   applyReviewBody,
   exemptWeakOfflineBody,
@@ -41,23 +42,32 @@ import type {
 
 const CATEGORY = 'pe'
 
-/** 改变审核与售卖状态的写操作；审核类请求逐次签发审批凭证（platform-safety.md §1）。 */
+/** 改变审核与售卖状态的写操作；审核与删除请求必须附带外部签发的一次性审批凭证（platform-safety.md §1）。 */
 export interface ListingStatusService {
-  applyReview(id: string, input: ListingReviewInput): Promise<Result<QueueCheck>>
-  cancelReview(id: string): Promise<Result<null>>
+  applyReview(
+    id: string,
+    input: ListingReviewInput,
+    approval?: ReviewApproval
+  ): Promise<Result<QueueCheck>>
+  cancelReview(id: string, approval?: ReviewApproval): Promise<Result<null>>
   /** skipCheck 为免机审自测；机审自测可能要求先确认排队。 */
   selfTest(
     id: string,
-    options: { skipCheck: boolean; confirmQueue: boolean }
+    options: { skipCheck: boolean; confirmQueue: boolean },
+    approval?: ReviewApproval
   ): Promise<Result<QueueCheck>>
-  cancelSelfTest(id: string): Promise<Result<null>>
-  urgent(id: string, reason: string): Promise<Result<null>>
+  cancelSelfTest(id: string, approval?: ReviewApproval): Promise<Result<null>>
+  urgent(id: string, reason: string, approval?: ReviewApproval): Promise<Result<null>>
   /** 上架、定时上架与确认弱下架共用 online 接口。 */
-  online(id: string, input: OnlineInput): Promise<Result<OnlineOutcome>>
-  cancelSchedule(id: string): Promise<Result<null>>
-  exemptWeakOffline(id: string, reason: string, syncPc: boolean): Promise<Result<null>>
-  remove(id: string): Promise<Result<null>>
-  perfExempt(id: string, reason: string): Promise<Result<null>>
+  online(id: string, input: OnlineInput, approval?: ReviewApproval): Promise<Result<OnlineOutcome>>
+  cancelSchedule(id: string, approval?: ReviewApproval): Promise<Result<null>>
+  exemptWeakOffline(
+    id: string,
+    input: { reason: string; syncPc: boolean },
+    approval?: ReviewApproval
+  ): Promise<Result<null>>
+  remove(id: string, approval?: ReviewApproval): Promise<Result<null>>
+  perfExempt(id: string, reason: string, approval?: ReviewApproval): Promise<Result<null>>
 }
 
 /** 不涉及审核状态的写操作。 */
@@ -92,70 +102,68 @@ function toOnlineOutcome(result: Result<unknown>): Result<OnlineOutcome> {
 
 interface ReviewCall {
   readonly method: HttpMethod
-  readonly id: string
-  readonly action: string
   readonly path: string
   readonly body?: unknown
+  readonly approval?: ReviewApproval
 }
 
-function reviewSender(transport: Transport, approvals: ApprovalRegistry | undefined) {
-  return async (call: ReviewCall): Promise<Result<unknown>> => {
-    if (!approvals) return fail('invalid', '审核类操作缺少有效的审批凭证，请求未发出')
-    const target = { channel: CATEGORY, itemId: call.id, action: call.action }
-    return transport.request({
+function reviewSender(transport: Transport) {
+  return (call: ReviewCall): Promise<Result<unknown>> =>
+    transport.request({
       method: call.method,
       path: call.path,
       body: call.body,
-      approval: { token: approvals.issue(target), target }
+      ...withApproval(call.approval)
     })
-  }
 }
 
 type Send = ReturnType<typeof reviewSender>
 
-const statusPath = (id: string, action: string): ReviewCall => ({
+const statusPath = (id: string, action: string): Pick<ReviewCall, 'method' | 'path'> => ({
   method: 'PUT',
-  id,
-  action,
   path: changeItemStatus.path(CATEGORY, id, action)
 })
 
 function reviewActions(send: Send) {
-  const status = (id: string, action: string, body?: unknown) =>
-    send({ ...statusPath(id, action), body })
   return {
-    applyReview: async (id: string, input: ListingReviewInput) =>
-      toQueueCheck(await status(id, 'apply_review', applyReviewBody(input))),
-    cancelReview: async (id: string) => toNull(await status(id, 'cancel_review', {})),
-    selfTest: async (id: string, options: { skipCheck: boolean; confirmQueue: boolean }) =>
+    applyReview: async (id: string, input: ListingReviewInput, approval?: ReviewApproval) =>
       toQueueCheck(
-        await status(
-          id,
-          'self-test-apply',
-          options.skipCheck
-            ? { self_test_pass_check: true }
-            : { self_test_pass_check: false, is_check_apply: options.confirmQueue }
-        )
+        await send({ ...statusPath(id, 'apply_review'), body: applyReviewBody(input), approval })
       ),
-    cancelSelfTest: async (id: string) => toNull(await status(id, 'cancel_self_test')),
-    urgent: async (id: string, reason: string) =>
-      toNull(
+    cancelReview: async (id: string, approval?: ReviewApproval) =>
+      toNull(await send({ ...statusPath(id, 'cancel_review'), body: {}, approval })),
+    selfTest: async (
+      id: string,
+      options: { skipCheck: boolean; confirmQueue: boolean },
+      approval?: ReviewApproval
+    ) =>
+      toQueueCheck(
         await send({
-          method: 'POST',
-          id,
-          action: 'urgent-admin',
-          path: applyUrgent.path(CATEGORY, id),
-          body: { reason }
+          ...statusPath(id, 'self-test-apply'),
+          body: options.skipCheck
+            ? { self_test_pass_check: true }
+            : { self_test_pass_check: false, is_check_apply: options.confirmQueue },
+          approval
         })
       ),
-    perfExempt: async (id: string, reason: string) =>
+    cancelSelfTest: async (id: string, approval?: ReviewApproval) =>
+      toNull(await send({ ...statusPath(id, 'cancel_self_test'), approval })),
+    urgent: async (id: string, reason: string, approval?: ReviewApproval) =>
       toNull(
         await send({
           method: 'POST',
-          id,
-          action: 'apply-exempt-perf-review',
+          path: applyUrgent.path(CATEGORY, id),
+          body: { reason },
+          approval
+        })
+      ),
+    perfExempt: async (id: string, reason: string, approval?: ReviewApproval) =>
+      toNull(
+        await send({
+          method: 'POST',
           path: itemPerfReviewPassApply.path(),
-          body: { category: CATEGORY, item_id: id, reason }
+          body: { category: CATEGORY, item_id: id, reason },
+          approval
         })
       )
   }
@@ -163,36 +171,38 @@ function reviewActions(send: Send) {
 
 function saleActions(send: Send) {
   return {
-    online: async (id: string, input: OnlineInput) => {
+    online: async (id: string, input: OnlineInput, approval?: ReviewApproval) => {
       const { action, body } = onlineRequest(input)
-      return toOnlineOutcome(await send({ ...statusPath(id, action), body }))
+      return toOnlineOutcome(await send({ ...statusPath(id, action), body, approval }))
     },
-    cancelSchedule: async (id: string) =>
+    cancelSchedule: async (id: string, approval?: ReviewApproval) =>
       toNull(
-        await send({ ...statusPath(id, 'appoint_online'), body: { appoint_online_time: null } })
+        await send({
+          ...statusPath(id, 'appoint_online'),
+          body: { appoint_online_time: null },
+          approval
+        })
       ),
-    exemptWeakOffline: async (id: string, reason: string, syncPc: boolean) =>
+    exemptWeakOffline: async (
+      id: string,
+      input: { reason: string; syncPc: boolean },
+      approval?: ReviewApproval
+    ) =>
       toNull(
         await send({
           method: 'PUT',
-          id,
-          action: 'exempt_review',
           path: putExemptReview.path(id, CATEGORY),
-          body: exemptWeakOfflineBody(reason, syncPc)
+          body: exemptWeakOfflineBody(input.reason, input.syncPc),
+          approval
         })
       ),
-    remove: async (id: string) =>
-      toNull(
-        await send({ method: 'DELETE', id, action: 'delete', path: deleteItem.path(CATEGORY, id) })
-      )
+    remove: async (id: string, approval?: ReviewApproval) =>
+      toNull(await send({ method: 'DELETE', path: deleteItem.path(CATEGORY, id), approval }))
   }
 }
 
-export function createListingStatusService(
-  transport: Transport,
-  approvals?: ApprovalRegistry
-): ListingStatusService {
-  const send = reviewSender(transport, approvals)
+export function createListingStatusService(transport: Transport): ListingStatusService {
+  const send = reviewSender(transport)
   return { ...reviewActions(send), ...saleActions(send) }
 }
 

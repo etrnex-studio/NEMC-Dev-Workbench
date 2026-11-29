@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineRoute, type AnyRoute } from '../../../ipc/router'
+import { approve } from '../webapp.approve'
 import type { WebappContext } from '../webapp.context'
 import { saveItem } from './editor.save'
 import {
@@ -117,7 +118,9 @@ function writeRoutes(ctx: WebappContext, uploads: EditorUploads): AnyRoute[] {
       channel: 'editor:apply-review',
       schema: applyReviewSchema,
       handle: ({ itemId, ...input }) =>
-        ctx.gate.write('changeItemStatus', (client) => client.editor.applyReview(itemId, input))
+        ctx.gate.write('changeItemStatus', (client) =>
+          client.editor.applyReview(itemId, input, approve(ctx, itemId, 'apply_review'))
+        )
     })
   ]
 }

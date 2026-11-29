@@ -9,5 +9,5 @@ export type { McpDeps } from './mcp.ports'
 
 export function createMcpModule(deps: McpDeps) {
   const service = createMcpService(deps)
-  return { service, routes: mcpRoutes(service), start: service.start }
+  return { service, routes: mcpRoutes(service), start: service.start, stop: service.stop }
 }

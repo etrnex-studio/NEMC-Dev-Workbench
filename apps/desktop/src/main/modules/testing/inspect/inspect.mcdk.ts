@@ -1,6 +1,7 @@
 /** 运行中实例的离箱 MCDK 工具调用与游戏窗口截图封装。 */
-import { readFile, stat } from 'node:fs/promises'
-import { extname } from 'node:path'
+import { readFile, realpath, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { extname, isAbsolute, relative } from 'node:path'
 import { fail, isOk, mapOk, ok, type Result } from '@workbench/shared'
 import type { McdkToolCallResult, McdkToolImage } from '../../../../shared/dto/logs'
 import type { TestingCtx } from '../testing.ctx'
@@ -47,9 +48,24 @@ function findImagePath(value: unknown): string | null {
   return obj['data'] ? findImagePath(obj['data']) : null
 }
 
-async function readImageFile(filePath: string): Promise<McdkToolImage | null> {
+async function isWithinRoots(filePath: string, roots: readonly string[]): Promise<boolean> {
+  const realFile = await realpath(filePath).catch(() => null)
+  if (!realFile) return false
+  for (const root of roots) {
+    const realRoot = await realpath(root).catch(() => null)
+    if (!realRoot) continue
+    const rel = relative(realRoot, realFile)
+    if (rel && !rel.startsWith('..') && !isAbsolute(rel)) return true
+  }
+  return false
+}
+
+async function readImageFile(
+  filePath: string,
+  allowedRoots: readonly string[]
+): Promise<McdkToolImage | null> {
   const mimeType = IMAGE_MIMES[extname(filePath).toLowerCase()]
-  if (!mimeType) return null
+  if (!mimeType || !(await isWithinRoots(filePath, allowedRoots))) return null
   try {
     const info = await stat(filePath)
     if (!info.isFile() || info.size === 0 || info.size > MAX_IMAGE_BYTES) return null
@@ -79,18 +95,25 @@ export async function callMcdkTool(
   }))
 }
 
-/** 截取游戏窗口画面：封装 capture_game_window，优先取 MCDK 返回的图片块，否则读取输出路径的图片文件。 */
+/** 截取游戏窗口画面：封装 capture_game_window，优先取 MCDK 返回的图片块，否则只读取工作区或临时目录下的截图文件。 */
 export async function captureScreenshot(
   ctx: TestingCtx,
   input: { sourceId: string; args: Record<string, unknown> }
 ): Promise<Result<McdkToolCallResult>> {
+  const live = await liveTarget(ctx, input.sourceId)
+  if (!isOk(live)) return live
+  // 禁止外部通过参数覆写截图输出路径到工作区以外的位置
+  const safeArgs = Object.fromEntries(
+    Object.entries(input.args).filter(([key]) => !(PATH_KEYS as readonly string[]).includes(key))
+  )
   const called = await callMcdkTool(ctx, {
     sourceId: input.sourceId,
     tool: 'capture_game_window',
-    args: input.args
+    args: safeArgs
   })
   if (!isOk(called) || !called.value.ok || called.value.images.length > 0) return called
   const path = findImagePath(called.value.structured) ?? findImagePath(parseJson(called.value.text))
-  const image = path ? await readImageFile(path) : null
+  const allowedRoots = [live.value.target.project, tmpdir()]
+  const image = path ? await readImageFile(path, allowedRoots) : null
   return ok(image ? { ...called.value, images: [image] } : called.value)
 }

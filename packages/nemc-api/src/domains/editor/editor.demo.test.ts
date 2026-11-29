@@ -36,7 +36,9 @@ function client() {
       return new Response(JSON.stringify(reply.body), { status: 200 })
     }
   })
-  return { editor: createEditorService(transport, approvals), bare: createEditorService(transport) }
+  const issue = (itemId: string, action: string) =>
+    approvals.issue({ channel: 'pe', itemId, action })
+  return { editor: createEditorService(transport), issue }
 }
 
 function value<T>(result: Result<T>): T {
@@ -130,8 +132,8 @@ describe('编辑页演示', () => {
     expect(value(await editor.save(null, lobby, true)).needCheckApply).toBe(false)
   })
 
-  it('攻略即时增删；提审需要审批登记处，排队确认后重发', async () => {
-    const { editor, bare } = client()
+  it('攻略即时增删；提审需要外部审批凭证，排队确认后重发', async () => {
+    const { editor, issue } = client()
     const id = '100000000101'
     const created = value(
       await editor.saveGuide(id, { id: null, title: '进阶', contentHtml: '<p>x</p>' })
@@ -139,10 +141,14 @@ describe('编辑页演示', () => {
     expect(value(await editor.guide(id, created.guideId)).title).toBe('进阶')
     value(await editor.removeGuide(id, created.guideId))
     const review = { text: '', conflict: null, checkApply: false }
-    expect(await bare.applyReview(id, review)).toMatchObject({ kind: 'invalid' })
-    expect(value(await editor.applyReview(id, review)).needCheckApply).toBe(true)
+    expect(await editor.applyReview(id, review)).toMatchObject({ kind: 'invalid' })
+    expect(
+      value(await editor.applyReview(id, review, issue(id, 'apply_review'))).needCheckApply
+    ).toBe(true)
     const done = { ...review, checkApply: true }
-    expect(value(await editor.applyReview(id, done)).needCheckApply).toBe(false)
+    expect(
+      value(await editor.applyReview(id, done, issue(id, 'apply_review'))).needCheckApply
+    ).toBe(false)
     expect(value(await editor.detail(id)).status).toBe('reviewing')
   })
 })

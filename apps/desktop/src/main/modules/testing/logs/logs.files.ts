@@ -62,9 +62,22 @@ export async function openLogWriter(dir: string, startedAt: number): Promise<Log
   const stream: WriteStream = createWriteStream(join(dir, `${stampOf(startedAt)}.log`), {
     flags: 'a'
   })
+  let broken = false
+  stream.on('error', () => {
+    broken = true
+  })
   return {
-    write: (lines) => void stream.write(lines.map((l) => `${l.text}\n`).join('')),
-    close: () => new Promise((resolve) => stream.end(resolve))
+    write: (lines) => {
+      if (broken || stream.writableEnded || stream.destroyed) return
+      stream.write(lines.map((l) => `${l.text}\n`).join(''))
+    },
+    close: () =>
+      broken || stream.writableEnded || stream.destroyed
+        ? Promise.resolve()
+        : new Promise((resolve) => {
+            stream.once('error', () => resolve())
+            stream.end(resolve)
+          })
   }
 }
 

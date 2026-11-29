@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineRoute, type AnyRoute } from '../../../ipc/router'
+import { approve } from '../webapp.approve'
 import type { WebappContext } from '../webapp.context'
 import { loadBriefs, loadCounts } from './listing.briefs'
 import { detailView, pickAttachment } from './listing.detail'
@@ -110,34 +111,49 @@ function reviewRoutes(ctx: WebappContext): AnyRoute[] {
       channel: 'listing:apply-review',
       schema: applyReviewSchema,
       handle: ({ id, input }) =>
-        gate.write('changeItemStatus', (c) => c.listing.applyReview(id, input))
+        gate.write('changeItemStatus', (c) =>
+          c.listing.applyReview(id, input, approve(ctx, id, 'apply_review'))
+        )
     }),
     defineRoute({
       channel: 'listing:cancel-review',
       schema: idSchema,
-      handle: ({ id }) => gate.write('changeItemStatus', (c) => c.listing.cancelReview(id))
+      handle: ({ id }) =>
+        gate.write('changeItemStatus', (c) =>
+          c.listing.cancelReview(id, approve(ctx, id, 'cancel_review'))
+        )
     }),
     defineRoute({
       channel: 'listing:self-test',
       schema: selfTestSchema,
       handle: ({ id, ...options }) =>
-        gate.write('changeItemStatus', (c) => c.listing.selfTest(id, options))
+        gate.write('changeItemStatus', (c) =>
+          c.listing.selfTest(id, options, approve(ctx, id, 'self-test-apply'))
+        )
     }),
     defineRoute({
       channel: 'listing:cancel-self-test',
       schema: idSchema,
-      handle: ({ id }) => gate.write('changeItemStatus', (c) => c.listing.cancelSelfTest(id))
+      handle: ({ id }) =>
+        gate.write('changeItemStatus', (c) =>
+          c.listing.cancelSelfTest(id, approve(ctx, id, 'cancel_self_test'))
+        )
     }),
     defineRoute({
       channel: 'listing:urgent',
       schema: reasonSchema,
-      handle: ({ id, reason }) => gate.write('applyUrgent', (c) => c.listing.urgent(id, reason))
+      handle: ({ id, reason }) =>
+        gate.write('applyUrgent', (c) =>
+          c.listing.urgent(id, reason, approve(ctx, id, 'urgent-admin'))
+        )
     }),
     defineRoute({
       channel: 'listing:perf-exempt',
       schema: reasonSchema,
       handle: ({ id, reason }) =>
-        gate.write('itemPerfReviewPassApply', (c) => c.listing.perfExempt(id, reason))
+        gate.write('itemPerfReviewPassApply', (c) =>
+          c.listing.perfExempt(id, reason, approve(ctx, id, 'apply-exempt-perf-review'))
+        )
     })
   ]
 }
@@ -148,23 +164,36 @@ function saleRoutes(ctx: WebappContext): AnyRoute[] {
     defineRoute({
       channel: 'listing:online',
       schema: onlineSchema,
-      handle: ({ id, input }) => gate.write('changeItemStatus', (c) => c.listing.online(id, input))
+      handle: ({ id, input }) =>
+        gate.write('changeItemStatus', (c) =>
+          c.listing.online(
+            id,
+            input,
+            approve(ctx, id, input.at === null ? 'online' : 'appoint_online')
+          )
+        )
     }),
     defineRoute({
       channel: 'listing:cancel-schedule',
       schema: idSchema,
-      handle: ({ id }) => gate.write('changeItemStatus', (c) => c.listing.cancelSchedule(id))
+      handle: ({ id }) =>
+        gate.write('changeItemStatus', (c) =>
+          c.listing.cancelSchedule(id, approve(ctx, id, 'appoint_online'))
+        )
     }),
     defineRoute({
       channel: 'listing:exempt-weak-offline',
       schema: exemptWeakOfflineSchema,
       handle: ({ id, reason, syncPc }) =>
-        gate.write('putExemptReview', (c) => c.listing.exemptWeakOffline(id, reason, syncPc))
+        gate.write('putExemptReview', (c) =>
+          c.listing.exemptWeakOffline(id, { reason, syncPc }, approve(ctx, id, 'exempt_review'))
+        )
     }),
     defineRoute({
       channel: 'listing:delete',
       schema: idSchema,
-      handle: ({ id }) => gate.write('deleteItem', (c) => c.listing.remove(id))
+      handle: ({ id }) =>
+        gate.write('deleteItem', (c) => c.listing.remove(id, approve(ctx, id, 'delete')))
     }),
     defineRoute({
       channel: 'listing:change-price',

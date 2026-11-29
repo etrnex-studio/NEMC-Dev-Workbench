@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, rename, rm } from 'node:fs/promises'
-import { basename, extname, join } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import {
   detectProject,
   safeDirName,
@@ -73,6 +73,15 @@ async function contentRoot(dest: string): Promise<string> {
   return only && (await isDirectory(join(dest, only))) ? join(dest, only) : dest
 }
 
+function safeNestedDest(root: string, name: string): string | null {
+  const stem = basename(name, extname(name))
+  if (!stem || stem === '.' || stem === '..' || /[\\/]/.test(stem)) return null
+  const target = resolve(root, stem)
+  const rel = relative(resolve(root), target)
+  if (!rel || rel === '..' || rel.startsWith('..') || isAbsolute(rel)) return null
+  return target
+}
+
 /** 解压；内容目录中的 .mcpack / .mcworld（.mcaddon 里的包）再各解压一层，合计不超过同一份额度。 */
 async function unpack(file: string, dest: string): Promise<Result<string>> {
   const budget = zipBudget()
@@ -81,11 +90,11 @@ async function unpack(file: string, dest: string): Promise<Result<string>> {
   const root = await contentRoot(dest)
   for (const name of await readdir(root)) {
     if (!NESTED.test(name) || (await isDirectory(join(root, name)))) continue
-    const inner = await extractZip(
-      join(root, name),
-      join(root, basename(name, extname(name))),
-      budget
-    )
+    const target = safeNestedDest(root, name)
+    if (!target) {
+      return fail('invalid', `嵌套压缩包名称无效：${name}`, { code: 'bad_archive' })
+    }
+    const inner = await extractZip(join(root, name), target, budget)
     if (!isOk(inner)) return inner
     await rm(join(root, name), { force: true })
   }

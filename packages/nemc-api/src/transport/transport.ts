@@ -87,14 +87,23 @@ function resolveTarget(
   return ok({ url, segments })
 }
 
-// 少数动作的组件 ID 不在路径里，而在请求体的 item_id 中（例如单次性能免审）
-function bodyItemId(body: unknown): string {
-  if (typeof body !== 'object' || body === null || !('item_id' in body)) return ''
-  const id = (body as { item_id: unknown }).item_id
-  return typeof id === 'string' || typeof id === 'number' ? String(id) : ''
+const KNOWN_CHANNELS = new Set(['pe', 'pc', 'pe_persona'])
+
+// 少数动作的组件 ID / 渠道不在路径里，而在请求体中（例如单次性能免审）
+function bodyField(body: unknown, key: string): string {
+  if (typeof body !== 'object' || body === null || !(key in body)) return ''
+  const value = (body as Record<string, unknown>)[key]
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 }
 
-/** 审核类路径必须带凭证，且凭证的组件 ID 与动作要与路径（或请求体的 item_id）一致。 */
+function channelMatches(channel: string, segments: readonly string[], body: unknown): boolean {
+  const inBody = bodyField(body, 'category')
+  if (inBody) return inBody === channel
+  const inPath = segments.find((seg) => KNOWN_CHANNELS.has(seg))
+  return inPath ? inPath === channel : true
+}
+
+/** 审核类路径必须带凭证，且凭证的渠道、组件 ID 与动作要与请求一致。 */
 function approvalAccepted(
   options: RequestOptions,
   segments: readonly string[],
@@ -103,9 +112,14 @@ function approvalAccepted(
   const { approval, method } = options
   if (!approval) return false
   const actionMatches = method === 'DELETE' || segments.at(-1) === approval.target.action
-  const { itemId } = approval.target
-  const itemMatches = segments.includes(itemId) || bodyItemId(options.body) === itemId
-  return actionMatches && itemMatches && registry.consume(approval.token, approval.target)
+  const { itemId, channel } = approval.target
+  const itemMatches = segments.includes(itemId) || bodyField(options.body, 'item_id') === itemId
+  return (
+    actionMatches &&
+    itemMatches &&
+    channelMatches(channel, segments, options.body) &&
+    registry.consume(approval.token, approval.target)
+  )
 }
 
 async function parseResponse(response: Response): Promise<Result<unknown>> {

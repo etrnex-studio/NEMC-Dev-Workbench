@@ -65,14 +65,20 @@ function writeRoutes(ctx: WebappContext, page: LobbyPageService): AnyRoute[] {
       channel: 'lobby:remove',
       schema: goodsRemoveSchema,
       handle: ({ lobbyId, goodsIds }) =>
-        gate.write('handleDeleteGood', (c) => c.resources.lobby.remove(lobbyId, goodsIds))
+        gate.write('handleDeleteGood', (c) =>
+          c.resources.lobby.remove(lobbyId, goodsIds, approve(ctx, lobbyId, 'delete_good'))
+        )
     }),
     defineRoute({
       channel: 'lobby:save-window',
       schema: saveWindowSchema,
       handle: ({ lobbyId, edits, submit }) =>
         gate.write('postGoodsListByGameType', (c) =>
-          c.resources.lobby.saveShowWindow(lobbyId, edits, submit)
+          c.resources.lobby.saveShowWindow(
+            lobbyId,
+            { edits, submit },
+            submit ? approve(ctx, lobbyId, 'submit') : undefined
+          )
         )
     }),
     defineRoute({
@@ -80,7 +86,7 @@ function writeRoutes(ctx: WebappContext, page: LobbyPageService): AnyRoute[] {
       schema: scheduleWindowSchema,
       handle: ({ lobbyId, at }) =>
         gate.write('postGoodsListByGameType', (c) =>
-          c.resources.lobby.scheduleShowWindow(lobbyId, at)
+          c.resources.lobby.scheduleShowWindow(lobbyId, at, approve(ctx, lobbyId, 'appoint_submit'))
         )
     }),
     defineRoute({

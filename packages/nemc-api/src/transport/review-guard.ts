@@ -16,7 +16,9 @@ const REVIEW_ACTIONS = new Set([
   'apply-exempt-perf-review',
   'online',
   'appoint_online',
-  'remind'
+  'remind',
+  'delete_good',
+  'appoint_submit'
 ])
 
 // 段内编码的 / 与 \ 可能被服务端解码成分隔符，让实际命中的端点与这里看到的不同
@@ -43,9 +45,12 @@ export function pathSegments(url: URL): string[] | null {
   return segments
 }
 
-/** 判断请求是否属于 L3 动作：所有 DELETE，以及路径末段为审核动作的非 GET 请求。 */
+/** 判断请求是否属于 L3 动作：所有 DELETE，以及路径末段为审核/发布/删除动作的非 GET 请求。 */
 export function requiresApproval(method: HttpMethod, segments: readonly string[]): boolean {
   if (method === 'GET') return false
   if (method === 'DELETE') return true
-  return REVIEW_ACTIONS.has(segments.at(-1) ?? '')
+  const tail = segments.at(-1) ?? ''
+  if (REVIEW_ACTIONS.has(tail)) return true
+  // 联机大厅橱窗直接提交发布到客户端
+  return tail === 'submit' && segments.at(-2) === 'show-window'
 }

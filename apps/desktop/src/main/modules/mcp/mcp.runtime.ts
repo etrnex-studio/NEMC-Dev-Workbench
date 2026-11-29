@@ -7,6 +7,7 @@ import type { Logger } from '../../infra/logger'
 
 export interface McpRuntime {
   apply(target: { readonly enabled: boolean; readonly port: number }): Promise<void>
+  stop(): Promise<void>
   status(): Pick<McpOverview, 'state' | 'error'>
   clients(): readonly McpClientView[]
   /** 通知已连接的 Agent 重新读取工具列表。 */
@@ -72,6 +73,10 @@ export function createRuntime(deps: RuntimeDeps): McpRuntime {
   return {
     apply(target) {
       queue = queue.then(() => apply(target))
+      return queue
+    },
+    stop() {
+      queue = queue.then(() => stop())
       return queue
     },
     status: () => ({

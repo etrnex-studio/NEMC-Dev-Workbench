@@ -1,4 +1,4 @@
-import { mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -66,5 +66,12 @@ describe('createJsonStore', () => {
     })
     await Promise.all([store().update(flip), store().update(flip), store().update(flip)])
     expect(await store().read()).toEqual({ locale: 'en-US' })
+  })
+
+  it('读取遇到非 ENOENT 错误时向上抛出，不在 update 中误用默认值覆写', async () => {
+    // 把目标路径建成目录，触发 EISDIR 读取错误
+    await mkdir(join(dir, 'settings.json'))
+    await expect(store().read()).rejects.toThrow()
+    await expect(store().update(() => ({ locale: 'en-US' }))).rejects.toThrow()
   })
 })

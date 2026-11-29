@@ -1,5 +1,4 @@
 import { mapOk, type Result } from '@workbench/shared'
-import type { ApprovalRegistry } from '../../approval/approval'
 import {
   getCategory,
   getCommonConfig,
@@ -107,14 +106,11 @@ function createReads(transport: Transport) {
   }
 }
 
-/** approvals 须与 transport 使用同一个登记处，否则审核类请求会被拒绝、不会发出。 */
-export function createListingService(
-  transport: Transport,
-  approvals?: ApprovalRegistry
-): ListingService {
+/** 审核与删除类动作需要调用方传入一次性审批凭证，由传输层核对后才发出请求。 */
+export function createListingService(transport: Transport): ListingService {
   return {
     ...createReads(transport),
-    ...createListingStatusService(transport, approvals),
+    ...createListingStatusService(transport),
     ...createListingManageService(transport)
   }
 }
