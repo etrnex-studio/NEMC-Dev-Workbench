@@ -80,6 +80,14 @@ const zhCN = {
       active: '已连接',
       expired: '会话已过期',
       restricted: '账号受限'
+    },
+    quitConfirm: {
+      title: '仍有开发测试在运行',
+      message: '当前有 {n} 个开发测试正在运行。',
+      detail:
+        '可以先停止测试再退出，也可以直接退出（游戏进程会继续运行，下次打开工作台时会自动接回）。',
+      quitAnyway: '直接退出',
+      stopAndQuit: '停止测试并退出'
     }
   },
   session: {

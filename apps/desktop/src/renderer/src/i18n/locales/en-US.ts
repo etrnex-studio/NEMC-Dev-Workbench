@@ -78,6 +78,14 @@ const enUS: MessageSchema = {
       active: 'Connected',
       expired: 'Session expired',
       restricted: 'Restricted'
+    },
+    quitConfirm: {
+      title: 'Dev tests are still running',
+      message: '{n} dev test(s) are currently running.',
+      detail:
+        'You can stop all running tests before quitting, or quit directly and leave the game running (the workbench will re-attach next time).',
+      quitAnyway: 'Quit anyway',
+      stopAndQuit: 'Stop tests and quit'
     }
   },
   session: {

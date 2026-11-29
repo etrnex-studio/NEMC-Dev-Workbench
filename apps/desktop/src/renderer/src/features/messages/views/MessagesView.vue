@@ -56,7 +56,7 @@ const toContinue = (id: string) =>
         </NButton>
       </template>
     </PageHeader>
-    <NCard v-if="!accountKey">
+    <NCard v-if="session.ready && !accountKey">
       <EmptyState
         :title="t('community.signedOut.title')"
         :description="t('community.signedOut.desc')"
@@ -68,10 +68,10 @@ const toContinue = (id: string) =>
         </template>
       </EmptyState>
     </NCard>
-    <NCard v-else-if="nothing">
+    <NCard v-else-if="accountKey && nothing">
       <EmptyState :title="t('community.mail.nothing')" />
     </NCard>
-    <NCard v-else class="box" content-style="padding: 0">
+    <NCard v-else-if="accountKey" class="box" content-style="padding: 0">
       <div class="box__bar">
         <NTabs v-model:value="list.tab.value" type="line" size="small" class="box__tabs">
           <NTab v-for="tab in MAIL_TABS" :key="tab" :name="tab">

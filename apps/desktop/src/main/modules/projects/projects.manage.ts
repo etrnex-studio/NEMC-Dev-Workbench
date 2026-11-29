@@ -18,11 +18,11 @@ export async function removeEntry(index: IndexAccess, id: string): Promise<Resul
   return ok(null)
 }
 
-/** 只删除资源库内的项目：移到系统回收站；外部项目的文件不由工作台删除。 */
+/** 只删除资源库内的项目：移到系统回收站；外部项目的文件不由工作台删除。有测试运行时按 stopRunning 决定拒绝或先停止。 */
 export async function deleteProject(
   deps: ProjectsDeps,
   index: IndexAccess,
-  input: { id: string; confirmName: string; name: string }
+  input: { id: string; confirmName: string; name: string; stopRunning?: boolean }
 ): Promise<Result<null>> {
   const entry = findEntry(await index.read(), input.id)
   if (!isOk(entry)) return entry
@@ -33,7 +33,15 @@ export async function deleteProject(
   }
   if (input.confirmName !== input.name)
     return fail('invalid', '输入的项目名不一致', { code: 'confirm_mismatch' })
-  await deps.trash(entryPath(entry.value, index.dirs))
+  if (deps.testing?.hasRunning(input.id)) {
+    if (!input.stopRunning) {
+      return fail('invalid', '这个项目有测试正在运行，请先结束', { code: 'project_running' })
+    }
+    const stopped = await deps.testing.stopForProject(input.id)
+    if (!isOk(stopped)) return stopped
+  }
+  const trashed = await deps.trash(entryPath(entry.value, index.dirs))
+  if (!isOk(trashed)) return trashed
   return removeEntry(index, input.id)
 }
 

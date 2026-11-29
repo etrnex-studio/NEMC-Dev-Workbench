@@ -15,8 +15,10 @@ const props = withDefaults(
     /** 表单类弹窗传 false，避免点到遮罩时丢失输入。 */
     maskClosable?: boolean
     closable?: boolean
+    /** 打开时是否自动聚焦第一个可聚焦元素；纯阅读类弹窗传 false 避免误聚焦正文中的链接。 */
+    autoFocus?: boolean
   }>(),
-  { title: '', size: 'md', maskClosable: true, closable: true }
+  { title: '', size: 'md', maskClosable: true, closable: true, autoFocus: true }
 )
 const emit = defineEmits<{ close: [] }>()
 defineSlots<{ default(): unknown; action?(): unknown; 'header-extra'?(): unknown }>()
@@ -34,6 +36,7 @@ const WIDTH: Readonly<Record<DialogSize, number>> = { sm: 440, md: 600, lg: 760,
     :bordered="false"
     :closable="props.closable"
     :mask-closable="props.maskClosable"
+    :auto-focus="props.autoFocus"
     @update:show="(v: boolean) => !v && emit('close')"
   >
     <template v-if="$slots['header-extra']" #header-extra><slot name="header-extra" /></template>

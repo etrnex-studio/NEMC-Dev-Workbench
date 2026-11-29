@@ -66,6 +66,8 @@ export default {
   external_delete:
     'External projects can only be removed from the workbench; handle the files yourself',
   confirm_mismatch: 'The project name you entered does not match',
+  trash_failed:
+    'Could not move to the recycle bin: files may be in use by another program. Close it and try again.',
   plan_expired: 'The plan has expired. Choose again.',
   project_io: 'Writing the project files failed ({reason})',
   project_import_io: 'Moving into the resource library failed ({reason})',
@@ -135,6 +137,7 @@ export default {
   too_many_plugins: 'At most {limit} plugins can be declared',
   unknown_save: 'This test save was not found',
   duplicate_name: 'This project already has a test save named “{name}”',
+  map_save_readonly: 'Test saves of map projects cannot be edited',
   save_running: 'The game is running. Stop it first.',
   project_running: 'A test of this project is running. End it first.',
   tests_running: 'A test is running. End it first.',

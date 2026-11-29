@@ -12,6 +12,7 @@ export const useSessionStore = defineStore('session', () => {
   const view = ref<AccountsView | null>(null)
   const failure = ref<Failure | null>(null)
   const loginStage = ref<LoginStage>('idle')
+  const ready = computed(() => view.value !== null || failure.value !== null)
   const accounts = computed(() => view.value?.accounts ?? [])
   const active = computed(() => accounts.value.find((a) => a.id === view.value?.activeId) ?? null)
   let subscribed = false
@@ -55,6 +56,7 @@ export const useSessionStore = defineStore('session', () => {
   return {
     view,
     failure,
+    ready,
     loginStage,
     accounts,
     active,

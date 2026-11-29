@@ -45,26 +45,48 @@ export function useRequest() {
   return { run, failureText }
 }
 
+/** 自动加载的相同错误在提示显示期间只弹一次，避免同页多个卡片同时失败时刷屏。 */
+const LOADER_ERROR_DEDUP_MS = 3000
+const recentLoaderErrors = new Map<string, number>()
+
+function shouldShowLoaderError(text: string): boolean {
+  const now = Date.now()
+  const last = recentLoaderErrors.get(text)
+  if (last !== undefined && now - last < LOADER_ERROR_DEDUP_MS) return false
+  if (recentLoaderErrors.size > 20) recentLoaderErrors.clear()
+  recentLoaderErrors.set(text, now)
+  return true
+}
+
 /**
- * 列表与详情的加载状态；load 返回 false 表示失败（已提示）。
+ * 列表与详情的加载状态；load 返回 false 表示失败（未登录由页内占位承载不弹提示，其余失败短时去重后提示）。
  * 只采用最后一次 load 的结果：更早的响应与 reset（切换账号）之前发出的响应直接丢弃、不提示，
  * 它们的 load 跟随最后一次的结果。
  */
 export function useLoader<T>(call: () => Promise<Result<T>>) {
-  const { run } = useRequest()
+  const message = useMessage()
+  const { failureText } = useRequest()
   const data = shallowRef<T | null>(null) as Ref<T | null>
   const loading = ref(false)
   let generation = 0
   let latest: Promise<boolean> = Promise.resolve(false)
 
+  function notifyFailure(failure: Failure): void {
+    if (failure.code === 'signed_out') return
+    const text = failureText(failure)
+    if (text && shouldShowLoaderError(text)) message.error(text)
+  }
+
   async function fetch(current: number): Promise<boolean> {
     try {
       const result = await call()
       if (current !== generation) return await latest
-      const value = await run(async () => result)
-      if (value === undefined) return false
-      data.value = value
-      return true
+      if (isOk(result)) {
+        data.value = result.value
+        return true
+      }
+      notifyFailure(result)
+      return false
     } finally {
       if (current === generation) loading.value = false
     }

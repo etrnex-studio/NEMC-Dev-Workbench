@@ -83,24 +83,26 @@ export function useHome() {
     return rows ? rows.items.map((r) => toWork(r, briefs.get(r.id), t)) : null
   })
 
+  const accountKey = computed(() => session.view?.activeId ?? null)
+
   watch(
     () => recent.data.value?.items.map((r) => r.id) ?? [],
     (ids) => void briefs.ensure(ids)
   )
   watch(
-    () => session.view?.activeId ?? 'none',
-    () => {
+    accountKey,
+    (key) => {
       for (const loader of [square, news, counts, recent]) {
         loader.reset()
-        void loader.load()
+        if (key) void loader.load()
       }
+      // 有账号时顺带刷新提醒，与侧栏显示的一致
+      if (key) void badges.refresh()
     },
     { immediate: true }
   )
-  // 进入首页时顺带刷新提醒，与侧栏显示的一致
-  void badges.refresh()
 
-  return { square, news, stats, todos, counters, works }
+  return { accountKey, square, news, stats, todos, counters, works }
 }
 
 function toCounters(c: ListingCounts | null, unread: number | null, t: Translate): HeroCounter[] {

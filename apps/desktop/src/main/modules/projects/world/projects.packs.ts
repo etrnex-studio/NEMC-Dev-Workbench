@@ -117,10 +117,16 @@ export async function addPack(
 export async function removePack(
   project: LoadedProject,
   path: string,
-  trash: (path: string) => Promise<void>
+  deps: {
+    readonly trash: (path: string) => Promise<Result<null>>
+    readonly hasRunning?: (projectId: string) => boolean
+  }
 ): Promise<Result<null>> {
   const file = ready(project)
   if (!isOk(file)) return file
+  if (deps.hasRunning?.(project.card.id)) {
+    return fail('invalid', '这个项目有测试正在运行，请先结束', { code: 'project_running' })
+  }
   if (path === '.' || !file.value.packs.some((p) => p.path === path)) {
     return fail('invalid', '找不到这个包', { code: 'unknown_pack', params: { path } })
   }
@@ -128,7 +134,8 @@ export async function removePack(
   const manifest = readManifest(
     await readFile(join(source, 'manifest.json'), 'utf8').catch(() => '')
   )
-  await trash(source)
+  const trashed = await deps.trash(source)
+  if (!isOk(trashed)) return trashed
   const packs = file.value.packs.filter((p) => p.path !== path)
   await writeMarker(project.dir, resetPushUuids({ ...file.value, packs }))
   const dropped = new Set(manifest ? [manifest.header.uuid.toLowerCase()] : [])

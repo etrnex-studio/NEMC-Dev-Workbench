@@ -33,6 +33,7 @@ export async function viewOf(
     options: s.options,
     resetWorld: s.resetWorld,
     devpackVersion: s.devpackVersion,
+    devpackPath: s.devpackPath,
     extraProjectIds: s.extraProjectIds,
     createdAt: s.createdAt,
     lastLaunchedAt: s.lastLaunchedAt,

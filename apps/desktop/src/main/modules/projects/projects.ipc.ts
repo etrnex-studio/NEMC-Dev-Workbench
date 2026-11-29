@@ -43,7 +43,7 @@ function listRoutes(s: ProjectsService): AnyRoute[] {
     defineRoute({
       channel: 'projects:delete',
       schema: deleteSchema,
-      handle: ({ id, confirmName }) => s.delete(id, confirmName)
+      handle: ({ id, confirmName, stopRunning }) => s.delete(id, confirmName, stopRunning)
     }),
     defineRoute({
       channel: 'projects:relocate',

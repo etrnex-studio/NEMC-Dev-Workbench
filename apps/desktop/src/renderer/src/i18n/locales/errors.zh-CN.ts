@@ -65,6 +65,7 @@ export default {
   already_registered: '这个文件夹已经登记过了',
   external_delete: '外部项目只能从工作台移除，文件由你自行处理',
   confirm_mismatch: '输入的项目名不一致',
+  trash_failed: '无法移到回收站：文件可能正被其他程序占用，请关闭后再试',
   plan_expired: '计划已过期，请重新选择',
   project_io: '写入项目文件失败（{reason}）',
   project_import_io: '移入资源库失败（{reason}）',
@@ -133,6 +134,7 @@ export default {
   // 开发测试
   unknown_save: '找不到这个测试存档',
   duplicate_name: '这个项目已有名为“{name}”的测试存档',
+  map_save_readonly: '地图项目的测试存档不支持编辑',
   save_running: '游戏正在运行，请先停止',
   project_running: '这个项目有测试正在运行，请先结束',
   tests_running: '有测试正在运行，请先结束',

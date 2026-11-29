@@ -47,8 +47,8 @@ export const projectsApi = {
   onImportProgress: (listener: (progress: ImportProgress) => void) =>
     subscribe('projects:import-progress', listener),
   remove: (id: string) => invoke('projects:remove', { id }),
-  deleteProject: (id: string, confirmName: string) =>
-    invoke('projects:delete', { id, confirmName }),
+  deleteProject: (id: string, confirmName: string, stopRunning?: boolean) =>
+    invoke('projects:delete', { id, confirmName, ...(stopRunning ? { stopRunning } : {}) }),
   relocate: (id: string) => invoke('projects:relocate', { id }),
   repair: (id: string) => invoke('projects:repair', { id }),
   openFolder: (id: string) => invoke('projects:open-folder', { id }),
@@ -65,6 +65,7 @@ export const projectsApi = {
   githubRepos: () => invoke('github:repos', null),
   devpacks: () => invoke('devpacks:overview', null),
   testingOverview: (projectId: string | null) => invoke('testing:overview', { projectId }),
+  testingSave: (input: TestLaunchInput) => invoke('testing:save', input),
   testingLaunch: (input: TestLaunchInput) => invoke('testing:launch', input),
   testingStop: (saveId: string) => invoke('testing:stop', { saveId }),
   testingReload: (saveId: string, kind: TestReloadKind) =>

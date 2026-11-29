@@ -19,10 +19,15 @@ const props = defineProps<{
   title?: string
   /** 世界类项目：菜单里有“写回项目世界”，项目还没有世界时锁定；不传时没有这一项。 */
   writeBack?: 'ready' | 'locked'
+  /** 地图项目或已移除项目不允许编辑：菜单里“编辑”置灰。 */
+  editDisabled?: boolean
+  /** 正在左侧编辑的存档 ID，用于高亮标注。 */
+  editingId?: string | null
 }>()
 const emit = defineEmits<{
   enter: [save: TestSaveView]
   stop: [save: TestSaveView]
+  edit: [save: TestSaveView]
   writeBack: [save: TestSaveView]
   reload: [save: TestSaveView, kind: TestReloadKind]
   logs: [save: TestSaveView]
@@ -46,6 +51,11 @@ const snapshotOptions = (s: TestSaveView) =>
 
 /** 世界相关的操作只在游戏没运行、世界已创建时可用（锁定显示，不隐藏）。 */
 const menuOf = (s: TestSaveView) => [
+  {
+    key: 'edit',
+    label: t('projects.testing.edit'),
+    disabled: Boolean(props.editDisabled) || live(s)
+  },
   { key: 'logs', label: t('projects.testing.logs'), disabled: !s.instance },
   { key: 'openWorld', label: t('projects.testing.openWorld'), disabled: !s.worldExists },
   { type: 'divider', key: 'd1' },
@@ -77,7 +87,8 @@ const menuOf = (s: TestSaveView) => [
 function onMenu(save: TestSaveView, key: string | number): void {
   const name = String(key)
   if (name.startsWith('snapshot:')) return emit('restore', save, name.slice('snapshot:'.length))
-  if (name === 'logs') emit('logs', save)
+  if (name === 'edit') emit('edit', save)
+  else if (name === 'logs') emit('logs', save)
   else if (name === 'openWorld') emit('openWorld', save)
   else if (name === 'snapshot') emit('snapshot', save)
   else if (name === 'copy') emit('copy', save)
@@ -108,7 +119,13 @@ const metaOf = (s: TestSaveView): string =>
     <template #header-extra><slot name="extra" /></template>
     <p v-if="saves.length === 0" class="empty">{{ t('projects.testing.noSaves') }}</p>
     <ul v-else class="saves">
-      <li v-for="(s, i) in saves" :key="s.id" class="save nw-rise" :style="{ '--i': i }">
+      <li
+        v-for="(s, i) in saves"
+        :key="s.id"
+        class="save nw-rise"
+        :class="{ 'save--editing': editingId === s.id }"
+        :style="{ '--i': i }"
+      >
         <img v-if="s.iconUrl" :src="s.iconUrl" alt="" class="save__thumb" />
         <span v-else class="save__thumb save__thumb--empty"><Globe :size="16" /></span>
         <div class="save__main">
@@ -203,6 +220,11 @@ const metaOf = (s: TestSaveView): string =>
 
 .save:last-child {
   border-bottom: 0;
+}
+
+.save--editing {
+  border-radius: var(--nw-radius-sm);
+  background: color-mix(in srgb, var(--nw-primary) 8%, transparent);
 }
 
 .save__thumb {

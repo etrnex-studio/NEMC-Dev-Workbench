@@ -27,3 +27,11 @@ export interface LicenseReport {
   /** 是否包含主进程与渲染进程两份清单；开发模式下渲染进程清单可能缺失。 */
   complete: boolean
 }
+
+/** 退出应用确认的选项：cancel 取消；quit 直接退出；stop-and-quit 停止运行中的开发测试后退出。 */
+export type QuitAction = 'cancel' | 'quit' | 'stop-and-quit'
+
+/** 主进程在仍有开发测试运行时推送给主窗口的退出确认载荷。 */
+export interface QuitConfirmPrompt {
+  readonly runningCount: number
+}

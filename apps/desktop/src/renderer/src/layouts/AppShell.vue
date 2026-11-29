@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMessage } from 'naive-ui'
+import type { QuitAction } from '../../../shared/dto/app'
 import TranslationNotice from '../components/base/TranslationNotice.vue'
 import McpApprovalDialog from '../components/domain/McpApprovalDialog.vue'
 import { useRequest } from '../composables/use-request'
 import { MACHINE_TRANSLATED } from '../i18n'
+import { subscribe } from '../ipc/client'
 import { useMcpApprovalsStore } from '../stores/mcp-approvals.store'
 import { useSessionStore } from '../stores/session.store'
 import { useSettingsStore } from '../stores/settings.store'
+import { appApi } from './app-api'
 import { accountFallback } from './nav'
+import QuitConfirmDialog from './QuitConfirmDialog.vue'
 import SideNav from './SideNav.vue'
 import TitleBar from './TitleBar.vue'
+import UpdateChangelogDialog from './UpdateChangelogDialog.vue'
 import { useUpdateNotice } from './use-update-notice'
 
 const settings = useSettingsStore()
@@ -33,6 +38,28 @@ onMounted(() => void approvals.start())
 
 // 更新提示同样只在主窗口出现
 useUpdateNotice()
+
+// 退出应用时仍有开发测试在运行：在主窗口弹出应用内确认框
+const quitRunning = ref(0)
+const quitBusy = ref(false)
+const unsubQuit = subscribe('app:quit-confirm', ({ runningCount }) => {
+  quitRunning.value = runningCount
+})
+onBeforeUnmount(unsubQuit)
+async function decideQuit(action: QuitAction): Promise<void> {
+  if (quitBusy.value) return
+  if (action === 'cancel') {
+    quitRunning.value = 0
+    void appApi.decideQuit('cancel')
+    return
+  }
+  quitBusy.value = true
+  try {
+    await appApi.decideQuit(action)
+  } finally {
+    quitBusy.value = false
+  }
+}
 
 // 切换账号：绑定上一个账号数据的子页面回到所属的列表页（docs/architecture/overview.md §2.1）
 const session = useSessionStore()
@@ -73,6 +100,13 @@ watch(
       :queued="approvals.pending.length"
       @answer="answer"
     />
+    <QuitConfirmDialog
+      :show="quitRunning > 0"
+      :running-count="quitRunning"
+      :busy="quitBusy"
+      @decide="decideQuit"
+    />
+    <UpdateChangelogDialog />
   </div>
 </template>
 

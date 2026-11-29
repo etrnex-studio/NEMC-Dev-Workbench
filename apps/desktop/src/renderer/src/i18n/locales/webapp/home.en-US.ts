@@ -49,7 +49,12 @@ const home: MessageSchema['home'] = {
   },
   newsTitle: 'News',
   newsEmpty: 'No news yet',
-  activityTitle: 'Platform campaigns'
+  activityTitle: 'Platform campaigns',
+  signedOut: {
+    title: 'Not signed in to a developer account',
+    desc: 'Sign in or try demo data to see your latest metrics, recent works, to-do items and platform updates here.',
+    action: 'Add account'
+  }
 }
 
 export default home

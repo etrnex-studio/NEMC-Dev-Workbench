@@ -20,6 +20,7 @@ import { createVsCodeLauncher } from './infra/vscode-launcher'
 import { createPublisher, type Publish } from './ipc/events'
 import { createIpcRouter } from './ipc/router'
 import { lateBound } from './late-bound'
+import type { QuitAction } from '../shared/dto/app'
 import { createAppModule } from './modules/app'
 import {
   createDevDocsModule,
@@ -43,6 +44,7 @@ import {
   resolveRendererEntry,
   type RendererEntry
 } from './windows/main-window'
+import { createQuitGuard } from './windows/quit-guard'
 import { installGlobalSecurity, openExternalSafely } from './windows/security'
 import { initWindowTheme, setWindowTheme } from './windows/window-theme'
 
@@ -94,18 +96,29 @@ function createUpdater(settings: SettingsService, logger: Logger, publish: Publi
   return createUpdaterModule({
     backend: unsupported ? { unsupported } : { port: createAppUpdater(logger) },
     autoCheck: async () => (await settings.get()).updates.autoCheck,
+    allowPrerelease: async () => (await settings.get()).updates.prerelease,
     changed: (status) => publish('updater:changed', status),
     schedule: (task, ms) => void setTimeout(task, ms),
     logger
   })
 }
 
-/** focusMain：把主窗口带到前台（没有时打开），MCP 调用等待确认时使用。 */
-function createModules(
-  paths: AppPaths,
-  logger: Logger,
-  ui: { entry: RendererEntry; focusMain: () => void }
-) {
+interface BootstrapUi {
+  readonly entry: RendererEntry
+  readonly focusMain: () => void
+  readonly decideQuit: (action: QuitAction) => Promise<void>
+}
+
+const createApp = (decideQuit: (action: QuitAction) => Promise<void>) =>
+  createAppModule({
+    readInfo: readAppInfo,
+    loadLicenses: () => loadLicenseReport(LICENSE_FILES),
+    openExternal: openExternalSafely,
+    decideQuit
+  })
+
+/** focusMain：把主窗口带到前台（没有时打开），MCP 调用或退出确认时使用。 */
+function createModules(paths: AppPaths, logger: Logger, ui: BootstrapUi) {
   const { entry } = ui
   const windows = () => appWindows(entry)
   const session = createSession(paths, logger, windows)
@@ -132,11 +145,7 @@ function createModules(
   projects.set(local.projects)
   const updater = createUpdater(settings.service, logger, publish)
   const modules = [
-    createAppModule({
-      readInfo: readAppInfo,
-      loadLicenses: () => loadLicenseReport(LICENSE_FILES),
-      openExternal: openExternalSafely
-    }),
+    createApp(ui.decideQuit),
     settings,
     vcs.git,
     vcs.github,
@@ -153,6 +162,8 @@ function createModules(
   return {
     routes: [...routes, ...mcp.routes],
     settings: settings.service,
+    testingControl: local.testingControl,
+    publish,
     start: () =>
       Promise.all([session.start(), mcp.start(), updater.service.start(), local.start()]),
     stop: local.stop
@@ -188,21 +199,40 @@ export async function bootstrap(): Promise<void> {
   })
   // 主窗口在组合根里持有一个引用：日志等工具窗口也是应用窗口，不能按“第一个窗口”找主窗口
   let main: BrowserWindow | null = null
+  let attachQuit: (window: BrowserWindow) => void = () => undefined
   const openWindow = (): BrowserWindow => {
     const window = createMainWindow(entry)
+    attachQuit(window)
     window.on('closed', () => (main = null))
     main = window
     return window
   }
   const focusMain = () => (main && !main.isDestroyed() ? bringToFront(main) : void openWindow())
-  const modules = createModules(paths, logger, { entry, focusMain })
+  const quitTarget = lateBound<{ decide: (action: QuitAction) => Promise<void> }>('退出确认')
+  const modules = createModules(paths, logger, {
+    entry,
+    focusMain,
+    decideQuit: (action) => quitTarget.get().decide(action)
+  })
+  const quitGuard = createQuitGuard({
+    runningCount: () => modules.testingControl.runningCount(),
+    stopAll: () => modules.testingControl.stopAll(),
+    locale: async () => (await modules.settings.get()).locale,
+    mainWindow: () => main,
+    focusMain,
+    publish: modules.publish,
+    logger
+  })
+  quitTarget.set(quitGuard)
+  attachQuit = quitGuard.attachWindow
   router.register(modules.routes)
   // 窗口创建前读出保存的主题，新窗口一开始就是对应的底色与标题栏
   initWindowTheme((await modules.settings.get()).theme)
 
   registerLifecycle(openWindow, focusMain)
-  // 退出前结束模拟审查与 pip 的子进程，不留下孤儿进程
-  app.on('before-quit', modules.stop)
+  quitGuard.attachApp()
+  // 真正退出前结束模拟审查与 pip 的子进程，不留下孤儿进程
+  app.on('will-quit', modules.stop)
   openWindow()
   logger.info('app', `启动完成，版本 ${app.getVersion()}`)
   modules.start().catch((error: unknown) => logger.error('app', `启动检查失败：${String(error)}`))

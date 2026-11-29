@@ -122,6 +122,7 @@ main/
 │  ├─ main-window.ts           主窗口：自绘标题栏 + 原生窗口按钮覆盖层；渲染入口与可信页面判定
 │  ├─ tool-window.ts           独立工具窗口的共同部分；log-window.ts、perf-window.ts 由组合根各创建一次
 │  ├─ window-theme.ts          原生窗口随主题换色；跟随系统时监听系统深浅色
+│  ├─ quit-guard.ts            退出应用前检查运行中的开发测试：主窗口可用时推送 app:quit-confirm 由应用内弹窗确认，不可用时退回系统对话框兜底
 │  ├─ security.ts              窗口共用的网页偏好、外链白名单、导航拦截、权限策略、打包后的菜单
 │  └─ login-window.ts / login-navigation.ts  官方登录窗口（独立分区、无 preload）与它的导航白名单
 └─ modules/                业务模块，一个领域一个目录
@@ -148,7 +149,7 @@ main/
    │                           运行随应用发布的 Python 启动脚本（resources/review/），保存上次结果；项目与 Python 环境经端口注入
    ├─ mcp/                     MCP 服务（[MCP 服务](mcp.md)）：设置与令牌、权限、调用确认与记录、启停监听；tools/ 为工具定义（按分组分为 projects/、testing/、platform/、data/），
    │                           经进程内的 IPC 路由完成工作；agents/ 把服务写进各 Agent 的用户级配置
-   └─ testing/                 开发测试（[开发测试](dev-testing.md)）：根目录为共用的端口、上下文、路径、ID 与存档记录；
+   └─ testing/                 开发测试（[开发测试](dev-testing.md)）：根目录为共用的端口、上下文、路径、ID、存档记录与运行控制（testing.control）；
                                saves/（存档与启动；worlds/ 为快照与写回项目世界）、logs/（实例登记表与日志）、inspect/（调试工具与性能分析）、
                                storage/（项目的测试数据位置与给存储总览的端口）
 ```
@@ -211,8 +212,8 @@ renderer/src/
 │  ├─ index.ts            vue-i18n 实例；MACHINE_TRANSLATED 列表
 │  ├─ locales/            zh-CN（源语言）、en-US（机器翻译，未经人工复审），按功能分文件
 │  └─ *.test.ts           各语言键一致、无空文本、无保留字符；失败码与 MCP 工具都有对应文案
-├─ layouts/               AppShell、TitleBar、SideNav、PageLayout；nav.ts 为侧栏数据，use-account-menu.ts 为账号下拉，
-│                         use-update-notice.ts 为右下角的更新提示
+├─ layouts/               AppShell、TitleBar、SideNav、PageLayout、QuitConfirmDialog、UpdateChangelogDialog；nav.ts 为侧栏数据，app-api.ts 为退出确认与外链调用，changelog-markdown.ts 为更新日志渲染，use-account-menu.ts 为账号下拉，
+│                         use-update-notice.ts 为更新日志弹窗触发与后台下载完成提醒
 ├─ components/            在组件规范中登记过的共享组件
 │  ├─ base/               与业务无关：AppDialog、AsyncReveal、CardTitle、CollapsibleCard、EmptyState、FilterChip、HelpTip、
 │  │                      InfoRows + InfoRow、LoadingSkeleton、MarqueeText、OptionCard、PageHeader、StatCard、TranslationNotice、

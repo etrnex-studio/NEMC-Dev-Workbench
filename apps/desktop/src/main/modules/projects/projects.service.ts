@@ -36,7 +36,7 @@ export interface ProjectsService extends ArchiveOps, ProjectOps, WorldOps {
   scanMcStudio(choose: boolean): Promise<Result<McStudioScanView>>
   importMcStudio(input: { keys: string[]; initGit: boolean }): Promise<Result<ImportSummary>>
   remove(id: string): Promise<Result<null>>
-  delete(id: string, confirmName: string): Promise<Result<null>>
+  delete(id: string, confirmName: string, stopRunning?: boolean): Promise<Result<null>>
   relocate(id: string): Promise<Result<ProjectCard>>
   repair(id: string): Promise<Result<ProjectCard>>
   openFolder(id: string): Promise<Result<null>>
@@ -120,11 +120,16 @@ function listOps(core: Core): Pick<ProjectsService, ListOps> {
     get: (id) => withIndex((index) => detail(index, id)),
     peek: (id) => withIndex((index) => detail(index, id, false)),
     remove: (id) => withIndex((index) => removeEntry(index, id)),
-    delete: (id, confirmName) =>
+    delete: (id, confirmName, stopRunning) =>
       withIndex(async (index) => {
         const project = await loaded(index, id)
         if (!isOk(project)) return project
-        return deleteProject(deps, index, { id, confirmName, name: project.value.card.name })
+        return deleteProject(deps, index, {
+          id,
+          confirmName,
+          name: project.value.card.name,
+          ...(stopRunning ? { stopRunning } : {})
+        })
       }),
     relocate: (id) =>
       withIndex(async (index) => {

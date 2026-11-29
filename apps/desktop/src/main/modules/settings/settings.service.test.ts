@@ -27,7 +27,7 @@ const base: AppSettings = {
   pythonPath: null,
   storageRoot: null,
   projectStorage: {},
-  updates: { autoCheck: true }
+  updates: { autoCheck: true, prerelease: false }
 }
 
 describe('defaultSettings', () => {
@@ -72,14 +72,32 @@ describe('settings schema', () => {
     expect(appSettingsPatchSchema.safeParse({ gitPath: 'C:/git.exe' }).success).toBe(false)
   })
 
-  it('旧版本的设置文件没有更新设置时默认自动检查', () => {
-    expect(appSettingsSchema.parse({ locale: 'zh-CN' }).updates).toEqual({ autoCheck: true })
-    expect(defaultSettings('zh-CN').updates.autoCheck).toBe(true)
+  it('旧版本的设置文件没有更新设置时默认自动检查且不接收测试版', () => {
+    expect(appSettingsSchema.parse({ locale: 'zh-CN' }).updates).toEqual({
+      autoCheck: true,
+      prerelease: false
+    })
+    expect(
+      appSettingsSchema.parse({ locale: 'zh-CN', updates: { autoCheck: false } }).updates
+    ).toEqual({
+      autoCheck: false,
+      prerelease: false
+    })
+    expect(defaultSettings('zh-CN').updates).toEqual({ autoCheck: true, prerelease: false })
   })
 
-  it('界面可以开关自动检查更新，不能写入其他字段', () => {
+  it('只改单个更新开关时保留另一项设置', async () => {
+    const store = memoryStore(base)
+    const service = createSettingsService({ store })
+    const next = await service.update({ updates: { prerelease: true } })
+    expect(next.updates).toEqual({ autoCheck: true, prerelease: true })
+  })
+
+  it('界面可以开关自动检查与接收测试版，不能写入其他字段', () => {
     const patch = (updates: unknown) => appSettingsPatchSchema.safeParse({ updates }).success
     expect(patch({ autoCheck: false })).toBe(true)
+    expect(patch({ prerelease: true })).toBe(true)
+    expect(patch({ autoCheck: false, prerelease: true })).toBe(true)
     expect(patch({ autoCheck: 'no' })).toBe(false)
     expect(patch({ autoCheck: true, channel: 'beta' })).toBe(false)
   })

@@ -16,6 +16,7 @@ export function savesRoutes(s: SavesService): AnyRoute[] {
       schema: overviewSchema,
       handle: ({ projectId }) => s.overview(projectId)
     }),
+    defineRoute({ channel: 'testing:save', schema: launchSchema, handle: (i) => s.save(i) }),
     defineRoute({ channel: 'testing:launch', schema: launchSchema, handle: (i) => s.launch(i) }),
     defineRoute({ channel: 'testing:stop', schema: saveIdSchema, handle: (i) => s.stop(i.saveId) }),
     defineRoute({

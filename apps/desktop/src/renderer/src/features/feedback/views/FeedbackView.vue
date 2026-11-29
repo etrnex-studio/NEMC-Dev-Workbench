@@ -46,7 +46,14 @@ const tab = computed<Tab>({
 })
 const accountKey = computed(() => session.view?.activeId ?? null)
 
-watch(accountKey, (key) => key && void context.load(), { immediate: true })
+watch(
+  accountKey,
+  (key) => {
+    context.reset()
+    if (key) void context.load()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
@@ -75,7 +82,7 @@ watch(accountKey, (key) => key && void context.load(), { immediate: true })
         <CommentPanel v-else :key="`comment-${accountKey}`" />
       </Transition>
     </template>
-    <NCard v-else>
+    <NCard v-else-if="session.ready">
       <EmptyState
         :title="t('community.signedOut.title')"
         :description="t('community.signedOut.desc')"

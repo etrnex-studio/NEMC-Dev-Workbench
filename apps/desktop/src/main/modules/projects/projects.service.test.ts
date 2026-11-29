@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
-import { isOk, ok } from '@workbench/shared'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fail, isOk, ok } from '@workbench/shared'
 import { makeZip } from '../../infra/__fixtures__/zip'
 import {
   cleanupTemps,
@@ -235,5 +235,65 @@ describe('项目：压缩包导入与从平台组件创建', () => {
       kind: 'ok',
       value: { componentIds: ['100000000108'], bindingCount: 1, appearance: { cover: 'image' } }
     })
+  })
+})
+
+describe('项目：删除与开发测试占用保护', () => {
+  it('有开发测试运行时默认拒绝删除，传 stopRunning 时先停止测试再移入回收站', async () => {
+    let running = true
+    const stopForProject = vi.fn(async () => {
+      running = false
+      return ok(null)
+    })
+    const trash = vi.fn(async () => ok(null))
+    const { service } = await setup(undefined, {
+      trash,
+      testing: { hasRunning: () => running, stopForProject }
+    })
+    const created = await service.create({
+      name: '运行中项目',
+      description: '',
+      type: 'addon',
+      namespace: 'running_proj',
+      includeBehavior: true,
+      includeResource: false,
+      initGit: false,
+      world: null
+    })
+    if (!isOk(created)) throw new Error(created.message)
+
+    const blocked = await service.delete(created.value.id, '运行中项目')
+    expect(blocked).toMatchObject({ kind: 'invalid', code: 'project_running' })
+    expect(trash).not.toHaveBeenCalled()
+    expect(stopForProject).not.toHaveBeenCalled()
+
+    const stoppedAndDeleted = await service.delete(created.value.id, '运行中项目', true)
+    expect(stoppedAndDeleted).toEqual(ok(null))
+    expect(stopForProject).toHaveBeenCalledWith(created.value.id)
+    expect(trash).toHaveBeenCalledOnce()
+  })
+
+  it('移到回收站失败时返回 trash_failed 且保留项目登记', async () => {
+    const { service } = await setup(undefined, {
+      trash: async () => fail('invalid', '文件被占用', { code: 'trash_failed' })
+    })
+    const created = await service.create({
+      name: '占用项目',
+      description: '',
+      type: 'addon',
+      namespace: 'locked_proj',
+      includeBehavior: true,
+      includeResource: false,
+      initGit: false,
+      world: null
+    })
+    if (!isOk(created)) throw new Error(created.message)
+
+    const deleted = await service.delete(created.value.id, '占用项目')
+    expect(deleted).toMatchObject({ kind: 'invalid', code: 'trash_failed' })
+    const overview = await service.overview()
+    expect(isOk(overview) && overview.value.projects.some((p) => p.id === created.value.id)).toBe(
+      true
+    )
   })
 })

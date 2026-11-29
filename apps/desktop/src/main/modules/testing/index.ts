@@ -4,10 +4,12 @@ import { inspectRoutes } from './inspect'
 import { adoptRunning, createLogService, createRegistry, logRoutes, type LogSource } from './logs'
 import { createSavesService, exitReason, savesRoutes } from './saves'
 import { createProjectStorage, createTestData, projectStorageRoutes } from './storage'
+import { createTestingControl } from './testing.control'
 import { openSaves } from './testing.ctx'
 import type { SessionPort, TestingDeps } from './testing.ports'
 import { updateSaves } from './testing.records'
 
+export type { TestingControl } from './testing.control'
 export type { TestingDeps } from './testing.ports'
 export type { TestData } from './storage'
 export { TESTING_DIR } from './testing.paths'
@@ -48,6 +50,7 @@ export function createTestingModule(deps: TestingDeps) {
   }, ADOPT_DELAY_MS).unref?.()
   return {
     testData: createTestData(ctx),
+    control: createTestingControl(ctx),
     routes: [
       ...savesRoutes(saves),
       ...logRoutes(createLogService(ctx)),

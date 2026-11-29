@@ -19,6 +19,11 @@ export function appRoutes(service: AppService): AnyRoute[] {
       channel: 'app:open-external',
       schema: z.object({ url: z.string().max(2048) }),
       handle: ({ url }) => service.openExternal(url)
+    }),
+    defineRoute({
+      channel: 'app:quit-decide',
+      schema: z.object({ action: z.enum(['cancel', 'quit', 'stop-and-quit']) }),
+      handle: ({ action }) => service.decideQuit(action)
     })
   ]
 }

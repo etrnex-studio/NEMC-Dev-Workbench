@@ -29,6 +29,8 @@ type JsonUiTarget = { sourceId: string; screen: string; path: string }
 interface SavesContract {
   /** projectId 为 null 时列出全部存档（测试存档页）。 */
   'testing:overview': { request: { projectId: string | null }; response: TestingOverview }
+  /** 仅创建（saveId 为 null）或保存已有测试存档的修改，不启动游戏。 */
+  'testing:save': { request: TestLaunchInput; response: TestSaveView }
   'testing:launch': { request: TestLaunchInput; response: TestSaveView }
   'testing:stop': { request: { saveId: string }; response: null }
   'testing:reload': {
@@ -126,6 +128,7 @@ export interface TestingEvents {
 
 export const TESTING_CHANNELS = [
   'testing:overview',
+  'testing:save',
   'testing:launch',
   'testing:stop',
   'testing:reload',

@@ -18,12 +18,15 @@ import type { TestSave } from '../testing.schema'
 import { removeSave } from './saves.files'
 import { launchTest } from './saves.launch'
 import { reloadSave } from './saves.reload'
+import { saveTest } from './saves.save'
 import { copySave, createSnapshot, restoreSnapshot } from './worlds/saves.snapshots'
 import { writeBackWorld } from './worlds/saves.write-back'
 import { viewOf } from './saves.view'
 
 export interface SavesService {
   overview(projectId: string | null): Promise<Result<TestingOverview>>
+  /** 仅创建或编辑保存测试存档，不启动游戏。 */
+  save(input: TestLaunchInput): Promise<Result<TestSaveView>>
   launch(input: TestLaunchInput): Promise<Result<TestSaveView>>
   stop(saveId: string): Promise<Result<null>>
   reload(saveId: string, kind: TestReloadKind): Promise<Result<TestReloadOutcome>>
@@ -105,6 +108,14 @@ function showLogs(ctx: TestingCtx, saveId: string): void {
   ctx.deps.publish('logs:focus', { sourceId: live.id })
 }
 
+async function saveRecord(ctx: TestingCtx, input: TestLaunchInput): Promise<Result<TestSaveView>> {
+  const opened = await openSaves(ctx)
+  if (!isOk(opened)) return opened
+  const done = await saveTest({ ...ctx, ...opened.value }, input)
+  if (!isOk(done)) return done
+  return ok(await viewOf(ctx, opened.value.paths, done.value))
+}
+
 async function launch(ctx: TestingCtx, input: TestLaunchInput): Promise<Result<TestSaveView>> {
   const opened = await openSaves(ctx)
   if (!isOk(opened)) return opened
@@ -141,6 +152,7 @@ function unsupported(ctx: TestingCtx): SavesService {
         debuggerPort: null,
         saves: []
       }),
+    save: no,
     launch: no,
     stop: no,
     reload: no,
@@ -158,6 +170,7 @@ export function createSavesService(ctx: TestingCtx): SavesService {
   if (ctx.deps.platform !== 'win32') return unsupported(ctx)
   return {
     overview: (projectId) => overview(ctx, projectId),
+    save: (input) => saveRecord(ctx, input),
     launch: (input) => launch(ctx, input),
     stop: (saveId) => onLive(ctx, saveId, (cli, target) => cli.stop(target)),
     reload: (saveId, kind) => withSave(ctx, saveId, (save) => reloadSave(ctx, save, kind)),

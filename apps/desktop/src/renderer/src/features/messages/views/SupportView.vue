@@ -48,7 +48,7 @@ watch(accountKey, () => (continueId.value || recordId.value) && go({ tab: tab.va
         <span>{{ t('community.support.meta') }}</span>
       </template>
     </PageHeader>
-    <NCard v-if="!accountKey">
+    <NCard v-if="session.ready && !accountKey">
       <EmptyState
         :title="t('community.signedOut.title')"
         :description="t('community.signedOut.desc')"
@@ -60,7 +60,7 @@ watch(accountKey, () => (continueId.value || recordId.value) && go({ tab: tab.va
         </template>
       </EmptyState>
     </NCard>
-    <template v-else>
+    <template v-else-if="accountKey">
       <NTabs v-model:value="tab" type="segment" size="small" class="support__tabs">
         <NTab
           v-for="key in TABS"
