@@ -4,6 +4,7 @@ import { isOk, type Failure, type Result } from '@workbench/shared'
 import {
   errorResult,
   textResult,
+  type ToolContent,
   type ToolDescriptor,
   type ToolResult
 } from '@workbench/mcp-server'
@@ -14,13 +15,31 @@ export interface ToolContext {
   readonly call: CallRoute
 }
 
-/** 成功时的值转成 JSON 文本（字符串原样）；失败时把说明交给模型。 */
+const RICH_OUTPUT = Symbol('mcp-rich-output')
+
+export interface RichToolValue {
+  readonly [RICH_OUTPUT]: true
+  readonly content: readonly ToolContent[]
+}
+
+/** 返回自定义内容块（例如文本附带游戏截图图片块）。 */
+export const richResult = (content: readonly ToolContent[]): RichToolValue => ({
+  [RICH_OUTPUT]: true,
+  content
+})
+
+const isRichValue = (value: unknown): value is RichToolValue =>
+  typeof value === 'object' && value !== null && RICH_OUTPUT in value
+
+/** 成功时的值转成 JSON 文本（字符串原样，或 richResult 自定义内容块）；失败时把说明交给模型。 */
 export type ToolOutput = Result<unknown>
 
 export interface McpTool {
   readonly name: string
   readonly group: McpToolGroup
   readonly risk: McpRisk
+  /** 高风险受限工具：未开启“强制解禁权限”时不能设为直接允许（platform 风险默认受限）。 */
+  readonly restricted?: boolean
   readonly title: string
   readonly description: string
   readonly schema: z.ZodObject
@@ -73,6 +92,7 @@ function describeFailure(failure: Failure): string {
 export function renderOutput(output: ToolOutput): ToolResult {
   if (!isOk(output)) return errorResult(describeFailure(output))
   const { value } = output
+  if (isRichValue(value)) return { content: value.content }
   return textResult(typeof value === 'string' ? value : JSON.stringify(value, null, 2))
 }
 
