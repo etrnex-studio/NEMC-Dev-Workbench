@@ -134,6 +134,7 @@ export default {
   // 开发测试
   unknown_save: '找不到这个测试存档',
   duplicate_name: '这个项目已有名为“{name}”的测试存档',
+  map_save_readonly: '地图项目的测试存档不支持编辑',
   save_running: '游戏正在运行，请先停止',
   project_running: '这个项目有测试正在运行，请先结束',
   tests_running: '有测试正在运行，请先结束',

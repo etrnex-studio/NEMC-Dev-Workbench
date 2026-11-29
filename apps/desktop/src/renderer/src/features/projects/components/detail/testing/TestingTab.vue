@@ -1,16 +1,16 @@
 <script setup lang="ts">
-/** 开发测试：缺少 MCDK 或开发包时给出说明；否则左栏新建存档，右栏为测试存档与其下的运行日志（窄窗口时上下排列）。 */
+/** 开发测试：缺少 MCDK 或开发包时给出说明；否则左栏新建或编辑存档，右栏为测试存档与其下的运行日志。 */
 import { computed, onMounted, ref, toRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NButton } from 'naive-ui'
 import { isWorldType } from '@workbench/shared'
 import type { ProjectPrerequisiteView, ProjectType } from '../../../../../../../shared/dto/projects'
-import type { TestSaveView } from '../../../../../../../shared/dto/testing'
+import { isRunning, type TestSaveView } from '../../../../../../../shared/dto/testing'
+import { defaultWorldOptions, nameTaken, uniqueName } from '../../../../../../../shared/test-save'
 import AsyncReveal from '../../../../../components/base/AsyncReveal.vue'
 import LoadingSkeleton from '../../../../../components/base/LoadingSkeleton.vue'
-import { useTesting, type TestForm } from '../../../composables/use-testing'
-import { defaultWorldOptions, nameTaken, uniqueName } from '../../../../../../../shared/test-save'
+import { formFromSave, useTesting, type TestForm } from '../../../composables/use-testing'
 import RemoveSaveDialog from './RemoveSaveDialog.vue'
 import RunLogsCard from './RunLogsCard.vue'
 import TestLaunchCard from './TestLaunchCard.vue'
@@ -32,7 +32,23 @@ const router = useRouter()
 const testing = useTesting(toRef(props, 'projectId'))
 const { overview, devpacks, companions, busy } = testing
 const removing = ref<TestSaveView | null>(null)
+const editingId = ref<string | null>(null)
 const baseName = t('projects.testing.defaultWorld', { name: props.projectName }).slice(0, 60)
+
+function freshForm(list: readonly TestSaveView[]): TestForm {
+  const loadable = new Set(companions.value.map((p) => p.id))
+  const extra = autoPrereq.value ? props.testWith.filter((id) => loadable.has(id)) : []
+  return {
+    name: uniqueName(list, baseName),
+    isolation: 'full',
+    options: defaultWorldOptions(),
+    resetWorld: false,
+    extraProjectIds: [...new Set(extra)],
+    devpackPath: null
+  }
+}
+
+const autoPrereq = ref(true)
 const form = ref<TestForm>({
   name: baseName,
   isolation: 'full',
@@ -41,15 +57,23 @@ const form = ref<TestForm>({
   extraProjectIds: [],
   devpackPath: null
 })
-const autoPrereq = ref(true)
 const saves = computed(() => overview.value?.saves ?? [])
-const taken = computed(() => nameTaken(saves.value, form.value.name))
-/** 还是默认名称时自动避开已有存档（启动成功后新存档出现，下一个默认名称随之顺延）。 */
+const editingSave = computed(() => saves.value.find((s) => s.id === editingId.value) ?? null)
+const taken = computed(() => nameTaken(saves.value, form.value.name, editingId.value))
+const editDisabled = computed(
+  () => Boolean(overview.value?.mapProject) || isWorldType(props.projectType)
+)
+
+/** 还是默认名称时自动避开已有存档（新建成功后下一个默认名称随之顺延）。 */
 watch(saves, (list) => {
-  if (taken.value && form.value.name.startsWith(baseName)) {
+  if (!editingId.value && taken.value && form.value.name.startsWith(baseName)) {
     form.value.name = uniqueName(list, baseName)
   }
 })
+watch(editingSave, (current) => {
+  if (editingId.value && (!current || isRunning(current.instance?.state))) cancelEdit()
+})
+
 const missing = computed(() => props.prerequisites.filter((p) => !p.present).map((p) => p.name))
 /** MCDK 能否使用：缺失、版本过低或路径无效时不能启动。 */
 const mcdkBlocked = computed(() => {
@@ -63,12 +87,39 @@ const revision = computed(() =>
 
 /** 自动带上前置：可以装载的前置项目并入“一起装载”，已手动选的保留。 */
 function addPrerequisites(): void {
-  if (!autoPrereq.value) return
+  if (!autoPrereq.value || editingId.value) return
   const loadable = new Set(companions.value.map((p) => p.id))
   const extra = props.testWith.filter((id) => loadable.has(id))
   form.value.extraProjectIds = [...new Set([...form.value.extraProjectIds, ...extra])]
 }
 watch([companions, autoPrereq, () => props.testWith], addPrerequisites)
+
+function startEdit(save: TestSaveView): void {
+  if (editDisabled.value || isRunning(save.instance?.state)) return
+  editingId.value = save.id
+  form.value = formFromSave(save)
+}
+
+function cancelEdit(): void {
+  editingId.value = null
+  form.value = freshForm(saves.value)
+}
+
+async function handleSaveOnly(): Promise<void> {
+  if (editingSave.value) {
+    if (await testing.saveEdit(props.projectId, editingSave.value.id, form.value)) cancelEdit()
+    return
+  }
+  await testing.createOnly(form.value)
+}
+
+async function handleLaunch(): Promise<void> {
+  if (editingSave.value) {
+    if (await testing.saveAndLaunch(props.projectId, editingSave.value.id, form.value)) cancelEdit()
+    return
+  }
+  await testing.launch(form.value)
+}
 
 async function remove(): Promise<void> {
   if (removing.value && (await testing.remove(removing.value))) removing.value = null
@@ -122,12 +173,16 @@ onMounted(testing.load)
           class="nw-rise"
           :devpacks="devpacks"
           :companions="companions"
-          :busy="busy === 'new'"
+          :busy="busy"
           :map-project="overview.mapProject"
+          :editing="editingSave !== null"
+          :world-locked="Boolean(editingSave?.worldExists)"
           :prerequisite-count="testWith.length"
           :name-taken="taken"
           :missing="missing"
-          @launch="testing.launch(form)"
+          @save-only="void handleSaveOnly()"
+          @launch="void handleLaunch()"
+          @cancel-edit="cancelEdit"
         />
         <div class="column">
           <NAlert v-if="overview.debuggerPort !== null" type="info" :show-icon="false">
@@ -142,8 +197,11 @@ onMounted(testing.load)
             :saves="overview.saves"
             :busy="busy"
             :write-back="writeBackMode"
+            :edit-disabled="editDisabled"
+            :editing-id="editingId"
             @enter="testing.enter"
             @stop="testing.stop"
+            @edit="startEdit"
             @reload="testing.reload"
             @logs="testing.openLogs"
             @open-world="testing.openWorld"

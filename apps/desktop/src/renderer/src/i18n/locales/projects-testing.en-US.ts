@@ -3,6 +3,10 @@ import type { MessageSchema } from './zh-CN'
 
 const testing: MessageSchema['projects']['testing'] = {
   newTitle: 'New test save',
+  editTitle: 'Edit test save',
+  edit: 'Edit',
+  cancelEdit: 'Cancel edit',
+  editingHint: 'Isolation cannot be changed after creation; changes apply on the next launch.',
   saveName: 'Save name',
   nameTaken: 'This project already has a test save with this name',
   defaultWorld: '{name} test',
@@ -11,6 +15,7 @@ const testing: MessageSchema['projects']['testing'] = {
   worldType: 'World type',
   worldTypes: { infinite: 'Infinite', flat: 'Flat', old: 'Old (limited)' },
   mapLocked: 'Map projects use the world that comes with the map',
+  worldLocked: 'World already exists; world type and seed cannot be changed',
   seed: 'Seed',
   seedRandom: 'Leave empty for random',
   rules: 'Rules',
@@ -41,6 +46,11 @@ const testing: MessageSchema['projects']['testing'] = {
     none: 'Uses the real game data folder directly; only one can run at a time.'
   },
   fixedIsolation: 'Isolation cannot be changed after the save is created.',
+  createOnly: 'Create only',
+  created: 'Test save created',
+  saveOnly: 'Save only',
+  saved: 'Test save updated',
+  saveAndLaunch: 'Save and start',
   launch: 'Start test',
   launched: 'Started. Loading the world takes a moment.',
   savesTitle: 'Test saves',
