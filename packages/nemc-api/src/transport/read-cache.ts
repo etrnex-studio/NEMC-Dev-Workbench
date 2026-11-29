@@ -50,26 +50,38 @@ export function withReadCache(
   now: () => number = Date.now
 ): Transport {
   const entries = new Map<string, Entry>()
-  const inflight = new Map<string, Promise<Result<unknown>>>()
+  const inflight = new Map<string, { promise: Promise<Result<unknown>>; waiters: number }>()
 
-  function remember(key: string, path: string, result: Result<unknown>): void {
+  function remember(key: string, path: string, result: Result<unknown>): boolean {
     const rule = rules.find((r) => path.startsWith(r.prefix))
-    if (!rule || !isOk(result)) return
+    if (!rule || !isOk(result)) return false
     entries.set(key, { at: now(), ttlMs: rule.ttlMs, volatile: rule.volatile ?? false, result })
+    return true
   }
 
   async function read(request: RequestOptions): Promise<Result<unknown>> {
     const key = cacheKey(request)
     const hit = entries.get(key)
     if (hit && now() - hit.at < hit.ttlMs) return copy(hit.result)
-    let pending = inflight.get(key)
-    if (!pending) {
-      pending = inner.request(request).finally(() => inflight.delete(key))
-      inflight.set(key, pending)
+    // 调用方带独立取消信号时不与其他请求合并，避免互相中止
+    if (request.signal) {
+      const result = await inner.request(request)
+      return remember(key, request.path, result) ? copy(result) : result
     }
-    const result = await pending
-    remember(key, request.path, result)
-    return copy(result)
+    let pending = inflight.get(key)
+    if (pending) {
+      pending.waiters += 1
+      return copy(await pending.promise)
+    }
+    pending = {
+      promise: inner.request(request).finally(() => inflight.delete(key)),
+      waiters: 1
+    }
+    inflight.set(key, pending)
+    const result = await pending.promise
+    const stored = remember(key, request.path, result)
+    // 只有进缓存或被并发合并共享时才克隆，单次未缓存 GET 零开销直接返回
+    return stored || pending.waiters > 1 ? copy(result) : result
   }
 
   return {

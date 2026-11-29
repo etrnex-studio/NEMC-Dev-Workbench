@@ -67,10 +67,13 @@ async function load(): Promise<void> {
   }
   loading.value = true
   try {
-    rows.value = (await run(() => props.source.fetch(current, ids.value))) ?? []
+    const [fetched] = await Promise.all([
+      run(() => props.source.fetch(current, ids.value)),
+      sums.value ? loadDaily() : Promise.resolve()
+    ])
+    rows.value = fetched ?? []
     items.value = withNames(items.value, rows.value)
     pager.reset()
-    if (sums.value) await loadDaily()
   } finally {
     loading.value = false
   }

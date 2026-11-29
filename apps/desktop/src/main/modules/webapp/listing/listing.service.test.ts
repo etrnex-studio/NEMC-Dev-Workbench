@@ -9,7 +9,13 @@ import { createDemoPlatform } from '@workbench/nemc-api/demo'
 import { isOk, ok, type Result } from '@workbench/shared'
 import { describe, expect, it } from 'vitest'
 import { detailView } from './listing.detail'
-import { feedbackView, listingContext, priceAdjustView, toRowView } from './listing.service'
+import {
+  feedbackView,
+  listingContext,
+  priceAdjustView,
+  rowsByIds,
+  toRowView
+} from './listing.service'
 
 const demoClient = () => createNemcClient({ fetch: createDemoPlatform({ latencyMs: 0 }).fetch })
 
@@ -98,5 +104,29 @@ describe('上架管理视图加工', () => {
   it('定价调整：档位版与渠道价', async () => {
     const view = value(await priceAdjustView(fakeClient({}), '1'))
     expect(view).toMatchObject({ rankMode: true, channel: true, tip: '提示' })
+  })
+
+  it('rowsByIds 有界并发查询并保持输入顺序', async () => {
+    let active = 0
+    let peak = 0
+    const ids = ['id1', 'id2', 'id3', 'id4', 'id5', 'id6', 'id7']
+    const client = {
+      listing: {
+        list: async ({ keyword }: { keyword: string }) => {
+          active += 1
+          peak = Math.max(peak, active)
+          await new Promise((r) => setTimeout(r, 10))
+          active -= 1
+          return ok({
+            total: 1,
+            items: [{ id: keyword, platformOfflineReasonHtml: '' } as ListingRow]
+          })
+        }
+      }
+    } as unknown as NemcClient
+    const rows = value(await rowsByIds(client, ids))
+    expect(rows.map((r) => r.id)).toEqual(ids)
+    expect(peak).toBeGreaterThan(1)
+    expect(peak).toBeLessThanOrEqual(5)
   })
 })

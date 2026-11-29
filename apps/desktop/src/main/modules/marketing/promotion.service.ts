@@ -49,10 +49,11 @@ async function configs(client: NemcClient) {
 
 /** 推广位页面初始化需要的全部只读数据；配置项缺失时降级为空文案，不阻塞页面。 */
 async function overview(client: NemcClient): Promise<Result<PromotionOverview>> {
-  const [switches, positions, deposit] = await Promise.all([
+  const [switches, positions, deposit, extra] = await Promise.all([
     client.promotion.switches(),
     client.promotion.positions(),
-    client.promotion.deposit()
+    client.promotion.deposit(),
+    configs(client)
   ])
   if (!isOk(switches)) return switches
   if (!isOk(positions)) return positions
@@ -62,7 +63,7 @@ async function overview(client: NemcClient): Promise<Result<PromotionOverview>> 
     switches: switches.value,
     positions: positions.value,
     deposit: deposit.value,
-    ...(await configs(client))
+    ...extra
   })
 }
 

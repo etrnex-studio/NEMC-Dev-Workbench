@@ -131,6 +131,8 @@ export async function placeholderVideo(
   for (let frame = 0; frame < seconds * FPS; frame++) {
     drawProgress(ctx, base, { t: frame / FPS, seconds })
     await video.add(frame / FPS, 1 / FPS)
+    // 每半秒让出一次主线程，避免持续编码期间界面动画与取消交互卡顿
+    if (frame > 0 && frame % 15 === 0) await new Promise<void>((r) => setTimeout(r, 0))
   }
   if (audio) {
     const { numberOfChannels, sampleRate } = AUDIO

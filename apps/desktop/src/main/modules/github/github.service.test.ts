@@ -245,4 +245,24 @@ describe('GitHub 令牌刷新', () => {
     expect((await setup(api, secrets, clock).status()).account?.login).toBe('steve')
     expect(api.calls).toEqual([USER, TOKEN, USER])
   })
+
+  it('signedIn 仅按本地凭据判断，快过期时也不发网络刷新请求', async () => {
+    const clock = { t: 9 * HOUR }
+    const api = fakeApi({})
+    const refreshable = setup(api, memorySecrets({ 'github.token': stored(8 * HOUR) }), clock)
+    expect(await refreshable.signedIn()).toBe(true)
+    expect(api.calls).toEqual([])
+
+    const expired = setup(
+      api,
+      memorySecrets({ 'github.token': stored(8 * HOUR, 8.5 * HOUR) }),
+      clock
+    )
+    expect(await expired.signedIn()).toBe(false)
+    expect(api.calls).toEqual([])
+
+    const empty = setup(api, memorySecrets(), clock)
+    expect(await empty.signedIn()).toBe(false)
+    expect(api.calls).toEqual([])
+  })
 })

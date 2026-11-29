@@ -26,8 +26,9 @@ export function useLogLines(selectedId: Ref<string | null>) {
   function append(cache: Cache, chunk: Pick<LogChunk, 'lines' | 'next'>): void {
     const fresh = chunk.lines.filter((l) => l.seq > cache.next)
     if (fresh.length === 0) return
-    cache.lines = cache.lines.concat(classify(fresh, cache.lines.at(-1)?.level ?? null))
-    if (cache.lines.length > KEEP) cache.lines = cache.lines.slice(cache.lines.length - KEEP)
+    const classified = classify(fresh, cache.lines.at(-1)?.level ?? null)
+    cache.lines.push(...classified)
+    if (cache.lines.length > KEEP) cache.lines.splice(0, cache.lines.length - KEEP)
     cache.next = Math.max(cache.next, chunk.next)
   }
 

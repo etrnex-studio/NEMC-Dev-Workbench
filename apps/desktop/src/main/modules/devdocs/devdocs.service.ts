@@ -21,6 +21,7 @@ export interface DevDocsDeps {
   readonly cache: DocsCache
   readonly logger: Logger
   readonly favorites: DocFavorites
+  readonly now?: () => number
 }
 
 export interface DevDocsService {
@@ -136,32 +137,61 @@ async function setFavorite(
   return ok(await favorites.set({ section, path, title: entry.title }, true))
 }
 
+/** 内存目录缓存有效期：避免每次打开文档页都对入口 index.html 重发条件请求。 */
+const CATALOG_TTL_MS = 5 * 60_000
+
+type CatalogMemo = Map<DocsSection, { readonly at: number; readonly view: DocCatalogView }>
+
+async function fetchSectionCatalog(
+  deps: DevDocsDeps,
+  load: ReturnType<typeof createLoader>,
+  ctx: { readonly section: DocsSection; readonly memo: CatalogMemo; readonly now: () => number }
+): Promise<Result<DocCatalogView>> {
+  const { section, memo, now } = ctx
+  try {
+    const index = await load(sectionUrl(section), `index:${section}`, (html) =>
+      JSON.stringify(findAppScript(html))
+    )
+    const app = JSON.parse(index.text) as ReturnType<typeof findAppScript>
+    if (!app) return fail('unknown', '文档站的结构已变化，无法读取目录', { code: 'docs_changed' })
+    const known = memo.get(section)?.view
+    if (known?.version === app.version) {
+      const refreshed = { ...known, stale: index.stale, updated: false }
+      memo.set(section, { at: now(), view: refreshed })
+      return ok(refreshed)
+    }
+    const body = await siteCatalog(deps, section, app.url)
+    const previous = (await deps.cache.get(`version:${section}`))?.text
+    await deps.cache.set(`version:${section}`, { text: app.version, lastModified: null })
+    const updated = Boolean(previous && previous !== app.version)
+    const view = { section, ...body, version: app.version, updated, stale: index.stale }
+    memo.set(section, { at: now(), view })
+    if (!index.stale) await deps.favorites.prune(section, view.pages)
+    return ok(view)
+  } catch (error) {
+    return unavailable(error)
+  }
+}
+
 /** 开发文档：目录按 app.js 的哈希缓存，正文按页缓存；只读取目录中列出的页面。 */
 export function createDevDocsService(deps: DevDocsDeps): DevDocsService {
   const load = createLoader(deps)
-  const memo = new Map<DocsSection, DocCatalogView>()
+  const now = deps.now ?? Date.now
+  const memo: CatalogMemo = new Map()
+  const inflight = new Map<DocsSection, Promise<Result<DocCatalogView>>>()
 
-  async function catalog(section: DocsSection): Promise<Result<DocCatalogView>> {
-    try {
-      const index = await load(sectionUrl(section), `index:${section}`, (html) =>
-        JSON.stringify(findAppScript(html))
-      )
-      const app = JSON.parse(index.text) as ReturnType<typeof findAppScript>
-      if (!app) return fail('unknown', '文档站的结构已变化，无法读取目录', { code: 'docs_changed' })
-      const known = memo.get(section)
-      if (known?.version === app.version)
-        return ok({ ...known, stale: index.stale, updated: false })
-      const body = await siteCatalog(deps, section, app.url)
-      const previous = (await deps.cache.get(`version:${section}`))?.text
-      await deps.cache.set(`version:${section}`, { text: app.version, lastModified: null })
-      const updated = Boolean(previous && previous !== app.version)
-      const view = { section, ...body, version: app.version, updated, stale: index.stale }
-      memo.set(section, view)
-      if (!index.stale) await deps.favorites.prune(section, view.pages)
-      return ok(view)
-    } catch (error) {
-      return unavailable(error)
+  function catalog(section: DocsSection): Promise<Result<DocCatalogView>> {
+    const cached = memo.get(section)
+    if (cached && now() - cached.at < CATALOG_TTL_MS) {
+      return Promise.resolve(ok({ ...cached.view, updated: false }))
     }
+    const pending = inflight.get(section)
+    if (pending) return pending
+    const task = fetchSectionCatalog(deps, load, { section, memo, now }).finally(() =>
+      inflight.delete(section)
+    )
+    inflight.set(section, task)
+    return task
   }
 
   async function page(section: DocsSection, path: string): Promise<Result<DocPageView>> {
@@ -177,7 +207,7 @@ export function createDevDocsService(deps: DevDocsDeps): DevDocsService {
     fetch: deps.fetch,
     catalog: async (section) => {
       const known = memo.get(section)
-      return known ? ok(known) : catalog(section)
+      return known ? ok(known.view) : catalog(section)
     }
   })
 

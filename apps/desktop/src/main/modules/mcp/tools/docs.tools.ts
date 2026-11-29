@@ -61,10 +61,16 @@ export const docsSearch = defineTool({
   },
   async run(args, { call }) {
     const terms = args.query.toLowerCase().split(/\s+/).filter(Boolean)
+    const sections = args.section ? [args.section] : SECTIONS
+    const catalogs = await Promise.all(
+      sections.map(async (name) => ({
+        name,
+        catalog: await call('devdocs:catalog', { section: name })
+      }))
+    )
     const hits: Hit[] = []
     const stale: DocsSection[] = []
-    for (const name of args.section ? [args.section] : SECTIONS) {
-      const catalog = await call('devdocs:catalog', { section: name })
+    for (const { name, catalog } of catalogs) {
       if (!isOk(catalog)) return catalog
       if (catalog.value.stale) stale.push(name)
       hits.push(...searchIn(catalog.value, terms))

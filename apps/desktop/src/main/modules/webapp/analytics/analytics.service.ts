@@ -62,7 +62,14 @@ export function aggregateSummary(rows: readonly AnalyticsDayRow[]): AnalyticsSum
 /** 性能多模组：时长与帧率平均保留 2 位，内存平均保留 1 位，卡顿次数求和。 */
 export function aggregatePerf(rows: readonly AnalyticsPerfRow[]): AnalyticsPerfSummary[] {
   const groups = new Map<string, AnalyticsPerfRow[]>()
-  for (const r of rows) groups.set(r.itemId, [...(groups.get(r.itemId) ?? []), r])
+  for (const r of rows) {
+    let list = groups.get(r.itemId)
+    if (!list) {
+      list = []
+      groups.set(r.itemId, list)
+    }
+    list.push(r)
+  }
   return [...groups.values()].map((g) => ({
     itemId: g[0]?.itemId ?? '',
     itemName: g[0]?.itemName ?? '',

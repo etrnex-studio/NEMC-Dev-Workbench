@@ -74,6 +74,17 @@ describe('createTransport', () => {
       kind: 'unknown',
       message: '请求超时，结果未知'
     })
+
+    const ac = new AbortController()
+    const controlled = createTransport({
+      fetch: hang,
+      baseUrl: BASE,
+      approvals: createApprovalRegistry(),
+      timeoutMs: 60_000
+    })
+    const pending = controlled.request({ method: 'GET', path: 'a', signal: ac.signal })
+    ac.abort(new DOMException('cancelled', 'AbortError'))
+    expect(await pending).toEqual({ kind: 'unknown', message: '网络异常，结果未知' })
   })
 
   it('拒绝绝对地址，不发出请求', async () => {

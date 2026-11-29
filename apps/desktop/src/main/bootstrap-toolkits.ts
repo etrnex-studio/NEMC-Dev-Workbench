@@ -45,10 +45,14 @@ interface ToolkitPorts {
 }
 
 const MCDK_API_PREFIX = 'https://api.github.com/repos/GitHub-Zero123/MCDevTool/'
+const DOWNLOAD_TIMEOUT_MS = 5 * 60_000
 
-/** 公开下载走无 Cookie 的内存分区（与开发文档相同），跟随重定向；内容由调用方按摘要校验。 */
-const publicDownload = createFileDownloader((url) =>
-  publicSession().fetch(url, { credentials: 'omit' })
+/** 公开下载走无 Cookie 的内存分区（与开发文档相同），跟随重定向；带超时上限，内容由调用方按摘要校验。 */
+const publicDownload = createFileDownloader((url, signal) =>
+  publicSession().fetch(url, {
+    credentials: 'omit',
+    signal: signal ?? AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)
+  })
 )
 
 /** <存储>/toolkits/<名称>；存储根目录不可用时退回应用数据目录。 */

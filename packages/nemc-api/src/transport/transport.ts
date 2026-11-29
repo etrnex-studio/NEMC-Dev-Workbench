@@ -23,6 +23,8 @@ export interface RequestOptions {
   query?: Readonly<Record<string, string | number | boolean | undefined>>
   body?: unknown
   approval?: { token: ReviewApproval; target: ApprovalTarget }
+  /** 可选外部取消信号；与整体超时合并，先触发者中止请求。 */
+  signal?: AbortSignal
 }
 
 export interface DownloadedFile {
@@ -155,6 +157,11 @@ const failNetwork = (error: unknown): Failure => {
   return fail('unknown', timedOut ? '请求超时，结果未知' : '网络异常，结果未知')
 }
 
+const requestSignal = (timeoutMs: number, signal?: AbortSignal): AbortSignal =>
+  signal
+    ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+    : AbortSignal.timeout(timeoutMs)
+
 export function createTransport(options: TransportOptions): Transport {
   const timeoutMs = options.timeoutMs ?? 100_000
   return {
@@ -176,7 +183,7 @@ export function createTransport(options: TransportOptions): Transport {
             ? { Accept: 'application/json', 'Content-Type': 'application/json' }
             : { Accept: 'application/json' },
           body: hasBody ? JSON.stringify(request.body) : undefined,
-          signal: AbortSignal.timeout(timeoutMs)
+          signal: requestSignal(timeoutMs, request.signal)
         })
         return await parseResponse(response)
       } catch (error) {
