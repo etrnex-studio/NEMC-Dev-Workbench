@@ -7,7 +7,8 @@ import {
   enabledSchema,
   permissionSchema,
   portSchema,
-  transportSchema
+  transportSchema,
+  unrestrictedSchema
 } from './mcp.schema'
 import type { McpService } from './mcp.service'
 
@@ -20,6 +21,11 @@ function serverRoutes(service: McpService): AnyRoute[] {
       channel: 'mcp:set-enabled',
       schema: enabledSchema,
       handle: async ({ enabled }) => ok(await service.setEnabled(enabled))
+    }),
+    defineRoute({
+      channel: 'mcp:set-unrestricted',
+      schema: unrestrictedSchema,
+      handle: async ({ unrestricted }) => ok(await service.setUnrestricted(unrestricted))
     }),
     defineRoute({
       channel: 'mcp:set-port',

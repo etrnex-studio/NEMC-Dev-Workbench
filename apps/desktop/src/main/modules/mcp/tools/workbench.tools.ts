@@ -54,3 +54,14 @@ export const workbenchStatus = defineTool({
     })
   }
 })
+
+export const storageOverview = defineTool({
+  name: 'storage_overview',
+  group: 'workbench',
+  risk: 'read',
+  title: '存储空间概览',
+  description:
+    '读取工作台存储根目录的位置、是否自定义位置，以及开发测试数据、开发套件、运行日志与缓存的磁盘占用统计。',
+  input: {},
+  run: async (_args, { call }) => call('storage:overview', null)
+})

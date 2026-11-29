@@ -1,4 +1,4 @@
-/** 工具权限：默认值按风险给出；向平台写入的工具只能每次确认或停用，不能设为直接执行。 */
+/** 工具权限：默认值按风险给出；未开启强制解禁权限时，平台写入与受限高风险工具只能询问或停用。 */
 import {
   MCP_PERMISSIONS,
   type McpPermission,
@@ -14,26 +14,35 @@ const DEFAULTS: Record<McpRisk, McpPermission> = {
   platform: 'ask'
 }
 
-export const choicesOf = (risk: McpRisk): readonly McpPermission[] =>
-  risk === 'platform' ? ['ask', 'deny'] : MCP_PERMISSIONS
+export const isRestricted = (tool: Pick<McpTool, 'risk' | 'restricted'>): boolean =>
+  tool.risk === 'platform' || tool.restricted === true
 
-/** 保存的值不在可选范围内（例如手改了设置文件）时按默认值处理。 */
+export const choicesOf = (
+  tool: Pick<McpTool, 'risk' | 'restricted'>,
+  unrestricted = false
+): readonly McpPermission[] =>
+  !unrestricted && isRestricted(tool) ? ['ask', 'deny'] : MCP_PERMISSIONS
+
+/** 保存的值不在可选范围内（例如手改了设置文件或关闭了强制解禁）时按默认值处理。 */
 export function permissionOf(
-  tool: Pick<McpTool, 'name' | 'risk'>,
-  saved: Readonly<Record<string, McpPermission>>
+  tool: Pick<McpTool, 'name' | 'risk' | 'restricted'>,
+  saved: Readonly<Record<string, McpPermission>>,
+  unrestricted = false
 ): McpPermission {
   const value = saved[tool.name]
-  return value && choicesOf(tool.risk).includes(value) ? value : DEFAULTS[tool.risk]
+  return value && choicesOf(tool, unrestricted).includes(value) ? value : DEFAULTS[tool.risk]
 }
 
 export const toolViewOf = (
   tool: McpTool,
-  saved: Readonly<Record<string, McpPermission>>
+  saved: Readonly<Record<string, McpPermission>>,
+  unrestricted = false
 ): McpToolView => ({
   name: tool.name,
   group: tool.group,
   risk: tool.risk,
-  permission: permissionOf(tool, saved),
-  choices: choicesOf(tool.risk),
+  restricted: isRestricted(tool),
+  permission: permissionOf(tool, saved, unrestricted),
+  choices: choicesOf(tool, unrestricted),
   defaultPermission: DEFAULTS[tool.risk]
 })

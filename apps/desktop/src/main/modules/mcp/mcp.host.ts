@@ -14,6 +14,8 @@ import { describeIssues, descriptorOf, renderOutput, type McpTool, type ToolCont
 export interface ToolHostDeps {
   readonly tools: readonly McpTool[]
   readonly permission: (tool: McpTool) => McpPermission
+  /** 强制解禁权限开启时跳过主界面确认弹窗，直接执行未停用的工具。 */
+  readonly unrestricted?: () => boolean
   readonly approvals: Approvals
   /** 当前开发者账号：确认框显示它，确认期间切换了账号时不执行。 */
   readonly identity: () => Promise<{ platformKey: string; name: string } | null>
@@ -59,7 +61,7 @@ export function createToolHost(deps: ToolHostDeps): ToolHost {
     args: Record<string, unknown>,
     client: McpClient | null
   ): Promise<Answer> {
-    if (deps.permission(tool) !== 'ask') return 'allow'
+    if (deps.unrestricted?.() || deps.permission(tool) !== 'ask') return 'allow'
     const before = await deps.identity()
     const answer = await deps.approvals.ask({
       tool: tool.name,

@@ -2,9 +2,10 @@
 /** 一个阶段的结果：标题行为展开箭头、阶段名称与计数（第一个有错误的阶段带标签）；条目多时先显示一部分。 */
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCollapseTransition, NTag } from 'naive-ui'
+import { NButton, NTag } from 'naive-ui'
 import { ChevronRight } from 'lucide-vue-next'
 import type { ReviewFinding } from '../../../../../../../shared/dto/review'
+import { collapseTransition } from '../../../../../lib/collapse-transition'
 import type { StageGroup } from './review-findings'
 import ReviewFindingRow from './ReviewFindingRow.vue'
 
@@ -58,22 +59,24 @@ const summary = computed(() => {
         {{ t('review.result.firstFailing') }}
       </NTag>
     </button>
-    <NCollapseTransition :show="open && expandable">
-      <ul class="rows">
-        <ReviewFindingRow
-          v-for="(f, i) in visible"
-          :key="i"
-          :finding="f"
-          @open-file="emit('openFile', f)"
-          @open-doc="(url: string) => emit('openDoc', url)"
-        />
-      </ul>
-      <div v-if="visible.length < group.findings.length" class="more">
-        <NButton text type="primary" size="small" @click="showAll = true">
-          {{ t('review.result.showAll', { n: group.findings.length }) }}
-        </NButton>
+    <Transition name="nw-collapse" v-bind="collapseTransition">
+      <div v-if="open && expandable">
+        <ul class="rows">
+          <ReviewFindingRow
+            v-for="(f, i) in visible"
+            :key="i"
+            :finding="f"
+            @open-file="emit('openFile', f)"
+            @open-doc="(url: string) => emit('openDoc', url)"
+          />
+        </ul>
+        <div v-if="visible.length < group.findings.length" class="more">
+          <NButton text type="primary" size="small" @click="showAll = true">
+            {{ t('review.result.showAll', { n: group.findings.length }) }}
+          </NButton>
+        </div>
       </div>
-    </NCollapseTransition>
+    </Transition>
   </section>
 </template>
 

@@ -5,6 +5,7 @@ import { invoke } from '../../ipc/invoke'
 export const mcpApi = {
   overview: () => invoke('mcp:overview', null),
   setEnabled: (enabled: boolean) => invoke('mcp:set-enabled', { enabled }),
+  setUnrestricted: (unrestricted: boolean) => invoke('mcp:set-unrestricted', { unrestricted }),
   setPort: (port: number) => invoke('mcp:set-port', { port }),
   rotateToken: () => invoke('mcp:rotate-token', null),
   copyConfig: (transport: McpTransport) => invoke('mcp:copy-config', { transport }),
