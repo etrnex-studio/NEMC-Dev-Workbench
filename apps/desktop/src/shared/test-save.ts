@@ -20,15 +20,19 @@ export const relaunchInput = (s: TestSaveView): TestLaunchInput => ({
   options: s.options,
   resetWorld: s.resetWorld,
   extraProjectIds: [...s.extraProjectIds],
-  devpackPath: null
+  devpackPath: s.devpackPath ?? null
 })
 
 /** 名称比较忽略首尾空白与大小写。 */
 export const sameSaveName = (a: string, b: string): boolean =>
   a.trim().toLowerCase() === b.trim().toLowerCase()
 
-export const nameTaken = (saves: readonly { readonly name: string }[], name: string): boolean =>
-  saves.some((s) => sameSaveName(s.name, name))
+export const nameTaken = (
+  saves: readonly { readonly id?: string; readonly name: string }[],
+  name: string,
+  excludeId?: string | null
+): boolean =>
+  saves.some((s) => (excludeId ? s.id !== excludeId : true) && sameSaveName(s.name, name))
 
 /** 不与已有存档重名的名称：重名时依次加上 2、3……；总长不超过 64。 */
 export function uniqueName(saves: readonly { readonly name: string }[], base: string): string {

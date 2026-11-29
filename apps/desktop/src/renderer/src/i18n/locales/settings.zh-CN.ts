@@ -226,6 +226,25 @@ export default {
     latest: '新版本',
     autoCheck: '自动检查',
     autoCheckHint: '启动约 10 秒后检查一次。关闭后只在这里手动检查。',
+    prerelease: '接收测试版',
+    prereleaseHint: '开启后可收到 Alpha、Beta、RC 等预发布版本；关闭时只检查正式稳定版。',
+    channels: {
+      stable: '稳定版',
+      rc: 'RC 候选版',
+      beta: 'Beta 测试版',
+      alpha: 'Alpha 测试版',
+      prerelease: '测试版'
+    },
+    changelog: {
+      title: '发现新版本',
+      notesHeading: '更新日志',
+      emptyNotes: '此次发布未附带更新说明。',
+      view: '查看更新日志',
+      skip: '跳过此版本',
+      later: '稍后提醒',
+      background: '后台下载',
+      updateNow: '立即更新'
+    },
     progress: '已下载 {percent}%',
     check: '检查更新',
     download: '下载更新',

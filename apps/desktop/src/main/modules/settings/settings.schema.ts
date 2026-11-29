@@ -23,14 +23,25 @@ export const appSettingsSchema = z.object({
     .record(z.string().max(64), z.string().max(1024))
     .refine((r) => Object.keys(r).length <= 500)
     .default({}),
-  updates: z.object({ autoCheck: z.boolean().default(true) }).default({ autoCheck: true })
+  updates: z
+    .object({
+      autoCheck: z.boolean().default(true),
+      prerelease: z.boolean().default(false)
+    })
+    .default({ autoCheck: true, prerelease: false })
 })
 
-// 界面只能改语言、主题与自动检查更新；git 路径会被主进程执行，只能经系统对话框选择（git:choose-path）
+// 界面只能改语言、主题与更新选项；git 路径会被主进程执行，只能经系统对话框选择（git:choose-path）
 export const appSettingsPatchSchema = z
   .object({
     locale: z.enum(LOCALES).optional(),
     theme: z.enum(THEME_PREFERENCES).optional(),
-    updates: z.object({ autoCheck: z.boolean() }).strict().optional()
+    updates: z
+      .object({
+        autoCheck: z.boolean().optional(),
+        prerelease: z.boolean().optional()
+      })
+      .strict()
+      .optional()
   })
   .strict()

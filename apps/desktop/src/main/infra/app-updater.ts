@@ -7,15 +7,22 @@ import { NsisUpdater, type ProgressInfo, type UpdateInfo } from 'electron-update
 import type { UpdateUnsupportedReason } from '../../shared/dto/updater'
 import type { Logger } from './logger'
 
-/** 发现的新版本；notes 为发布说明原文（GitHub 发布页为 HTML）。 */
+/** 发现的新版本；notes 为发布说明原文（GitHub 发布页为 HTML 或 Markdown）。 */
 export interface FoundUpdate {
   readonly version: string
+  readonly releaseName?: string | null
+  readonly releaseDate?: string | null
   readonly notes: string | null
+}
+
+export interface UpdateCheckOptions {
+  /** 是否接收预发布版本（alpha / beta / rc 等）。 */
+  readonly allowPrerelease: boolean
 }
 
 export interface AppUpdaterPort {
   /** 检查更新；没有新版本时为 null，失败时抛出。 */
-  check(): Promise<FoundUpdate | null>
+  check(options: UpdateCheckOptions): Promise<FoundUpdate | null>
   /** 下载 check 发现的版本，进度为 0–100；失败时抛出。 */
   download(onProgress: (percent: number) => void): Promise<void>
   /** 退出并静默安装，安装完成后重新启动应用。 */
@@ -35,7 +42,7 @@ const firstLine = (message: unknown): string =>
 function notesOf(info: UpdateInfo): string | null {
   const notes = info.releaseNotes
   if (typeof notes === 'string') return notes
-  if (Array.isArray(notes)) return notes.map((item) => item.note ?? '').join('\n')
+  if (Array.isArray(notes)) return notes.map((item) => item.note ?? '').join('\n\n')
   return null
 }
 
@@ -43,6 +50,8 @@ export function createAppUpdater(logger: Logger): AppUpdaterPort {
   const updater = new NsisUpdater()
   updater.autoDownload = false
   updater.autoInstallOnAppQuit = true
+  // electron-updater 在当前版本含预发布段时默认允许测试版，这里显式关闭，由设置控制
+  updater.allowPrerelease = false
   updater.logger = {
     info: (message: unknown) => logger.info('updater', firstLine(message)),
     warn: (message: unknown) => logger.warn('updater', firstLine(message)),
@@ -50,10 +59,17 @@ export function createAppUpdater(logger: Logger): AppUpdaterPort {
     debug: (message: string) => logger.debug('updater', firstLine(message))
   }
   return {
-    async check() {
+    async check({ allowPrerelease }) {
+      updater.allowPrerelease = allowPrerelease
       const result = await updater.checkForUpdates()
       if (!result?.isUpdateAvailable) return null
-      return { version: result.updateInfo.version, notes: notesOf(result.updateInfo) }
+      const info = result.updateInfo
+      return {
+        version: info.version,
+        releaseName: info.releaseName ?? null,
+        releaseDate: info.releaseDate ?? null,
+        notes: notesOf(info)
+      }
     },
     async download(onProgress) {
       const listener = (info: ProgressInfo) => onProgress(info.percent)

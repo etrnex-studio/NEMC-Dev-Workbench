@@ -50,7 +50,7 @@ function saveFor(file: SavesFile, input: TestLaunchInput): Result<TestSave> {
   }
   const found = file.saves.find((s) => s.id === input.saveId && s.projectId === input.projectId)
   if (!found) return fail('invalid', '找不到这个测试存档', { code: 'unknown_save' })
-  return ok({ ...found, ...base, devpackPath: input.devpackPath ?? found.devpackPath })
+  return ok({ ...found, ...base, isolation: found.isolation, devpackPath: input.devpackPath })
 }
 
 /** 不隔离的测试共用真实的游戏数据目录，同一时间只能运行一个。 */

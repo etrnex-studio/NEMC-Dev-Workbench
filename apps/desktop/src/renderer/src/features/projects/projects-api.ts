@@ -65,6 +65,7 @@ export const projectsApi = {
   githubRepos: () => invoke('github:repos', null),
   devpacks: () => invoke('devpacks:overview', null),
   testingOverview: (projectId: string | null) => invoke('testing:overview', { projectId }),
+  testingSave: (input: TestLaunchInput) => invoke('testing:save', input),
   testingLaunch: (input: TestLaunchInput) => invoke('testing:launch', input),
   testingStop: (saveId: string) => invoke('testing:stop', { saveId }),
   testingReload: (saveId: string, kind: TestReloadKind) =>

@@ -256,6 +256,26 @@ export default {
     latest: 'New version',
     autoCheck: 'Check automatically',
     autoCheckHint: 'Checks once about 10 seconds after startup. When off, check manually here.',
+    prerelease: 'Receive pre-releases',
+    prereleaseHint:
+      'Include Alpha, Beta, RC and other pre-release builds. When off, only stable releases are checked.',
+    channels: {
+      stable: 'Stable',
+      rc: 'Release Candidate',
+      beta: 'Beta',
+      alpha: 'Alpha',
+      prerelease: 'Pre-release'
+    },
+    changelog: {
+      title: 'Update available',
+      notesHeading: 'Changelog',
+      emptyNotes: 'No release notes were provided for this version.',
+      view: 'View changelog',
+      skip: 'Skip this version',
+      later: 'Remind me later',
+      background: 'Download in background',
+      updateNow: 'Update now'
+    },
     progress: 'Downloaded {percent}%',
     check: 'Check for updates',
     download: 'Download update',

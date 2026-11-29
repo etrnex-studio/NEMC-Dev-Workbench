@@ -3,14 +3,18 @@
  * 检查与下载的失败只变成 error 状态并写日志，不弹对话框（发布页不可访问时也一样）。
  */
 import { fail, ok, type Failure, type Result } from '@workbench/shared'
-import type { UpdateStatus, UpdateUnsupportedReason } from '../../../shared/dto/updater'
+import {
+  releaseChannelOf,
+  type UpdateReleaseMeta,
+  type UpdateStatus,
+  type UpdateUnsupportedReason
+} from '../../../shared/dto/updater'
 import type { AppUpdaterPort, FoundUpdate } from '../../infra/app-updater'
-import { htmlToText } from '../../infra/html-text'
 import type { Logger } from '../../infra/logger'
+import { formatReleaseNotes } from './updater.notes'
 
 /** 启动后等一会儿再检查，不和启动时的其他请求抢网络。 */
 export const STARTUP_CHECK_DELAY_MS = 10_000
-const NOTES_LIMIT = 2000
 
 export interface UpdaterDeps {
   /** 可用时为 electron-updater 的适配；不可用（开发模式或不是 Windows）时为原因。 */
@@ -18,6 +22,8 @@ export interface UpdaterDeps {
     { readonly port: AppUpdaterPort } | { readonly unsupported: UpdateUnsupportedReason }
   /** 设置中是否在启动后自动检查。 */
   readonly autoCheck: () => Promise<boolean>
+  /** 设置中是否接收测试版（预发布版本）。 */
+  readonly allowPrerelease: () => Promise<boolean>
   /** 状态变化后调用：组合根推送给各窗口。 */
   readonly changed: (status: UpdateStatus) => void
   /** 延后执行；组合根为 setTimeout。 */
@@ -54,12 +60,17 @@ const summary = (error: unknown): string =>
 
 const clampPercent = (percent: number): number => Math.max(0, Math.min(100, Math.floor(percent)))
 
-/** 发布说明转成纯文本并截断；没有内容时省略。 */
-function availableOf(found: FoundUpdate): UpdateStatus {
-  const text = found.notes ? htmlToText(found.notes) : ''
-  if (!text) return { state: 'available', version: found.version }
-  const notes = text.length > NOTES_LIMIT ? `${text.slice(0, NOTES_LIMIT)}…` : text
-  return { state: 'available', version: found.version, notes }
+/** 发布说明整理为 Markdown，并带上标题与发布日期；空字段省略。 */
+function metaOf(found: FoundUpdate): UpdateReleaseMeta {
+  const releaseName = found.releaseName?.trim() || undefined
+  const releaseDate = found.releaseDate?.trim() || undefined
+  const notes = formatReleaseNotes(found.notes)
+  return {
+    version: found.version,
+    ...(releaseName ? { releaseName } : {}),
+    ...(releaseDate ? { releaseDate } : {}),
+    ...(notes ? { notes } : {})
+  }
 }
 
 function publish(session: Session, next: UpdateStatus): UpdateStatus {
@@ -71,8 +82,12 @@ function publish(session: Session, next: UpdateStatus): UpdateStatus {
 async function runCheck(session: Session): Promise<UpdateStatus> {
   publish(session, { state: 'checking' })
   try {
-    const found = await session.port.check()
-    return publish(session, found ? availableOf(found) : { state: 'not-available' })
+    const allowPrerelease = await session.deps.allowPrerelease()
+    const found = await session.port.check({ allowPrerelease })
+    if (!found || (!allowPrerelease && releaseChannelOf(found.version) !== 'stable')) {
+      return publish(session, { state: 'not-available' })
+    }
+    return publish(session, { state: 'available', ...metaOf(found) })
   } catch (error) {
     session.deps.logger.warn('updater', `检查更新失败：${summary(error)}`)
     return publish(session, { state: 'error', code: 'update_check_failed' })
@@ -80,18 +95,18 @@ async function runCheck(session: Session): Promise<UpdateStatus> {
 }
 
 // 进度只在整数百分比变化时推送，避免下载时频繁发事件
-async function runDownload(session: Session, version: string): Promise<UpdateStatus> {
+async function runDownload(session: Session, meta: UpdateReleaseMeta): Promise<UpdateStatus> {
   let shown = 0
-  publish(session, { state: 'downloading', version, percent: 0 })
+  publish(session, { state: 'downloading', ...meta, percent: 0 })
   try {
     await session.port.download((raw) => {
       const percent = clampPercent(raw)
       if (percent === shown) return
       shown = percent
-      publish(session, { state: 'downloading', version, percent })
+      publish(session, { state: 'downloading', ...meta, percent })
     })
-    session.deps.logger.info('updater', `更新 ${version} 已下载`)
-    return publish(session, { state: 'downloaded', version })
+    session.deps.logger.info('updater', `更新 ${meta.version} 已下载`)
+    return publish(session, { state: 'downloaded', ...meta })
   } catch (error) {
     session.deps.logger.warn('updater', `下载更新失败：${summary(error)}`)
     return publish(session, { state: 'error', code: 'update_download_failed' })
@@ -109,9 +124,8 @@ async function download(session: Session): Promise<Result<UpdateStatus>> {
   if (session.downloading) return ok(await session.downloading)
   const now = session.current
   if (now.state !== 'available') return NOT_AVAILABLE()
-  session.downloading = runDownload(session, now.version).finally(
-    () => (session.downloading = null)
-  )
+  const { state: _drop, ...meta } = now
+  session.downloading = runDownload(session, meta).finally(() => (session.downloading = null))
   return ok(await session.downloading)
 }
 

@@ -75,6 +75,8 @@ export interface TestSaveView {
   /** 地图项目每次启动是否按源码重新部署世界。 */
   readonly resetWorld: boolean
   readonly devpackVersion: string | null
+  /** 指定的开发包目录；null 表示使用默认开发包。 */
+  readonly devpackPath: string | null
   readonly extraProjectIds: readonly string[]
   readonly createdAt: number
   readonly lastLaunchedAt: number | null

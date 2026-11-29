@@ -20,6 +20,7 @@ function save(id: string, projectId: string): TestSaveView {
     },
     resetWorld: false,
     devpackVersion: null,
+    devpackPath: null,
     extraProjectIds: [],
     createdAt: 1,
     lastLaunchedAt: null,

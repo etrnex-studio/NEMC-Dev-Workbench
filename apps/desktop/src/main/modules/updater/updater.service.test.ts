@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { UpdateStatus } from '../../../shared/dto/updater'
-import type { AppUpdaterPort, FoundUpdate } from '../../infra/app-updater'
+import { releaseChannelOf, type UpdateStatus } from '../../../shared/dto/updater'
+import type { AppUpdaterPort, FoundUpdate, UpdateCheckOptions } from '../../infra/app-updater'
 import type { Logger } from '../../infra/logger'
 import { createUpdaterService, STARTUP_CHECK_DELAY_MS, type UpdaterDeps } from './updater.service'
 
@@ -10,10 +10,11 @@ function fakePort(options: {
   checkError?: Error
   progress?: number[]
 }) {
-  const calls = { check: 0, download: 0, install: 0 }
+  const calls = { check: 0, download: 0, install: 0, checkOptions: [] as UpdateCheckOptions[] }
   const port: AppUpdaterPort = {
-    async check() {
+    async check(checkOptions) {
       calls.check += 1
+      calls.checkOptions.push(checkOptions)
       if (options.checkError) throw options.checkError
       return options.found ?? null
     },
@@ -26,7 +27,10 @@ function fakePort(options: {
   return { port, calls }
 }
 
-function setup(backend: UpdaterDeps['backend'], autoCheck = true) {
+function setup(
+  backend: UpdaterDeps['backend'],
+  opts?: { autoCheck?: boolean; prerelease?: boolean }
+) {
   const published: UpdateStatus[] = []
   const tasks: { task: () => void; ms: number }[] = []
   const warnings: string[] = []
@@ -38,7 +42,8 @@ function setup(backend: UpdaterDeps['backend'], autoCheck = true) {
   }
   const service = createUpdaterService({
     backend,
-    autoCheck: async () => autoCheck,
+    autoCheck: async () => opts?.autoCheck ?? true,
+    allowPrerelease: async () => opts?.prerelease ?? false,
     changed: (status) => void published.push(status),
     schedule: (task, ms) => void tasks.push({ task, ms }),
     logger
@@ -46,7 +51,23 @@ function setup(backend: UpdaterDeps['backend'], autoCheck = true) {
   return { service, published, tasks, warnings }
 }
 
-const FOUND: FoundUpdate = { version: '1.2.0', notes: '<p>修复<b>若干</b>问题</p>' }
+const FOUND: FoundUpdate = {
+  version: '1.2.0',
+  releaseName: 'v1.2.0 正式版',
+  releaseDate: '2026-11-29T10:00:00.000Z',
+  notes: '<h2>更新内容</h2><ul><li>修复<strong>若干</strong>问题</li></ul>'
+}
+
+describe('版本渠道判定', () => {
+  it('区分稳定版与各类预发布版本', () => {
+    expect(releaseChannelOf('1.2.0')).toBe('stable')
+    expect(releaseChannelOf('v1.2.0')).toBe('stable')
+    expect(releaseChannelOf('1.2.0-alpha.1')).toBe('alpha')
+    expect(releaseChannelOf('1.2.0-beta.2')).toBe('beta')
+    expect(releaseChannelOf('1.2.0-rc.1')).toBe('rc')
+    expect(releaseChannelOf('1.2.0-preview.1')).toBe('prerelease')
+  })
+})
 
 describe('不可用时', () => {
   it('开发模式与其他系统只给出原因，不检查也不安排自动检查', async () => {
@@ -62,13 +83,35 @@ describe('不可用时', () => {
 })
 
 describe('检查更新', () => {
-  it('发现新版本：先推送检查中，再推送版本与纯文本的发布说明', async () => {
-    const { port } = fakePort({ found: FOUND })
+  it('发现新版本：先推送检查中，再推送版本与 Markdown 发布说明', async () => {
+    const { port, calls } = fakePort({ found: FOUND })
     const { service, published } = setup({ port })
     expect(service.status()).toEqual({ state: 'idle' })
     const status = await service.check()
-    expect(status).toEqual({ state: 'available', version: '1.2.0', notes: '修复若干问题' })
+    expect(calls.checkOptions).toEqual([{ allowPrerelease: false }])
+    expect(status).toEqual({
+      state: 'available',
+      version: '1.2.0',
+      releaseName: 'v1.2.0 正式版',
+      releaseDate: '2026-11-29T10:00:00.000Z',
+      notes: '## 更新内容\n\n- 修复**若干**问题'
+    })
     expect(published.map((s) => s.state)).toEqual(['checking', 'available'])
+  })
+
+  it('未开启接收测试版时忽略预发布版本，开启后正常接收', async () => {
+    const beta: FoundUpdate = { version: '1.3.0-beta.1', notes: '- 测试特性' }
+    const blocked = setup({ port: fakePort({ found: beta }).port }, { prerelease: false })
+    expect(await blocked.service.check()).toEqual({ state: 'not-available' })
+
+    const allowedPort = fakePort({ found: beta })
+    const allowed = setup({ port: allowedPort.port }, { prerelease: true })
+    expect(await allowed.service.check()).toEqual({
+      state: 'available',
+      version: '1.3.0-beta.1',
+      notes: '- 测试特性'
+    })
+    expect(allowedPort.calls.checkOptions).toEqual([{ allowPrerelease: true }])
   })
 
   it('没有新版本时为 not-available', async () => {
@@ -105,7 +148,7 @@ describe('启动后的自动检查', () => {
 
   it('关闭自动检查时不检查', async () => {
     const { port, calls } = fakePort({ found: FOUND })
-    const { service, tasks } = setup({ port }, false)
+    const { service, tasks } = setup({ port }, { autoCheck: false })
     service.start()
     tasks[0]?.task()
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -127,8 +170,9 @@ describe('下载与安装', () => {
     expect(calls.install).toBe(0)
   })
 
-  it('下载时按整数百分比推送进度，完成后可以重启安装', async () => {
-    const { port, calls } = fakePort({ found: FOUND, progress: [0.4, 12.3, 12.9, 57, 100] })
+  it('下载时按整数百分比推送进度并保留版本元信息，完成后可以重启安装', async () => {
+    const simple: FoundUpdate = { version: '1.2.0', notes: null }
+    const { port, calls } = fakePort({ found: simple, progress: [0.4, 12.3, 12.9, 57, 100] })
     const { service, published } = setup({ port })
     await service.check()
     published.length = 0

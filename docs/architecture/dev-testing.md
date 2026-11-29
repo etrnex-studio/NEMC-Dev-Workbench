@@ -106,6 +106,7 @@ MCDK 为项目动态生成的内容放在项目的 `.mcwb/mcdk/` 下：
 - **动态重载**（日志窗口顶部的下拉按钮）：脚本（`mcdk call reload_scripts`）；资源（`reload_game`，带 `reload_addons`，玩家会离开并重新进入存档：记下当时的进入次数，界面显示“正在重新进入存档”，次数增加后提示完成）；着色器、材质、粒子：列出存档装载的各项目资源包里的文件，用 `execute_code` 在客户端逐个调用 `clientlevel.reload_one_shader`、`clientlevel.reload_one_material_file`、`_particle_system.load`（与 MCDK 热更新相同的接口与命名规则）。JSON UI 的重载 MCDK 没有提供命令，需要在游戏里按 Ctrl+R。
 - **停止**：`mcdk stop`（直接结束游戏进程，不走正常保存）。
 - **删除项目与退出应用保护**：项目有运行中的测试时，删除项目与移除项目内的包默认拒绝（`project_running`），避免游戏或 MCDK 占用目录导致移入回收站失败；项目删除弹窗检测到运行中实例时提示并允许“停止测试并删除”。关闭主窗口或退出应用时若有运行中的测试，主进程拦截并在主窗口弹出应用内确认框（主窗口不可用时退回系统对话框兜底），供用户选择“停止测试并退出”“直接退出”或“取消”。
+- **仅创建与编辑存档**：新建时可点“仅创建”写入存档记录而不启动游戏；非地图项目（且未运行）的测试存档支持在 `⋯` 菜单中点“编辑”（地图项目与已移除项目置灰），开发测试页直接复用左侧表单并切换为“仅保存 / 保存并启动”，测试存档页弹出二级编辑弹窗。隔离方式始终锁定；世界已创建时锁定世界类型与种子，并同步改写 `level.dat` 与 `levelname.txt`。
 - **删除存档**：先用 `mcdk lane remove` 摘掉 Lane 的入口与联接，再删除存档目录（不跟随联接）与配置；运行中拒绝删除。
 
 ## 7. 存储
@@ -178,7 +179,7 @@ MCDK 为项目动态生成的内容放在项目的 `.mcwb/mcdk/` 下：
   - 状态：环境为可用、缺少模块（是 2.7 但缺少模块或 pip）、不可用（不是 2.7 或无法运行）、未找到；每个模块为已安装、版本不同（pylint 不是校准的 1.9.x，只提示，不阻止使用）、未安装、未知（没有可用的 2.7，或没有 pip）。选择的文件不是可以运行的 Python 2.7 时拒绝，不保存。结果缓存，重新检测、改设置或结果所指的文件不存在时刷新。
   - 安装（`python-env.install.ts`）：用户确认后，用检测确认过的 Python 2.7 运行 `python -E -u -m pip install pylint==1.9.5 astroid==1.6.6` 或 `python -E -u -m pip install --upgrade mc-netease-sdk`（最新版，不固定版本），没有 pip 时可先运行 `python -E -u -m ensurepip`。与探测相同的隔离；stdout 与 stderr 逐行经 `python-env:install-output` 推给界面；可以取消（结束进程），10 分钟超时；同一时间只运行一个；结束后重新检测。
 - **主进程** `modules/storage`：存储根目录的占用、迁移（`testing/` 与 `toolkits/`，嵌套判断按路径段、Windows 不区分大小写）与清理；测试数据经 testing 的 `TestData` 端口统计与清理，不读测试目录的结构。
-- **IPC**：`testing:*`（总览、启动、停止、重载、删除、打开存档目录）、`testing:storage*`（项目的测试数据位置）、`logs:*`（来源、读取、历史、打开历史、移除、导出、打开目录、打开窗口、动态执行、Traceback、JSON UI 的 `jsonui-screens` / `jsonui-roots` / `jsonui-children` / `jsonui-node`）、`perf:*`（`doctor`、`start`、`status`、`stop`、记录、数据集、用 Tracy 打开、实时连接）、`mcdk:*`（含 `mcdk:options*`）、`tracy:*`、`python-env:*`（状态、重新检测、选择与恢复、安装模块与 pip、取消）、`storage:*`；事件 `testing:changed`、`logs:appended`、`logs:sources-changed`、`logs:focus`、`mcdk:download-progress`、`tracy:download-progress`、`python-env:install-output`、`perf:focus`。
+- **IPC**：`testing:*`（总览、仅创建与编辑保存、启动、停止、重载、删除、打开存档目录）、`testing:storage*`（项目的测试数据位置）、`logs:*`（来源、读取、历史、打开历史、移除、导出、打开目录、打开窗口、动态执行、Traceback、JSON UI 的 `jsonui-screens` / `jsonui-roots` / `jsonui-children` / `jsonui-node`）、`perf:*`（`doctor`、`start`、`status`、`stop`、记录、数据集、用 Tracy 打开、实时连接）、`mcdk:*`（含 `mcdk:options*`）、`tracy:*`、`python-env:*`（状态、重新检测、选择与恢复、安装模块与 pip、取消）、`storage:*`；事件 `testing:changed`、`logs:appended`、`logs:sources-changed`、`logs:focus`、`mcdk:download-progress`、`tracy:download-progress`、`python-env:install-output`、`perf:focus`。
 - **界面**：项目详情的“开发测试”（新建存档、测试存档、运行日志）与概览的“存储”；侧栏“创作 › 测试存档”；设置的“开发套件”与“存储”；`features/logs` 日志窗口。
 - **MCP**：Agent 经 MCP 服务的 `testing_*` 工具使用同一批路由（[MCP 服务 §4](mcp.md#4-工具)）。存档视图带 `mcdkSession`（MCDK 的会话名，不隔离时为 `default`），查看单个项目时总览带 `mcdkProject`（`<项目>/.mcwb/mcdk`），Agent 据此对工作台的存档直接调用 `mcdk call`。新建存档的默认设置与重名规则在 `shared/test-save.ts`，界面与 MCP 工具共用。
 

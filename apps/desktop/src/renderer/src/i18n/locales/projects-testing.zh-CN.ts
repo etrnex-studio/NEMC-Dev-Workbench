@@ -1,6 +1,10 @@
 /** 项目详情的开发测试（简体中文，源语言）；并入 projects.testing。 */
 export default {
   newTitle: '新的测试存档',
+  editTitle: '编辑测试存档',
+  edit: '编辑',
+  cancelEdit: '取消编辑',
+  editingHint: '隔离方式在创建后不能更改；修改后会同步到下次启动配置。',
   saveName: '存档名称',
   nameTaken: '这个项目已有同名的测试存档',
   defaultWorld: '{name} 测试',
@@ -9,6 +13,7 @@ export default {
   worldType: '世界类型',
   worldTypes: { infinite: '无限', flat: '超平坦', old: '旧版有限' },
   mapLocked: '地图项目使用项目本身存档',
+  worldLocked: '世界已创建，不能更改世界类型与种子',
   seed: '种子',
   seedRandom: '留空为随机',
   rules: '规则',
@@ -38,6 +43,11 @@ export default {
     none: '直接使用真实的游戏数据目录，不可同时多开'
   },
   fixedIsolation: '隔离方式在创建后不能更改。',
+  createOnly: '仅创建',
+  created: '已创建测试存档',
+  saveOnly: '仅保存',
+  saved: '已保存测试存档',
+  saveAndLaunch: '保存并启动',
   launch: '启动测试',
   launched: '已启动，世界加载需要一些时间',
   savesTitle: '测试存档',

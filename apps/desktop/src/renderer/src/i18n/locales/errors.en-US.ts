@@ -137,6 +137,7 @@ export default {
   too_many_plugins: 'At most {limit} plugins can be declared',
   unknown_save: 'This test save was not found',
   duplicate_name: 'This project already has a test save named “{name}”',
+  map_save_readonly: 'Test saves of map projects cannot be edited',
   save_running: 'The game is running. Stop it first.',
   project_running: 'A test of this project is running. End it first.',
   tests_running: 'A test is running. End it first.',
