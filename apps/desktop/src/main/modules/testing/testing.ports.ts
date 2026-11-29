@@ -50,7 +50,15 @@ export interface McdkCliPort {
     target: McdkTargetPort,
     tool: string,
     args: object
-  ): Promise<Result<{ ok: boolean; output: string; text: string; structured: unknown }>>
+  ): Promise<
+    Result<{
+      ok: boolean
+      output: string
+      text: string
+      structured: unknown
+      images?: readonly { readonly data: string; readonly mimeType: string }[]
+    }>
+  >
   stop(target: McdkTargetPort): Promise<Result<null>>
   laneRemove(target: McdkTargetPort, laneRoot: string): Promise<Result<null>>
 }

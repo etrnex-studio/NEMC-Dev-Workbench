@@ -58,19 +58,53 @@ describe('createMcpService', () => {
   it('权限：默认按风险，平台写入不能直接执行', async () => {
     const { service } = setup()
     const tool = (name: string) => service.tools().find((t) => t.name === name)
-    expect(tool('projects_list')).toMatchObject({ permission: 'allow' })
-    expect(tool('testing_delete')).toMatchObject({ permission: 'ask' })
+    expect(tool('projects_list')).toMatchObject({ permission: 'allow', restricted: false })
+    expect(tool('testing_delete')).toMatchObject({
+      permission: 'ask',
+      restricted: true,
+      choices: ['ask', 'deny']
+    })
+    expect(tool('mcdk_cli')).toMatchObject({
+      permission: 'ask',
+      restricted: true,
+      choices: ['ask', 'deny']
+    })
     expect(tool('platform_reply_comment')).toMatchObject({
       permission: 'ask',
+      restricted: true,
       choices: ['ask', 'deny']
     })
     expect(await service.setPermission(['platform_reply_comment'], 'allow')).toMatchObject({
+      code: 'mcp_permission_invalid'
+    })
+    expect(await service.setPermission(['mcdk_cli'], 'allow')).toMatchObject({
       code: 'mcp_permission_invalid'
     })
     await service.setPermission(['projects_list', 'docs_read'], 'deny')
     expect(tool('docs_read')?.permission).toBe('deny')
     await service.resetPermissions()
     expect(tool('docs_read')?.permission).toBe('allow')
+  })
+
+  it('强制解禁权限：开启后解锁受限工具的 allow，关闭后自动收回为 ask', async () => {
+    const { service } = setup()
+    const tool = (name: string) => service.tools().find((t) => t.name === name)
+    expect(service.overview().unrestricted).toBe(false)
+    expect(await service.setUnrestricted(true)).toMatchObject({ unrestricted: true })
+    expect(tool('mcdk_cli')?.choices).toEqual(['allow', 'ask', 'deny'])
+    expect(tool('platform_apply_review')?.choices).toEqual(['allow', 'ask', 'deny'])
+    expect(
+      await service.setPermission(['mcdk_cli', 'platform_apply_review'], 'allow')
+    ).toMatchObject({
+      kind: 'ok'
+    })
+    expect(tool('mcdk_cli')?.permission).toBe('allow')
+    expect(await service.setUnrestricted(false)).toMatchObject({ unrestricted: false })
+    expect(tool('mcdk_cli')).toMatchObject({ permission: 'ask', choices: ['ask', 'deny'] })
+    expect(tool('platform_apply_review')).toMatchObject({
+      permission: 'ask',
+      choices: ['ask', 'deny']
+    })
   })
 
   it('复制配置时带上地址与令牌，换令牌后不同', async () => {

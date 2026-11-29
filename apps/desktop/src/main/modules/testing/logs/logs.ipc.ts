@@ -7,7 +7,8 @@ import {
   openWindowSchema,
   projectSchema,
   readSchema,
-  sourceIdSchema
+  sourceIdSchema,
+  waitSchema
 } from './logs.schema'
 import type { LogService } from './logs.service'
 
@@ -18,6 +19,11 @@ export function logRoutes(l: LogService): AnyRoute[] {
       channel: 'logs:read',
       schema: readSchema,
       handle: async (i) => l.read(i.sourceId, i.since)
+    }),
+    defineRoute({
+      channel: 'logs:wait',
+      schema: waitSchema,
+      handle: (i) => l.wait(i)
     }),
     defineRoute({
       channel: 'logs:history',
