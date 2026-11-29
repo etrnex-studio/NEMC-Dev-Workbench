@@ -14,6 +14,7 @@ import PageLayout from '../../../layouts/PageLayout.vue'
 import RemoveSaveDialog from '../components/detail/testing/RemoveSaveDialog.vue'
 import TestSaveList from '../components/detail/testing/TestSaveList.vue'
 import { useTesting } from '../composables/use-testing'
+import { groupTestSaves } from '../test-saves-groups'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -21,19 +22,10 @@ const testing = useTesting(ref(null))
 const { overview, busy } = testing
 const removing = ref<TestSaveView | null>(null)
 
-/** 按项目分组；项目名取自项目列表，已移除的项目显示为未知项目。 */
+/** 按项目分组；所有已移除项目的存档合并到同一个板块。 */
 const groups = computed(() => {
   const names = new Map((testing.projects.value?.projects ?? []).map((p) => [p.id, p.name]))
-  const byProject = new Map<string, TestSaveView[]>()
-  for (const s of overview.value?.saves ?? []) {
-    byProject.set(s.projectId, [...(byProject.get(s.projectId) ?? []), s])
-  }
-  return [...byProject].map(([id, saves]) => ({
-    id,
-    known: names.has(id),
-    name: names.get(id) ?? t('projects.saves.unknownProject'),
-    saves
-  }))
+  return groupTestSaves(overview.value?.saves ?? [], names, t('projects.saves.unknownProject'))
 })
 
 async function remove(): Promise<void> {
