@@ -41,7 +41,8 @@ const message = useMessage()
   width: env(titlebar-area-width, 100%);
   height: 100%;
   display: grid;
-  grid-template-columns: var(--nw-sider-w) 1fr var(--nw-sider-w);
+  /* 品牌列宽保持不小于 200px，侧栏收起时左上角标题不被挤压 */
+  grid-template-columns: minmax(200px, var(--nw-sider-w)) 1fr minmax(200px, var(--nw-sider-w));
   align-items: center;
 }
 

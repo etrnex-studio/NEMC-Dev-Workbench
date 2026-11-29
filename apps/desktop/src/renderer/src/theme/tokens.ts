@@ -111,6 +111,7 @@ const size = {
   hLg: 38,
   titlebarH: WINDOW_CHROME.titleBarHeight,
   siderW: 232,
+  siderCollapsedW: 64,
   inspectorW: 304,
   cardMin: 184
 } as const

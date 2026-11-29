@@ -17,9 +17,11 @@ import QuitConfirmDialog from './QuitConfirmDialog.vue'
 import SideNav from './SideNav.vue'
 import TitleBar from './TitleBar.vue'
 import UpdateChangelogDialog from './UpdateChangelogDialog.vue'
+import { useSiderCollapse } from './use-sider-collapse'
 import { useUpdateNotice } from './use-update-notice'
 
 const settings = useSettingsStore()
+const sider = useSiderCollapse()
 const dismissed = ref(false)
 const showNotice = computed(() => !dismissed.value && MACHINE_TRANSLATED.includes(settings.locale))
 // 上架管理列表在详情、编辑页之间来回切换，缓存页面实例，返回时只刷新列表
@@ -77,9 +79,9 @@ watch(
 </script>
 
 <template>
-  <div class="shell">
+  <div class="shell" :class="{ 'is-collapsed': sider.collapsed.value }">
     <TitleBar class="shell__title" />
-    <SideNav class="shell__nav" />
+    <SideNav class="shell__nav" :collapsed="sider.collapsed.value" @toggle="sider.toggle" />
     <main class="shell__main">
       <TranslationNotice
         v-if="showNotice"
@@ -116,6 +118,11 @@ watch(
   display: grid;
   grid-template-rows: var(--nw-titlebar-h) minmax(0, 1fr);
   grid-template-columns: var(--nw-sider-w) minmax(0, 1fr);
+  transition: grid-template-columns var(--nw-dur) var(--nw-ease);
+}
+
+.shell.is-collapsed {
+  grid-template-columns: var(--nw-sider-collapsed-w) minmax(0, 1fr);
 }
 
 .shell__title {
