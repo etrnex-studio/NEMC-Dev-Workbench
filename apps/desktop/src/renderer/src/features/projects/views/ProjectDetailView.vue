@@ -82,8 +82,10 @@ function onMore(key: string | number): void {
   else void looks.select(name)
 }
 
-async function deleteProject(confirmName: string): Promise<void> {
-  if (!project.value || !(await actions.deleteProject(project.value, confirmName))) return
+async function deleteProject(confirmName: string, stopRunning: boolean): Promise<void> {
+  if (!project.value || !(await actions.deleteProject(project.value, confirmName, stopRunning))) {
+    return
+  }
   dialog.value = null
   back()
 }
@@ -251,6 +253,7 @@ watch([id, accountKey], ([value]) => value && void detail.load(), { immediate: t
     <DeleteProjectDialog
       :show="dialog === 'delete'"
       :busy="busyId !== null"
+      :project-id="project?.id ?? ''"
       :name="project?.name ?? ''"
       @close="dialog = null"
       @submit="deleteProject"

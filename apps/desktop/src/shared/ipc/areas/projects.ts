@@ -59,8 +59,11 @@ export interface ProjectsContract {
   }
   /** 只从工作台移除登记，不动文件。 */
   'projects:remove': { request: Id; response: null }
-  /** 资源库内的项目移到系统回收站；confirmName 必须与项目名一致。 */
-  'projects:delete': { request: Id & { confirmName: string }; response: null }
+  /** 资源库内的项目移到系统回收站；confirmName 必须与项目名一致，stopRunning 为 true 时先停止正在运行的开发测试。 */
+  'projects:delete': {
+    request: Id & { confirmName: string; stopRunning?: boolean }
+    response: null
+  }
   'projects:relocate': { request: Id; response: ProjectCard }
   /** 按登记信息重新写入标记（workbench.json）。 */
   'projects:repair': { request: Id; response: ProjectCard }

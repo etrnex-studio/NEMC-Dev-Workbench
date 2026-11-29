@@ -20,6 +20,7 @@ import type { VsCodeLauncher } from './infra/vscode-launcher'
 import { createWebApi } from './infra/web-api'
 import { extractZip, zipBudget } from './infra/zip-archive'
 import type { Publish } from './ipc/events'
+import { lateBound } from './late-bound'
 import { createDevPacksModule } from './modules/devpacks'
 import { createGitModule } from './modules/git'
 import { createGithubModule, GITHUB_PREFIXES } from './modules/github'
@@ -35,7 +36,7 @@ import type { PythonEnvService } from './modules/python-env'
 import { createReviewModule, REVIEW_DIR } from './modules/review'
 import type { SettingsService } from './modules/settings'
 import { createStorageModule, storageRootOf } from './modules/storage'
-import { TESTING_DIR, type TestData } from './modules/testing'
+import { TESTING_DIR, type TestData, type TestingControl } from './modules/testing'
 import type { RendererEntry } from './windows/main-window'
 import { openExternalSafely } from './windows/security'
 
@@ -88,7 +89,11 @@ interface LocalPorts {
 
 function createProjects(
   logger: Logger,
-  p: LocalPorts & { chooseDir: ChooseDir; library: ProjectsDeps['library'] }
+  p: LocalPorts & {
+    chooseDir: ChooseDir
+    library: ProjectsDeps['library']
+    testing: ProjectsDeps['testing']
+  }
 ) {
   return createProjectsModule({
     library: p.library,
@@ -107,6 +112,7 @@ function createProjects(
     openPath,
     editor: p.editor,
     trash: trashPath,
+    testing: p.testing,
     publish: (progress) => p.publish('projects:import-progress', progress),
     publishClone: (progress) => p.publish('projects:clone-progress', progress),
     appVersion: app.getVersion(),
@@ -199,7 +205,15 @@ export function createLocalModules(logger: Logger, p: LocalPorts) {
     openPath
   })
   const ports = { ...p, chooseDir }
-  const projects = createProjects(logger, { ...ports, library: library.service })
+  const testingControl = lateBound<TestingControl>('开发测试模块')
+  const projects = createProjects(logger, {
+    ...ports,
+    library: library.service,
+    testing: {
+      hasRunning: (id) => testingControl.get().hasRunning(id),
+      stopForProject: (id) => testingControl.get().stopAll(id)
+    }
+  })
   const devpacks = createDevPacks(logger, ports)
   const storageRoot = storageRootOf({ settings: p.settings, libraryRoot: library.root })
   const { mcdk, tracy, pythonEnv, testing } = createDevTestModules({
@@ -210,6 +224,7 @@ export function createLocalModules(logger: Logger, p: LocalPorts) {
     projects: projects.service,
     devpacks: devpacks.service
   })
+  testingControl.set(testing.control)
   const review = createReview(logger, p, {
     projects: projects.service,
     tmpRoot: async () => mapOk(await library.service.paths(), (v) => v.tmp),
@@ -221,6 +236,7 @@ export function createLocalModules(logger: Logger, p: LocalPorts) {
   return {
     list,
     projects: projects.service,
+    testingControl: testing.control,
     /** 启动时清理上次中断留下的临时目录。 */
     start: () => Promise.all([review.service.sweep(), pythonEnv.service.sweep()]),
     /** 退出时结束模拟审查与 pip 的子进程。 */

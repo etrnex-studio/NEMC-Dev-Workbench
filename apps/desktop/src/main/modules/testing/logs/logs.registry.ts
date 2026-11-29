@@ -72,13 +72,14 @@ export interface Registry {
   instanceOf(saveId: string): TestInstanceView | null
   liveOf(saveId: string): LogSource | undefined
   findLive(match: (source: LogSource) => boolean): LogSource | undefined
+  listLive(projectId?: string): LogSource[]
   hasLive(projectId?: string): boolean
   dismiss(id: string): Result<null>
   /** 来源的状态在登记表之外改了（例如开始重新进入）：通知界面。 */
   touch(source: LogSource): void
   read(id: string, since: number): Result<LogChunk>
-  /** 立即拉取一次（测试用；平时由定时器驱动）。 */
-  tick(): Promise<void>
+  /** 立即拉取一次（force 为 true 时同步刷新一次 mcdk ps 状态）。 */
+  tick(force?: boolean): Promise<void>
 }
 
 export const viewOf = (s: LogSource): LogSourceView => ({
@@ -169,14 +170,14 @@ function createPoller(deps: RegistryDeps, shared: Shared) {
     )
   }
 
-  async function tick(): Promise<void> {
+  async function tick(force = false): Promise<void> {
     if (ticking) return
     ticking = true
     try {
       const live = [...shared.sources.values()].filter((s) => s.live)
       if (!live.length) return void (clearInterval(timer), (timer = undefined))
       await Promise.all(live.map((s) => pullLogs(deps, s)))
-      if (++ticks % STATE_EVERY !== 0) return
+      if (!force && ++ticks % STATE_EVERY !== 0) return
       const cli = await deps.cli()
       if (isOk(cli)) await refresh(cli.value, live)
     } catch (error) {
@@ -217,6 +218,8 @@ function queries(sources: Map<string, LogSource>) {
     liveOf: (saveId: string) => (latest(saveId)?.live ? latest(saveId) : undefined),
     findLive: (match: (source: LogSource) => boolean) =>
       [...sources.values()].find((s) => s.live && match(s)),
+    listLive: (projectId?: string) =>
+      [...sources.values()].filter((s) => s.live && (!projectId || s.projectId === projectId)),
     hasLive: (projectId?: string) =>
       [...sources.values()].some((s) => s.live && (!projectId || s.projectId === projectId))
   }

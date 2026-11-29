@@ -96,7 +96,7 @@ export async function setup(
     },
     // 测试中不解码图片：原样返回，尺寸记为 1×1
     images: { encode: (bytes) => ({ bytes, width: 1, height: 1 }) },
-    trash: vi.fn(async () => {}),
+    trash: vi.fn(async () => ok(null)),
     publish: vi.fn(),
     publishClone: vi.fn(),
     appVersion: '0.0.0',

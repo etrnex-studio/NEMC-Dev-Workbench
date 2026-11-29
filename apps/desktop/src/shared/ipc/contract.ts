@@ -1,6 +1,6 @@
 /** IPC 契约表：三端共用的唯一定义，约定见 docs/architecture/source-layout.md §3.1。 */
 import type { Result } from '@workbench/shared'
-import type { AppContract } from './areas/app'
+import type { AppContract, AppEvents } from './areas/app'
 import type { MarketingContract } from './areas/marketing'
 import type { McpContract, McpEvents } from './areas/mcp'
 import type { SessionContract, SessionEvents } from './areas/session'
@@ -54,6 +54,7 @@ interface IpcContract
 /** 主进程推送给渲染进程的事件。 */
 interface IpcEvents
   extends
+    AppEvents,
     SettingsEvents,
     SessionEvents,
     DevPacksEvents,

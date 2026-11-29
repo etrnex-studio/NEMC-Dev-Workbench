@@ -65,6 +65,7 @@ export default {
   already_registered: '这个文件夹已经登记过了',
   external_delete: '外部项目只能从工作台移除，文件由你自行处理',
   confirm_mismatch: '输入的项目名不一致',
+  trash_failed: '无法移到回收站：文件可能正被其他程序占用，请关闭后再试',
   plan_expired: '计划已过期，请重新选择',
   project_io: '写入项目文件失败（{reason}）',
   project_import_io: '移入资源库失败（{reason}）',
