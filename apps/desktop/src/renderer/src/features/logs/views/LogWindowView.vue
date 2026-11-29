@@ -87,7 +87,12 @@ onMounted(sources.load)
         :sources="sources.sources.value"
         :selected-id="sources.selectedId.value"
         @select="(id) => (sources.selectedId.value = id)"
-        @dismiss="sources.dismiss"
+        @dismiss="
+          (id) => {
+            lines.forget(id)
+            void sources.dismiss(id)
+          }
+        "
       />
       <main v-if="source" class="main">
         <div class="head">

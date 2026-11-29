@@ -1,5 +1,5 @@
 import { isOk } from '@workbench/shared'
-import { onBeforeUnmount, shallowRef, triggerRef, watch, type Ref } from 'vue'
+import { onScopeDispose, shallowRef, watch, type Ref } from 'vue'
 import type { LogChunk } from '../../../../../shared/dto/logs'
 import { subscribe } from '../../../ipc/client'
 import { classify, type ShownLine } from '../log-filter'
@@ -9,10 +9,52 @@ import { logsApi } from '../logs-api'
 const KEEP = 50_000
 
 interface Cache {
-  lines: ShownLine[]
+  lines: readonly ShownLine[]
   next: number
   dropped: number
   loaded: boolean
+  loading: boolean
+  pending: LogChunk[]
+}
+
+interface LogViewState {
+  readonly lines: readonly ShownLine[]
+  readonly dropped: number
+}
+
+const snapshotOf = (cache: Cache): LogViewState => ({ lines: cache.lines, dropped: cache.dropped })
+
+function emptyCache(): Cache {
+  return { lines: [], next: 0, dropped: 0, loaded: false, loading: false, pending: [] }
+}
+
+/** 追加新行并生成新数组引用，避免 Vue 3.5 computed 按引用判等吞掉增量更新。 */
+function appendLines(cache: Cache, chunk: Pick<LogChunk, 'lines' | 'next'>): boolean {
+  const fresh = chunk.lines.filter((l) => l.seq > cache.next)
+  if (fresh.length === 0) return false
+  const classified = classify(fresh, cache.lines.at(-1)?.level ?? null)
+  const merged = cache.lines.concat(classified)
+  cache.lines = merged.length > KEEP ? merged.slice(merged.length - KEEP) : merged
+  cache.next = Math.max(cache.next, chunk.next)
+  return true
+}
+
+async function fetchInitial(id: string, cache: Cache): Promise<void> {
+  cache.loading = true
+  try {
+    for (let guard = 0; guard < 40 && !cache.loaded; guard += 1) {
+      const chunk = await logsApi.read(id, cache.next)
+      if (!isOk(chunk)) break
+      if (cache.next === 0) cache.dropped = chunk.value.dropped
+      appendLines(cache, chunk.value)
+      if (chunk.value.lines.length === 0) cache.loaded = true
+    }
+    if (cache.loaded) {
+      for (const buffered of cache.pending.splice(0)) appendLines(cache, buffered)
+    }
+  } finally {
+    cache.loading = false
+  }
 }
 
 /**
@@ -21,45 +63,32 @@ interface Cache {
  */
 export function useLogLines(selectedId: Ref<string | null>) {
   const caches = new Map<string, Cache>()
-  const current = shallowRef<Cache | null>(null)
+  const current = shallowRef<LogViewState | null>(null)
 
-  function append(cache: Cache, chunk: Pick<LogChunk, 'lines' | 'next'>): void {
-    const fresh = chunk.lines.filter((l) => l.seq > cache.next)
-    if (fresh.length === 0) return
-    const classified = classify(fresh, cache.lines.at(-1)?.level ?? null)
-    cache.lines.push(...classified)
-    if (cache.lines.length > KEEP) cache.lines.splice(0, cache.lines.length - KEEP)
-    cache.next = Math.max(cache.next, chunk.next)
+  const publish = (id: string, cache: Cache): void => {
+    if (selectedId.value === id) current.value = snapshotOf(cache)
   }
 
   async function load(id: string): Promise<void> {
-    const cache = caches.get(id) ?? { lines: [], next: 0, dropped: 0, loaded: false }
-    caches.set(id, cache)
-    for (let guard = 0; guard < 40 && !cache.loaded; guard += 1) {
-      const chunk = await logsApi.read(id, cache.next)
-      if (!isOk(chunk)) break
-      if (cache.next === 0) cache.dropped = chunk.value.dropped
-      append(cache, chunk.value)
-      if (chunk.value.lines.length === 0) cache.loaded = true
-    }
-    if (selectedId.value === id) {
-      current.value = cache
-      triggerRef(current)
-    }
+    let cache = caches.get(id)
+    if (!cache) caches.set(id, (cache = emptyCache()))
+    if (!cache.loaded && !cache.loading) await fetchInitial(id, cache)
+    publish(id, cache)
   }
 
   const off = subscribe('logs:appended', (chunk) => {
     const cache = caches.get(chunk.sourceId)
-    if (!cache?.loaded) return
-    append(cache, chunk)
-    if (selectedId.value === chunk.sourceId) triggerRef(current)
+    if (!cache) return
+    if (!cache.loaded) return void cache.pending.push(chunk)
+    if (appendLines(cache, chunk)) publish(chunk.sourceId, cache)
   })
-  onBeforeUnmount(off)
+  onScopeDispose(off)
 
   watch(
     selectedId,
     (id) => {
-      current.value = id ? (caches.get(id) ?? null) : null
+      const cached = id ? caches.get(id) : undefined
+      current.value = cached ? snapshotOf(cached) : null
       if (id) void load(id)
     },
     { immediate: true }
@@ -67,10 +96,17 @@ export function useLogLines(selectedId: Ref<string | null>) {
 
   /** 只清空界面里的显示，不影响日志文件；之后的新行照常追加。 */
   function clearView(): void {
-    if (!current.value) return
-    current.value.lines = []
-    triggerRef(current)
+    const id = selectedId.value
+    const cache = id ? caches.get(id) : undefined
+    if (!cache) return
+    cache.lines = []
+    current.value = snapshotOf(cache)
   }
 
-  return { current, clearView, forget: (id: string) => void caches.delete(id) }
+  function forget(id: string): void {
+    caches.delete(id)
+    if (selectedId.value === id) current.value = null
+  }
+
+  return { current, clearView, forget }
 }

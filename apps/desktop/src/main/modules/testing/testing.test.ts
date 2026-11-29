@@ -178,6 +178,11 @@ describe('实例登记', () => {
     expect(registry.read('i1', 0)).toMatchObject({ kind: 'ok', value: { next: 1 } })
     await appendFile(log, 'om\n[Python] tail without newline')
     await registry.tick()
+    // 运行中新增错误行时，来源列表同步刷新错误计数
+    expect(publish).toHaveBeenCalledWith(
+      'logs:sources-changed',
+      expect.arrayContaining([expect.objectContaining({ id: 'i1', errorCount: 1 })])
+    )
     cli.sessions = [{ ...cli.sessions[0]!, state: 'exited', exitCode: 1 }]
     await registry.tick()
     expect(source).toMatchObject({ live: false, state: 'exited', readyCount: 1 })

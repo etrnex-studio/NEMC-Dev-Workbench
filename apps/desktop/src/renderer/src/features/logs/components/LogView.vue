@@ -30,7 +30,7 @@ function segmentsOf(line: ShownLine) {
 }
 
 watch(
-  () => props.lines.length,
+  () => [props.lines.length, props.lines.at(-1)?.seq] as const,
   () => {
     if (follow.value) void nextTick(() => list.value?.scrollTo({ position: 'bottom' }))
   }
