@@ -1,5 +1,7 @@
-# 发布：手动触发并填入版本号。依次写入版本号并推送到 main → 对该提交运行 CI →
-# 建好唯一的 Release 草稿 → electron-builder 打包 Windows 安装程序并上传到这个草稿 → 发布草稿，发布时在该提交上打 vX.Y.Z 标签。
+# 发布：手动触发并选择目标分支、填入版本号。
+# 依次在所选分支写入版本号并推送（正式版若选 main 则先合入 dev）→ 对该提交运行 CI →
+# 建好唯一的 Release 草稿 → electron-builder 打包 Windows 安装程序并上传到这个草稿 → 发布草稿并打 vX.Y.Z 标签；
+# 正式版（不含 - 后缀）若非在 main 上触发，发布成功后直接用 git 把 dev 合并到 main（不走 PR，避免合并记录进入 changelog）。
 # 需要仓库机密 RELEASE_TOKEN，说明见 docs/dev/release.md。
 name: Release
 
@@ -21,12 +23,15 @@ concurrency:
 jobs:
   version:
     name: 写入版本号并推送
-    if: github.ref == 'refs/heads/main'
+    if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.push.outputs.sha }}
+      branch: ${{ steps.push.outputs.branch }}
+      stable: ${{ steps.check.outputs.stable }}
     env:
       VERSION: ${{ inputs.version }}
+      TARGET_BRANCH: ${{ github.ref_name }}
     steps:
       - name: 检查令牌
         env:
@@ -39,8 +44,38 @@ jobs:
 
       - uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
           token: ${{ secrets.RELEASE_TOKEN }}
+
+      # 版本号格式不对或同名标签已存在时提前失败，避免先产生合并或提交
+      - name: 校验版本号与标签
+        id: check
+        run: |
+          if ! printf '%s' "$VERSION" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'; then
+            echo "::error::版本号格式不对（应为 X.Y.Z 或 X.Y.Z-beta.1）：$VERSION"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
+            echo "::error::标签 v$VERSION 已存在"
+            exit 1
+          fi
+          stable=true
+          case "$VERSION" in *-*) stable=false ;; esac
+          echo "stable=$stable" >> "$GITHUB_OUTPUT"
+
+      # 正式版（不含 - 后缀）直接在 main 上触发时，先合入 dev（不走 PR，防止合并记录进入 changelog）
+      - name: 正式版在 main 发布前合并 dev
+        if: steps.check.outputs.stable == 'true' && github.ref_name == 'main'
+        run: |
+          if ! git ls-remote --exit-code --heads origin dev > /dev/null; then
+            echo "::notice::远端不存在 dev 分支，跳过合并"
+            exit 0
+          fi
+          git fetch origin dev
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-edit -m "chore(release): 合并 dev 到 main [skip ci]" origin/dev
 
       # 这一步只用 Node 运行 set-version，不装依赖；setup-node v5 见到 package.json 的 packageManager
       # 会自动开启 pnpm 缓存而去调用 pnpm，这里没有 pnpm，所以关掉
@@ -49,16 +84,10 @@ jobs:
           node-version: 26
           package-manager-cache: false
 
-      # 版本号格式不对时 set-version 直接失败；同名标签已存在时不再发布
       - name: 写入版本号
-        run: |
-          node tools/release/set-version.ts "$VERSION"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
-            echo "::error::标签 v$VERSION 已存在"
-            exit 1
-          fi
+        run: node tools/release/set-version.ts "$VERSION"
 
-      # 版本号已经是这个值（例如上次发布在 CI 失败后重跑）时不提交，直接用 main 的最新提交
+      # 版本号已经是这个值（例如上次发布在 CI 失败后重跑）时不重复提交；有新提交或合并时推送到所选分支
       - name: 提交并推送
         id: push
         run: |
@@ -66,9 +95,12 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -am "chore(release): 发布 v$VERSION [skip ci]"
-            git push origin HEAD:main
+          fi
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$TARGET_BRANCH")" ]; then
+            git push origin "HEAD:refs/heads/$TARGET_BRANCH"
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "branch=$TARGET_BRANCH" >> "$GITHUB_OUTPUT"
 
   ci:
     name: 检查
@@ -153,3 +185,30 @@ jobs:
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F draft=false \
             -F prerelease="$prerelease" -f target_commitish="$SHA" \
             -f name="NEMC Workbench v$VERSION" -f body="$notes" > /dev/null
+
+  sync-main:
+    name: 正式版合并 dev 到 main
+    needs: [version, ci, release]
+    if: needs.version.outputs.stable == 'true' && needs.version.outputs.branch != 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      # 直接经 git 合并并推送（不创建 PR），避免无意义的合并 PR 进入 Release changelog
+      - name: 合并 dev 到 main 并推送
+        run: |
+          if ! git ls-remote --exit-code --heads origin dev > /dev/null; then
+            echo "::notice::远端不存在 dev 分支，跳过合并"
+            exit 0
+          fi
+          git fetch origin dev
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-edit -m "chore(release): 合并 dev 到 main [skip ci]" origin/dev
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            git push origin HEAD:refs/heads/main
+          fi
