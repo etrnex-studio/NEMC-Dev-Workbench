@@ -25,6 +25,7 @@ import community from './webapp/community.en-US'
 import developer from './webapp/developer.en-US'
 import incentive from './webapp/incentive.en-US'
 import errorCodes from './errors.en-US'
+import palette from './palette.en-US'
 import type { MessageSchema } from './zh-CN'
 
 const enUS: MessageSchema = {
@@ -62,7 +63,10 @@ const enUS: MessageSchema = {
   shell: {
     search: 'Search projects, components or commands…',
     searchShortcut: 'Ctrl K',
-    searchPending: 'The command palette will arrive in a later version',
+    collapseNav: 'Collapse sidebar',
+    expandNav: 'Expand sidebar',
+    collapseShortcut: 'Ctrl B',
+    unreadCount: '{n} unread',
     signedOut: 'Not signed in',
     signIn: 'Sign in to the developer platform',
     switchAccount: 'Switch account',
@@ -348,6 +352,7 @@ const enUS: MessageSchema = {
     internal: 'An internal error occurred. See the logs.',
     codes: errorCodes
   },
+  palette,
   common: {
     close: 'Close',
     cancel: 'Cancel',

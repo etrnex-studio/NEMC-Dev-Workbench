@@ -28,6 +28,7 @@ import community from './webapp/community.zh-CN'
 import developer from './webapp/developer.zh-CN'
 import incentive from './webapp/incentive.zh-CN'
 import errorCodes from './errors.zh-CN'
+import palette from './palette.zh-CN'
 
 const zhCN = {
   app: {
@@ -64,7 +65,10 @@ const zhCN = {
   shell: {
     search: '搜索项目、组件或命令…',
     searchShortcut: 'Ctrl K',
-    searchPending: '命令面板将在后续版本提供',
+    collapseNav: '收起侧栏',
+    expandNav: '展开侧栏',
+    collapseShortcut: 'Ctrl B',
+    unreadCount: '{n} 条未读',
     signedOut: '未登录',
     signIn: '登录开发者平台',
     switchAccount: '切换账号',
@@ -341,6 +345,7 @@ const zhCN = {
     internal: '出现内部错误，请查看日志',
     codes: errorCodes
   },
+  palette,
   common: {
     close: '关闭',
     cancel: '取消',

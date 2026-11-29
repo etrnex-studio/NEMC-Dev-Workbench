@@ -209,6 +209,29 @@ body {
   opacity: 0;
 }
 
+/* 侧栏收起态的侧边功能浮层：从左向右轻推淡入 */
+.nw-flyout-enter-active {
+  transition:
+    opacity var(--nw-dur-fast) var(--nw-ease-out),
+    transform var(--nw-dur-fast) var(--nw-ease-out);
+}
+
+.nw-flyout-leave-active {
+  transition:
+    opacity var(--nw-dur-fast) var(--nw-ease-in),
+    transform var(--nw-dur-fast) var(--nw-ease-in);
+}
+
+.nw-flyout-enter-from {
+  opacity: 0;
+  transform: translate(-6px, -50%);
+}
+
+.nw-flyout-leave-to {
+  opacity: 0;
+  transform: translate(-4px, -50%);
+}
+
 /* 列表逐项入场：给元素设置 --i（序号）即可错开 */
 .nw-rise {
   animation: nw-rise var(--nw-dur-slow) var(--nw-ease-out) both;

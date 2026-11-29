@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { NInput, useMessage } from 'naive-ui'
+import { NInput } from 'naive-ui'
 import { Search } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import logoUrl from '../assets/logo-small.svg'
 
+const emit = defineEmits<{ openPalette: [] }>()
 const { t } = useI18n()
-const message = useMessage()
 </script>
 
 <template>
@@ -16,7 +16,7 @@ const message = useMessage()
         <img :src="logoUrl" alt="" />
         <span>{{ t('app.name') }}</span>
       </div>
-      <div class="titlebar__search" @click="message.info(t('shell.searchPending'))">
+      <div class="titlebar__search" @click="emit('openPalette')">
         <NInput size="small" readonly :placeholder="t('shell.search')">
           <template #prefix><Search :size="14" /></template>
           <template #suffix
@@ -41,7 +41,8 @@ const message = useMessage()
   width: env(titlebar-area-width, 100%);
   height: 100%;
   display: grid;
-  grid-template-columns: var(--nw-sider-w) 1fr var(--nw-sider-w);
+  /* 品牌列宽保持不小于 200px，侧栏收起时左上角标题不被挤压 */
+  grid-template-columns: minmax(200px, var(--nw-sider-w)) 1fr minmax(200px, var(--nw-sider-w));
   align-items: center;
 }
 
@@ -61,7 +62,12 @@ const message = useMessage()
 .titlebar__search {
   justify-self: center;
   width: min(480px, 100%);
+  cursor: pointer;
   -webkit-app-region: no-drag;
+}
+
+.titlebar__search :deep(.n-input__input-el) {
+  cursor: pointer;
 }
 
 .titlebar__kbd {

@@ -12,14 +12,22 @@ import { useMcpApprovalsStore } from '../stores/mcp-approvals.store'
 import { useSessionStore } from '../stores/session.store'
 import { useSettingsStore } from '../stores/settings.store'
 import { appApi } from './app-api'
+import CommandPalette from './command-palette/CommandPalette.vue'
+import { useCommandPalette } from './command-palette/use-command-palette'
 import { accountFallback } from './nav'
 import QuitConfirmDialog from './QuitConfirmDialog.vue'
 import SideNav from './SideNav.vue'
 import TitleBar from './TitleBar.vue'
 import UpdateChangelogDialog from './UpdateChangelogDialog.vue'
+import { useSiderCollapse } from './use-sider-collapse'
 import { useUpdateNotice } from './use-update-notice'
 
 const settings = useSettingsStore()
+const sider = useSiderCollapse()
+const palette = useCommandPalette({
+  siderCollapsed: sider.collapsed,
+  toggleSider: sider.toggle
+})
 const dismissed = ref(false)
 const showNotice = computed(() => !dismissed.value && MACHINE_TRANSLATED.includes(settings.locale))
 // 上架管理列表在详情、编辑页之间来回切换，缓存页面实例，返回时只刷新列表
@@ -77,9 +85,9 @@ watch(
 </script>
 
 <template>
-  <div class="shell">
-    <TitleBar class="shell__title" />
-    <SideNav class="shell__nav" />
+  <div class="shell" :class="{ 'is-collapsed': sider.collapsed.value }">
+    <TitleBar class="shell__title" @open-palette="palette.open()" />
+    <SideNav class="shell__nav" :collapsed="sider.collapsed.value" @toggle="sider.toggle" />
     <main class="shell__main">
       <TranslationNotice
         v-if="showNotice"
@@ -107,6 +115,22 @@ watch(
       @decide="decideQuit"
     />
     <UpdateChangelogDialog />
+    <CommandPalette
+      :open="palette.isOpen.value"
+      :query="palette.query.value"
+      :prefix="palette.prefix.value"
+      :sections="palette.sections.value"
+      :active-index="palette.activeIndex.value"
+      :loading="palette.loading.value"
+      @update:query="palette.query.value = $event"
+      @close="palette.close"
+      @set-mode="palette.setMode"
+      @move="palette.move"
+      @set-active="palette.activeIndex.value = $event"
+      @select="palette.runItem"
+      @sub-action="palette.runSubAction"
+      @run-active="palette.runActive"
+    />
   </div>
 </template>
 
@@ -116,6 +140,11 @@ watch(
   display: grid;
   grid-template-rows: var(--nw-titlebar-h) minmax(0, 1fr);
   grid-template-columns: var(--nw-sider-w) minmax(0, 1fr);
+  transition: grid-template-columns var(--nw-dur) var(--nw-ease);
+}
+
+.shell.is-collapsed {
+  grid-template-columns: var(--nw-sider-collapsed-w) minmax(0, 1fr);
 }
 
 .shell__title {
