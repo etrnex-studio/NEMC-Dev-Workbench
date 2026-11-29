@@ -1,7 +1,6 @@
 /** 开发套件（mcdk、tracy、python-env 模块）的 IPC 契约：可执行文件只能经系统对话框选择或从发布页下载。 */
 import type { DownloadProgress } from '../../dto/download'
 import type {
-  McdkCliResult,
   McdkDownloadResult,
   McdkOptions,
   McdkPathTarget,
@@ -27,11 +26,6 @@ export interface ToolsContract {
   'mcdk:options-update': { request: McdkOptions; response: McdkOptions }
   'mcdk:options-choose': { request: { target: McdkPathTarget }; response: McdkOptions }
   'mcdk:options-reset': { request: null; response: McdkOptions }
-  /** 经主进程离箱运行 mcdk 命令行；拒绝 dc_* 参数。 */
-  'mcdk:cli': {
-    request: { args: readonly string[]; cwd?: string | null; timeoutMs?: number }
-    response: McdkCliResult
-  }
   'tracy:status': { request: null; response: TracyStatus }
   'tracy:choose-path': { request: null; response: TracyStatus }
   'tracy:reset-path': { request: null; response: TracyStatus }
@@ -75,7 +69,6 @@ export const TOOLS_CHANNELS = [
   'mcdk:options-update',
   'mcdk:options-choose',
   'mcdk:options-reset',
-  'mcdk:cli',
   'tracy:status',
   'tracy:choose-path',
   'tracy:reset-path',

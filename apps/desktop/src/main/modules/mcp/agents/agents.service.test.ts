@@ -82,25 +82,6 @@ describe('createAgentsService', () => {
     })
   })
 
-  it('Antigravity 检测 ~/.gemini/antigravity 并写入 ~/.gemini/config/mcp_config.json', async () => {
-    const { service, dirs } = await setup()
-    await mkdir(join(dirs.home, '.gemini', 'antigravity'), { recursive: true })
-    expect((await service.list()).find((a) => a.id === 'antigravity')).toMatchObject({
-      detected: true,
-      status: 'absent',
-      transport: 'http'
-    })
-    const installed = await service.install('antigravity')
-    expect(
-      installed.kind === 'ok' && installed.value.find((a) => a.id === 'antigravity')?.status
-    ).toBe('installed')
-    const file = join(dirs.home, '.gemini', 'config', 'mcp_config.json')
-    expect(JSON.parse(await readFile(file, 'utf8')).mcpServers['nemc-workbench']).toEqual({
-      url: 'http://127.0.0.1:42619/mcp',
-      headers: { Authorization: 'Bearer t1' }
-    })
-  })
-
   it('不认识的 Agent', async () => {
     const { service } = await setup()
     expect(await service.install('nope')).toMatchObject({ code: 'unknown_agent' })

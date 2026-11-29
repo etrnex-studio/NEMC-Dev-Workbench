@@ -1,17 +1,12 @@
 /** MCDK 的发现、版本检查与下载（ADR-0019）；结果缓存，设置变化或重新检测时刷新。 */
 import { basename, dirname, join } from 'node:path'
 import { fail, isOk, ok, type Result, compareVersions } from '@workbench/shared'
-import type {
-  McdkCliResult,
-  McdkDownloadResult,
-  McdkStatus,
-  McdkUpdate
-} from '../../../shared/dto/mcdk'
+import type { McdkDownloadResult, McdkStatus, McdkUpdate } from '../../../shared/dto/mcdk'
 import type { FileDownloader } from '../../infra/download-file'
 import type { ExecutableFinder, HostInfo } from '../../infra/executables'
 import type { ProcessRunner } from '../../infra/process-runner'
 import type { PublicFetch } from '../../infra/public-fetch'
-import { createMcdkCli, runMcdkCli, type McdkCli } from './mcdk.cli'
+import { createMcdkCli, type McdkCli } from './mcdk.cli'
 import { fromDownloads, fromEnv, fromPath, scanCommon, type Candidate } from './mcdk.locate'
 import { probeMcdk } from './mcdk.probe'
 import { installLatest, latestRelease } from './mcdk.release'
@@ -45,12 +40,6 @@ export interface McdkService {
   openFolder(): Promise<Result<null>>
   /** 可用的命令行；没有可用的 MCDK 或版本过低时失败。 */
   cli(): Promise<Result<McdkCli>>
-  /** 离箱运行 mcdk 命令行（拒绝 dc_* 参数）。 */
-  execCli(input: {
-    args: readonly string[]
-    cwd?: string | null
-    timeoutMs?: number
-  }): Promise<Result<McdkCliResult>>
 }
 
 const usable = (s: McdkStatus): boolean => s.state === 'found' || s.state === 'unknown'
@@ -113,8 +102,8 @@ async function auto(deps: McdkDeps, scan: boolean): Promise<McdkStatus> {
 const NO_MCDK = () =>
   fail('invalid', '没有可用的 MCDK，请在设置中检测或下载', { code: 'mcdk_missing' })
 
-/** 解析可用的 mcdk.exe 路径；版本过低或不可用时失败。 */
-function exeOf(current: McdkStatus): Result<string> {
+/** 可用于开发测试的命令行；版本过低或不可用时失败。 */
+function cliOf(current: McdkStatus, run: ProcessRunner): Result<McdkCli> {
   if (current.state === 'outdated') {
     return fail('invalid', `MCDK 版本过低，需要 ${MINIMUM_MCDK} 或更高`, {
       code: 'mcdk_outdated',
@@ -122,13 +111,7 @@ function exeOf(current: McdkStatus): Result<string> {
     })
   }
   if (!usable(current) || !current.path) return NO_MCDK()
-  return ok(current.path)
-}
-
-/** 可用于开发测试的命令行；版本过低或不可用时失败。 */
-function cliOf(current: McdkStatus, run: ProcessRunner): Result<McdkCli> {
-  const exe = exeOf(current)
-  return isOk(exe) ? ok(createMcdkCli(exe.value, run)) : exe
+  return ok(createMcdkCli(current.path, run))
 }
 
 export function createMcdkService(deps: McdkDeps): McdkService {
@@ -182,11 +165,6 @@ export function createMcdkService(deps: McdkDeps): McdkService {
       await deps.openPath(join(current.path, '..'))
       return ok(null)
     },
-    cli: async () => cliOf(await status(), deps.run),
-    async execCli(input) {
-      const exe = exeOf(await status())
-      if (!isOk(exe)) return exe
-      return runMcdkCli(exe.value, deps.run, input)
-    }
+    cli: async () => cliOf(await status(), deps.run)
   }
 }

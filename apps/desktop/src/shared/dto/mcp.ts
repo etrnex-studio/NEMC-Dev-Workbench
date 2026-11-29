@@ -25,10 +25,8 @@ export interface McpToolView {
   readonly name: string
   readonly group: McpToolGroup
   readonly risk: McpRisk
-  /** 高风险受限工具：未开启强制解禁权限时不能设为 allow。 */
-  readonly restricted: boolean
   readonly permission: McpPermission
-  /** 这个工具可选的权限；未强制解禁时受限工具没有 allow。 */
+  /** 这个工具可选的权限；向平台写入的工具没有 allow。 */
   readonly choices: readonly McpPermission[]
   readonly defaultPermission: McpPermission
 }
@@ -71,8 +69,6 @@ export interface McpCallView {
 
 export interface McpOverview {
   readonly enabled: boolean
-  /** 强制解禁权限：解除受限工具的 allow 锁定，且不再弹出主界面确认框。 */
-  readonly unrestricted: boolean
   /** stopped 未启用；running 正在监听；error 启用了但没能监听（原因见 error）。 */
   readonly state: 'stopped' | 'running' | 'error'
   readonly error: McpFailureView | null

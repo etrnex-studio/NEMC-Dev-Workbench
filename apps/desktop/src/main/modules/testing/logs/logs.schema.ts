@@ -6,15 +6,6 @@ import { projectId } from '../testing.schema'
 export const sourceId = z.string().min(1).max(128)
 export const sourceIdSchema = z.object({ sourceId }).strict()
 export const readSchema = z.object({ sourceId, since: z.number().int().min(0) }).strict()
-export const waitSchema = z
-  .object({
-    sourceId,
-    pattern: z.string().min(1).max(400),
-    regex: z.boolean(),
-    since: z.number().int().min(0).optional(),
-    timeoutMs: z.number().int().min(100).max(60_000)
-  })
-  .strict()
 export const projectSchema = z.object({ projectId }).strict()
 /** 历史日志：<存档 ID>/<时间戳>.log。 */
 export const historySchema = z

@@ -5,8 +5,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { fail, ok, type Result } from '@workbench/shared'
-import type { McdkCliResult } from '../../../shared/dto/mcdk'
-import { isDirectory } from '../../infra/fs-probe'
 import type { ProcessResult, ProcessRunner } from '../../infra/process-runner'
 
 const sessionSchema = z.object({
@@ -42,11 +40,6 @@ interface McdkRunArgs {
   readonly background: boolean
 }
 
-export interface McdkCallImage {
-  readonly data: string
-  readonly mimeType: string
-}
-
 /** 工具调用的结果：退出码为 0 时 ok；output 为工具的文字输出，失败时为原因与输出。 */
 interface McdkCallResult {
   readonly ok: boolean
@@ -55,8 +48,6 @@ interface McdkCallResult {
   readonly text: string
   /** 工具给出的结构化结果（structuredContent）；没有时为 null。 */
   readonly structured: unknown
-  /** 工具返回的图片块（例如 capture_game_window）。 */
-  readonly images: readonly McdkCallImage[]
 }
 
 export interface McdkCli {
@@ -110,16 +101,12 @@ function parsed<T>(result: ProcessResult, schema: z.ZodType<T>): Result<T> {
 }
 
 interface ToolOutput {
-  readonly content?: { type?: string; text?: string; data?: string; mimeType?: string }[]
+  readonly content?: { type?: string; text?: string }[]
   readonly structuredContent?: unknown
 }
 
-/** call 的输出是工具结果的 JSON：取出其中的文本、图片块与结构化结果；不是这种格式时原样作为文本。 */
-export function toolResult(stdout: string): {
-  text: string
-  structured: unknown
-  images: readonly McdkCallImage[]
-} {
+/** call 的输出是工具结果的 JSON：取出其中的文本与结构化结果；不是这种格式时原样作为文本。 */
+export function toolResult(stdout: string): { text: string; structured: unknown } {
   try {
     const result = JSON.parse(stdout) as ToolOutput
     if (Array.isArray(result.content)) {
@@ -127,18 +114,12 @@ export function toolResult(stdout: string): {
         .filter((c) => c.type === 'text' && typeof c.text === 'string')
         .map((c) => c.text)
         .join('\n')
-      const images = result.content
-        .filter(
-          (c): c is { type: 'image'; data: string; mimeType: string } =>
-            c.type === 'image' && typeof c.data === 'string' && typeof c.mimeType === 'string'
-        )
-        .map((c) => ({ data: c.data, mimeType: c.mimeType }))
-      return { text, structured: result.structuredContent ?? null, images }
+      return { text, structured: result.structuredContent ?? null }
     }
   } catch {
     // 不是 JSON
   }
-  return { text: stdout.trim(), structured: null, images: [] }
+  return { text: stdout.trim(), structured: null }
 }
 
 /** 参数超过这个长度时写入临时文件，用 --args-file 传递（命令行长度有限）。 */
@@ -201,9 +182,9 @@ export function createMcdkCli(exe: string, run: ProcessRunner): McdkCli {
       )
       if (result.error) return failureOf(result)
       const errors = result.code === 0 ? '' : result.stderr.trim()
-      const { text, structured, images } = toolResult(result.stdout)
+      const { text, structured } = toolResult(result.stdout)
       const output = [text, errors].filter(Boolean).join('\n')
-      return ok({ ok: result.code === 0, output, text, structured, images })
+      return ok({ ok: result.code === 0, output, text, structured })
     },
     async stop(t) {
       const rest = session(t)
@@ -215,41 +196,4 @@ export function createMcdkCli(exe: string, run: ProcessRunner): McdkCli {
       return done(await at({ command, project: t.project, rest, timeoutMs: 30_000 }))
     }
   }
-}
-
-const CLI_OUTPUT_MAX = 256 * 1024
-const FORBIDDEN_DC = /(?:^|[\s.=/-])dc_[A-Za-z0-9_]/i
-
-const clip = (text: string) =>
-  text.length > CLI_OUTPUT_MAX
-    ? { text: text.slice(0, CLI_OUTPUT_MAX), truncated: true }
-    : { text, truncated: false }
-
-/** 受控离箱执行 mcdk 命令行（不经 shell）；按红线拒绝任何 dc_* 参数。 */
-export async function runMcdkCli(
-  exe: string,
-  run: ProcessRunner,
-  input: { args: readonly string[]; cwd?: string | null; timeoutMs?: number }
-): Promise<Result<McdkCliResult>> {
-  if (input.args.some((a) => FORBIDDEN_DC.test(a))) {
-    return fail('invalid', '不允许传入 dc_ 开头的参数', { code: 'bad_args' })
-  }
-  if (input.cwd && !(await isDirectory(input.cwd))) {
-    return fail('invalid', '找不到指定的工作目录', { code: 'missing_dir' })
-  }
-  const started = Date.now()
-  const result = await run(exe, input.args, {
-    ...(input.cwd ? { cwd: input.cwd } : {}),
-    timeoutMs: input.timeoutMs ?? 60_000
-  })
-  if (result.error === 'not_found' || result.error === 'timeout') return failureOf(result)
-  const out = clip(result.stdout)
-  const err = clip(result.stderr)
-  return ok({
-    code: result.code,
-    stdout: out.text,
-    stderr: err.text,
-    truncated: out.truncated || err.truncated,
-    durationMs: Date.now() - started
-  })
 }

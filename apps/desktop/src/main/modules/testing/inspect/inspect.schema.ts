@@ -14,16 +14,6 @@ export const sourceSchema = z.object({ sourceId }).strict()
 export const executeSchema = z
   .object({ sourceId, code: z.string().min(1).max(100_000), side: z.enum(['client', 'server']) })
   .strict()
-export const mcdkCallSchema = z
-  .object({
-    sourceId,
-    tool: z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/),
-    args: z.record(z.string(), z.unknown())
-  })
-  .strict()
-export const screenshotSchema = z
-  .object({ sourceId, args: z.record(z.string(), z.unknown()) })
-  .strict()
 export const openSourceSchema = z
   .object({ sourceId, file: z.string().min(1).max(1024), line: z.number().int().min(1) })
   .strict()

@@ -141,7 +141,6 @@ export const testingRestore = defineTool({
   name: 'testing_restore',
   group: 'testing',
   risk: 'write',
-  restricted: true,
   title: '恢复快照',
   description:
     '用快照整体替换测试存档的世界（当前世界的改动会丢失；游戏运行时不能做）。只在用户要求时使用。',
@@ -160,7 +159,6 @@ export const testingDelete = defineTool({
   name: 'testing_delete',
   group: 'testing',
   risk: 'write',
-  restricted: true,
   title: '删除测试存档',
   description:
     '删除测试存档：世界、隔离目录与它的运行日志一起删除，不能撤销（项目源码不受影响）。只在用户明确要求时使用。',

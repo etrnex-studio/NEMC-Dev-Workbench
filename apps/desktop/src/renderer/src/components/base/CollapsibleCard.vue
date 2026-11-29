@@ -4,8 +4,7 @@
  * 右侧的 extra 插槽放不随收起变化的操作或状态（点击不会切换）。
  */
 import { ChevronRight } from 'lucide-vue-next'
-import { NCard } from 'naive-ui'
-import { collapseTransition } from '../../lib/collapse-transition'
+import { NCard, NCollapseTransition } from 'naive-ui'
 import HelpTip from './HelpTip.vue'
 
 defineProps<{ title: string; help?: string }>()
@@ -30,9 +29,9 @@ const open = defineModel<boolean>('open', { default: false })
     <template #header-extra>
       <slot name="extra" />
     </template>
-    <Transition name="nw-collapse" v-bind="collapseTransition">
-      <div v-if="open" class="collapsible-card__body"><slot /></div>
-    </Transition>
+    <NCollapseTransition :show="open">
+      <div class="collapsible-card__body"><slot /></div>
+    </NCollapseTransition>
   </NCard>
 </template>
 

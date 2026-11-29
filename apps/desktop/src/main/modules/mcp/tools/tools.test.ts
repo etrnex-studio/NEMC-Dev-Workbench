@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ok } from '@workbench/shared'
 import type { CallRoute } from '../../../ipc/router'
 import { fakeCall, runTool as run } from './__fixtures__/fake-call'
-import { MCP_TOOLS, renderOutput } from './index'
+import { MCP_TOOLS } from './index'
 
 const NAME = /^[a-z][a-z0-9_]{0,63}$/
 
@@ -16,34 +16,9 @@ describe('MCP 工具目录', () => {
     }
   })
 
-  it('向平台写入的工具都标为 platform，高风险工具标为受限', () => {
+  it('向平台写入的工具都标为 platform', () => {
     const writes = MCP_TOOLS.filter((t) => t.group === 'platform' && t.risk !== 'read')
-    expect(writes.length).toBeGreaterThanOrEqual(14)
-    expect(writes.every((t) => t.risk === 'platform')).toBe(true)
-    expect(MCP_TOOLS.find((t) => t.name === 'mcdk_cli')?.restricted).toBe(true)
-    expect(MCP_TOOLS.find((t) => t.name === 'project_delete')?.restricted).toBe(true)
-  })
-})
-
-describe('离箱 MCDK 工具', () => {
-  it('testing_screenshot 带有图片块时输出 MCP image content', async () => {
-    const { call } = fakeCall({
-      'logs:sources': [
-        { id: 'live1', kind: 'live', saveId: 's0123456789', state: 'ready', startedAt: 2 }
-      ],
-      'logs:screenshot': {
-        ok: true,
-        output: 'captured',
-        text: 'captured',
-        structured: { path: 'a.png' },
-        images: [{ data: 'AQID', mimeType: 'image/png' }],
-        durationMs: 12
-      }
-    })
-    const output = await run('testing_screenshot', { saveId: 's0123456789' }, call)
-    const rendered = renderOutput(output)
-    expect(rendered.content).toHaveLength(2)
-    expect(rendered.content[1]).toEqual({ type: 'image', data: 'AQID', mimeType: 'image/png' })
+    expect(writes.map((t) => t.risk)).toEqual(['platform', 'platform', 'platform'])
   })
 })
 

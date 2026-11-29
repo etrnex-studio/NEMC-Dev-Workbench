@@ -122,14 +122,6 @@ export const AGENTS: readonly AgentSpec[] = [
     format: mcpServers((s) => ({ httpUrl: s.url }))
   },
   {
-    id: 'antigravity',
-    name: 'Antigravity',
-    transport: 'http',
-    detect: (d) => join(d.home, '.gemini', 'antigravity'),
-    file: (d) => join(d.home, '.gemini', 'config', 'mcp_config.json'),
-    format: mcpServers((s) => ({ url: s.url }))
-  },
-  {
     id: 'cline',
     name: 'Cline',
     transport: 'http',

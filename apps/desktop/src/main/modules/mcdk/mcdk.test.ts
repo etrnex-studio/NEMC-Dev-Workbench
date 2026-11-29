@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ProcessResult, ProcessRunner } from '../../infra/process-runner'
-import { createMcdkCli, runMcdkCli, toolResult } from './mcdk.cli'
+import { createMcdkCli, toolResult } from './mcdk.cli'
 import { acceptInput, configOf } from './mcdk.options.mapper'
 import { defaultMcdkOptions, mcdkOptionsSchema } from './mcdk.options.schema'
 import { probeMcdk } from './mcdk.probe'
@@ -191,28 +191,13 @@ describe('MCDK 设置', () => {
 })
 
 describe('工具结果', () => {
-  it('取出工具结果里的文本与图片块；不是这种格式时原样返回', () => {
+  it('取出工具结果里的文本；不是这种格式时原样返回', () => {
     const out = JSON.stringify({
-      content: [
-        { type: 'text', text: '42' },
-        { type: 'image', data: 'AQID', mimeType: 'image/png' }
-      ],
+      content: [{ type: 'text', text: '42' }],
       structuredContent: { ok: true },
       isError: false
     })
-    expect(toolResult(out)).toEqual({
-      text: '42',
-      structured: { ok: true },
-      images: [{ data: 'AQID', mimeType: 'image/png' }]
-    })
-    expect(toolResult('  plain  ')).toEqual({ text: 'plain', structured: null, images: [] })
-  })
-
-  it('离箱 CLI 透传拒绝 dc_* 参数，正常命令返回输出与退出码', async () => {
-    const run: ProcessRunner = async () => result({ code: 0, stdout: 'ok', stderr: '' })
-    const blocked = await runMcdkCli('mcdk.exe', run, { args: ['run', '--set', 'dc_token=1'] })
-    expect(blocked).toMatchObject({ kind: 'invalid', code: 'bad_args' })
-    const okRes = await runMcdkCli('mcdk.exe', run, { args: ['ps', '--all'], cwd: dir })
-    expect(okRes).toMatchObject({ kind: 'ok', value: { code: 0, stdout: 'ok', truncated: false } })
+    expect(toolResult(out)).toEqual({ text: '42', structured: { ok: true } })
+    expect(toolResult('  plain  ')).toEqual({ text: 'plain', structured: null })
   })
 })

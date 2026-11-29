@@ -30,22 +30,9 @@ function optionRoutes(options: McdkOptionsService): AnyRoute[] {
   ]
 }
 
-const cliSchema = z
-  .object({
-    args: z.array(z.string().max(4096)).min(1).max(64),
-    cwd: z.string().min(1).max(1024).nullable().optional(),
-    timeoutMs: z.number().int().min(1000).max(180_000).optional()
-  })
-  .strict()
-
 export function mcdkRoutes(service: McdkService, options: McdkOptionsService): AnyRoute[] {
   return [
     ...optionRoutes(options),
-    defineRoute({
-      channel: 'mcdk:cli',
-      schema: cliSchema,
-      handle: (input) => service.execCli(input)
-    }),
     defineRoute({
       channel: 'mcdk:status',
       schema: z.null(),

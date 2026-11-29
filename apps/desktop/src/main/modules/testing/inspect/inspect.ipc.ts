@@ -1,6 +1,5 @@
 import { defineRoute, type AnyRoute } from '../../../ipc/router'
 import type { TestingCtx } from '../testing.ctx'
-import { callMcdkTool, captureScreenshot } from './inspect.mcdk'
 import { openCapture, openPerfWindow, perfDataset, perfResults, tracyLive } from './inspect.perf'
 import {
   debugConfigSchema,
@@ -8,10 +7,8 @@ import {
   jobSchema,
   jsonUiNodeSchema,
   jsonUiScreenSchema,
-  mcdkCallSchema,
   openSourceSchema,
   perfStartSchema,
-  screenshotSchema,
   sourceSchema
 } from './inspect.schema'
 import {
@@ -34,16 +31,6 @@ function debugRoutes(ctx: TestingCtx): AnyRoute[] {
       channel: 'logs:execute',
       schema: executeSchema,
       handle: (i) => executeCode(ctx, i)
-    }),
-    defineRoute({
-      channel: 'logs:mcdk-call',
-      schema: mcdkCallSchema,
-      handle: (i) => callMcdkTool(ctx, i)
-    }),
-    defineRoute({
-      channel: 'logs:screenshot',
-      schema: screenshotSchema,
-      handle: (i) => captureScreenshot(ctx, i)
     }),
     defineRoute({
       channel: 'logs:open-source',

@@ -56,31 +56,6 @@ export interface CodeRunResult {
   readonly durationMs: number
 }
 
-/** MCDK 工具返回的图片块。 */
-export interface McdkToolImage {
-  readonly data: string
-  readonly mimeType: string
-}
-
-/** 离箱调用运行中实例 MCDK 工具的结果。 */
-export interface McdkToolCallResult {
-  readonly ok: boolean
-  readonly output: string
-  readonly text: string
-  readonly structured: unknown
-  readonly images: readonly McdkToolImage[]
-  readonly durationMs: number
-}
-
-/** 等待日志命中某条规则的结果。 */
-export interface LogWaitResult {
-  readonly matched: boolean
-  readonly timedOut: boolean
-  readonly ended: boolean
-  readonly line: LogLine | null
-  readonly next: number
-}
-
 /** 调试面板的宽度：打开时日志窗口向右加宽这么多，日志区域不变。 */
 export const DEBUG_PANEL_WIDTH = 400
 

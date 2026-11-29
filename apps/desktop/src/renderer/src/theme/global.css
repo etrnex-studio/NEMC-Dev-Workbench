@@ -197,18 +197,6 @@ body {
   opacity: 0;
 }
 
-.nw-collapse-enter-active,
-.nw-collapse-leave-active {
-  transition:
-    max-height var(--nw-dur) var(--nw-ease),
-    opacity var(--nw-dur) var(--nw-ease);
-}
-
-.nw-collapse-enter-from,
-.nw-collapse-leave-to {
-  opacity: 0;
-}
-
 /* 列表逐项入场：给元素设置 --i（序号）即可错开 */
 .nw-rise {
   animation: nw-rise var(--nw-dur-slow) var(--nw-ease-out) both;

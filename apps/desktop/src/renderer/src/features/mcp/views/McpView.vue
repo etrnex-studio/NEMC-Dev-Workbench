@@ -22,11 +22,7 @@ const revision = ref(0)
       <McpServerCard :server="server" @config-changed="revision += 1" />
       <McpCallsCard :calls="server.overview.value?.calls ?? null" />
       <McpAgentsCard :revision="revision" />
-      <McpToolsCard
-        :unrestricted="server.overview.value?.unrestricted ?? false"
-        :busy="server.busy.value"
-        @toggle-unrestricted="(v) => void server.setUnrestricted(v)"
-      />
+      <McpToolsCard />
     </div>
   </PageLayout>
 </template>

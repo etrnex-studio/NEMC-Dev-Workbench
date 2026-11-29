@@ -121,12 +121,3 @@ export interface McdkOptions {
 
 /** 经系统对话框选择的路径：皮肤贴图、插件目录或插件动态库。 */
 export type McdkPathTarget = 'skin' | 'pluginDir' | 'pluginFile'
-
-/** 经工作台离箱运行 mcdk 命令行的结果。 */
-export interface McdkCliResult {
-  readonly code: number | null
-  readonly stdout: string
-  readonly stderr: string
-  readonly truncated: boolean
-  readonly durationMs: number
-}

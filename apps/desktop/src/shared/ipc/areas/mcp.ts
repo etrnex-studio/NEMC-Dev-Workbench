@@ -11,7 +11,6 @@ import type {
 export interface McpContract {
   'mcp:overview': { request: null; response: McpOverview }
   'mcp:set-enabled': { request: { enabled: boolean }; response: McpOverview }
-  'mcp:set-unrestricted': { request: { unrestricted: boolean }; response: McpOverview }
   'mcp:set-port': { request: { port: number }; response: McpOverview }
   /** 换一个新的访问令牌；已写入的 Agent 配置随之失效，需要重新写入。 */
   'mcp:rotate-token': { request: null; response: McpOverview }
@@ -40,7 +39,6 @@ export interface McpEvents {
 export const MCP_CHANNELS = [
   'mcp:overview',
   'mcp:set-enabled',
-  'mcp:set-unrestricted',
   'mcp:set-port',
   'mcp:rotate-token',
   'mcp:copy-config',

@@ -8,8 +8,6 @@ import type {
   LogChunk,
   LogHistoryEntry,
   LogSourceView,
-  LogWaitResult,
-  McdkToolCallResult,
   PerfAvailability,
   PerfDataset,
   PerfJob,
@@ -67,17 +65,6 @@ interface LogsContract {
   'logs:sources': { request: null; response: readonly LogSourceView[] }
   /** 读取 since 之后的行（最多 5000 行）。 */
   'logs:read': { request: { sourceId: string; since: number }; response: LogChunk }
-  /** 等待日志出现匹配 pattern 的行，直到命中、实例结束或超时。 */
-  'logs:wait': {
-    request: {
-      sourceId: string
-      pattern: string
-      regex: boolean
-      since?: number
-      timeoutMs: number
-    }
-    response: LogWaitResult
-  }
   'logs:history': { request: { projectId: string }; response: readonly LogHistoryEntry[] }
   'logs:open-history': { request: { projectId: string; file: string }; response: LogSourceView }
   /** 从日志窗口移除已结束的实例或历史日志（文件保留）。 */
@@ -95,16 +82,6 @@ interface InspectContract {
   'logs:execute': {
     request: { sourceId: string; code: string; side: CodeSide }
     response: CodeRunResult
-  }
-  /** 离箱调用运行中实例的任意 MCDK 工具（如 mc_input、wait、自定义插件工具）。 */
-  'logs:mcdk-call': {
-    request: { sourceId: string; tool: string; args: Record<string, unknown> }
-    response: McdkToolCallResult
-  }
-  /** 截取运行中游戏窗口画面（封装 capture_game_window 并返回图片数据）。 */
-  'logs:screenshot': {
-    request: { sourceId: string; args: Record<string, unknown> }
-    response: McdkToolCallResult
   }
   /** 从 Traceback 的文件行打开源码（在存档装载的项目里查找，用 VS Code 打开到这一行）。 */
   'logs:open-source': {
@@ -169,7 +146,6 @@ export const TESTING_CHANNELS = [
   'testing:debug-config',
   'logs:sources',
   'logs:read',
-  'logs:wait',
   'logs:history',
   'logs:open-history',
   'logs:dismiss',
@@ -178,8 +154,6 @@ export const TESTING_CHANNELS = [
   'logs:open-window',
   'logs:debug-panel',
   'logs:execute',
-  'logs:mcdk-call',
-  'logs:screenshot',
   'logs:open-source',
   'logs:jsonui-screens',
   'logs:jsonui-roots',
