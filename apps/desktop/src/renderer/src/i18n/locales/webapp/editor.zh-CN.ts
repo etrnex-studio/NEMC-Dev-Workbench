@@ -9,7 +9,9 @@ const editor = {
     useCover: '使用项目封面',
     queue: '正在依次推送：第 {n} 个，共 {total} 个。保存后自动打开下一个。',
     skip: '跳过这个',
-    skipLast: '跳过并返回项目'
+    skipLast: '跳过并返回项目',
+    onlinePush: '当前组件已上架，保存时将直接调用更新接口写入新版本。',
+    onlinePushSelfTest: '当前组件已上架，保存时将直接调用更新接口写入新版本，随后提交机审自测。'
   },
   direct: {
     title: '直接推送',
@@ -22,6 +24,7 @@ const editor = {
     steps: {
       waiting: '等待',
       packing: '打包上传',
+      updating: '调用更新',
       saving: '保存',
       testing: '提交自测',
       done: '完成',

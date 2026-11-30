@@ -5,6 +5,21 @@ import { categoryKey, typeKey } from '../labels'
 
 type Translate = (key: string, values?: Record<string, unknown>) => string
 
+/** 独立审核类批量动作：不经过保存更新，平台只允许“未提交”状态的组件执行（components.md §3.3）。 */
+export type BatchAction = 'selfTest' | 'selfTestNoCheck' | 'applyReview'
+
+/** 推送动作：推送到平台与推送并自测均先调用更新接口，因此均允许未提交、未通过与已上架组件。 */
+export type PushKind = 'push' | 'pushSelfTest'
+
+const ACTION_STATUSES: readonly ListingStatus[] = ['draft']
+const PUSH_STATUSES: readonly ListingStatus[] = ['draft', 'rejected', 'online']
+
+export const allowedFor = (action: BatchAction | PushKind): readonly ListingStatus[] =>
+  action === 'push' || action === 'pushSelfTest' ? PUSH_STATUSES : ACTION_STATUSES
+
+/** 已上架组件在推送时会直接调用更新接口产生待审版本，界面须显式提示。 */
+export const isOnlineUpdateTarget = (status: ListingStatus | null): boolean => status === 'online'
+
 export interface Eligibility {
   readonly ok: boolean
   /** 不能执行的原因；可以执行时为空。 */

@@ -58,7 +58,12 @@ export default {
       directTitle: '{action}: direct',
       directLead:
         'Without opening the editor: each component keeps its current platform details and only its package is replaced with the newly packaged project. Components with incomplete details are skipped.',
-      goDirect: 'Push directly ({n})'
+      goDirect: 'Push directly ({n})',
+      onlineTag: 'Calls update API',
+      onlineNotice:
+        '{n} live component(s) selected: pushing will call the update API directly to write a new version.',
+      onlineNoticeSelfTest:
+        '{n} live component(s) selected: pushing will call the update API first, then submit for self-test.'
     },
     uuids: {
       setting: 'Use separate UUIDs per component',

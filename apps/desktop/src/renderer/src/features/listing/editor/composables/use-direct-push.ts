@@ -13,7 +13,8 @@ import { useConfirm } from '../../../../composables/use-confirm'
 import { fillTemplate } from '../../../../domains/listing/listing-format'
 import { useItemBriefsStore } from '../../../../stores/item-briefs.store'
 
-export type DirectStep = 'waiting' | 'packing' | 'saving' | 'testing' | 'done' | 'failed'
+export type DirectStep =
+  'waiting' | 'packing' | 'updating' | 'saving' | 'testing' | 'done' | 'failed'
 
 export interface DirectRow {
   readonly id: string
@@ -164,7 +165,8 @@ export function useDirectPush(projectId: string, withSelfTest: boolean) {
     await pack(d, pushing)
     proceed()
     check(d, pushing, true)
-    update(id, { step: 'saving' })
+    // 已上架组件走更新接口写入待审版本，界面明确区分“调用更新”与普通“保存”
+    update(id, { step: pushing.env.item?.status === 'online' ? 'updating' : 'saving' })
     await save(d, pushing)
     briefsStore.invalidate([id])
     if (withSelfTest) {

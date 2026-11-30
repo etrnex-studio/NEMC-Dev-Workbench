@@ -9,6 +9,7 @@ import type { ProjectLink } from '../model/project-link'
 import type { EditorState } from './use-editor-state'
 import { useConfirm } from '../../../../composables/use-confirm'
 import { fillTemplate } from '../../../../domains/listing/listing-format'
+import { useItemBriefsStore } from '../../../../stores/item-briefs.store'
 
 /** 机审自测：先确认动作，平台要求确认排队时再确认一次后重发。 */
 function useSelfTest(state: EditorState) {
@@ -16,6 +17,7 @@ function useSelfTest(state: EditorState) {
   const message = useMessage()
   const { run } = useRequest()
   const confirm = useConfirm()
+  const briefsStore = useItemBriefsStore()
   return async (itemId: string): Promise<void> => {
     const ask = t('listing.flows.selfTest', { name: state.form.name })
     if (!(await confirm({ content: ask }))) return
@@ -28,6 +30,7 @@ function useSelfTest(state: EditorState) {
       result = await run(() => editorApi.selfTest(itemId, true))
       if (!result) return
     }
+    briefsStore.invalidate([itemId])
     message.success(t('listing.flows.selfTestDone'))
   }
 }

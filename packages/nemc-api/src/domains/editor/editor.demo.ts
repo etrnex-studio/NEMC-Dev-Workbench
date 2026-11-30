@@ -95,6 +95,10 @@ function badField(b: Raw): string | null {
   return notInt ? `参数错误（字段 ${notInt}：Not a valid integer.）` : null
 }
 
+/** 与真实平台一致：更新已上架或未通过的组件后进入待提交审核（init）状态。 */
+const statusAfterSave = (status: unknown): unknown =>
+  status === 'online' || status === 'reject' ? 'init' : status
+
 function save(state: State, id: string | null, body: unknown) {
   const b = asRecord(body)
   const name = readString(b['item_name']).trim()
@@ -114,6 +118,7 @@ function save(state: State, id: string | null, body: unknown) {
   const itemId = id ?? `1000000002${String((state.seq += 1)).padStart(2, '0')}`
   const previous = state.items.get(itemId) ?? { status: 'init', online_time: '' }
   const next = stored({ ...previous, ...b })
+  next['status'] = statusAfterSave(next['status'])
   if (b['tags'] === undefined) next['tags'] = previous['tags']
   delete next['is_check_apply']
   state.items.set(itemId, { ...next, item_id: itemId })

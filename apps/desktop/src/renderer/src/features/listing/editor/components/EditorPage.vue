@@ -73,16 +73,34 @@ onMounted(() => props.link?.autoPack && void linked.pack())
 <template>
   <div class="page">
     <EditorHeader @variant="(v: Variant) => emit('variant', v)" />
-    <NAlert v-if="link && link.total > 1" type="info" :show-icon="false" class="page__queue">
-      <div class="queue">
-        <span>{{
-          t('editor.project.queue', { n: link.total - link.queue.length, total: link.total })
-        }}</span>
-        <NButton size="small" text type="primary" @click="linked.skip">
-          {{ t(link.queue.length ? 'editor.project.skip' : 'editor.project.skipLast') }}
-        </NButton>
-      </div>
-    </NAlert>
+    <div
+      v-if="(link && link.total > 1) || (link?.autoPack && env.item?.status === 'online')"
+      class="page__alerts"
+    >
+      <NAlert v-if="link && link.total > 1" type="info" :show-icon="false">
+        <div class="queue">
+          <span>{{
+            t('editor.project.queue', { n: link.total - link.queue.length, total: link.total })
+          }}</span>
+          <NButton size="small" text type="primary" @click="linked.skip">
+            {{ t(link.queue.length ? 'editor.project.skip' : 'editor.project.skipLast') }}
+          </NButton>
+        </div>
+      </NAlert>
+      <NAlert
+        v-if="link?.autoPack && env.item?.status === 'online'"
+        type="warning"
+        :show-icon="false"
+      >
+        {{
+          t(
+            link.selfTestAfterSave
+              ? 'editor.project.onlinePushSelfTest'
+              : 'editor.project.onlinePush'
+          )
+        }}
+      </NAlert>
+    </div>
     <div class="page__body">
       <SectionNav
         :sections="sections"
@@ -133,10 +151,16 @@ onMounted(() => props.link?.autoPack && void linked.pack())
 
 <style scoped>
 .page {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--nw-sp-4);
   height: 100%;
+}
+
+.page__alerts {
+  display: grid;
+  gap: var(--nw-sp-2);
+  flex: none;
 }
 
 .queue {
@@ -150,6 +174,7 @@ onMounted(() => props.link?.autoPack && void linked.pack())
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr);
   gap: var(--nw-sp-5);
+  flex: 1;
   min-height: 0;
 }
 
