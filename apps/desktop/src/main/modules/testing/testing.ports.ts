@@ -106,5 +106,7 @@ export interface TestingDeps {
   readonly openPerfWindow: (sourceId: string) => void
   /** 调试面板打开或收起时加宽或收回日志窗口。 */
   readonly extendLogWindow: (open: boolean) => boolean
+  /** 左侧来源栏收起或展开时更新日志窗口最小宽度与窗口尺寸。 */
+  readonly setLogWindowSider: (collapsed: boolean, resize?: boolean) => boolean
   readonly logger: Logger
 }

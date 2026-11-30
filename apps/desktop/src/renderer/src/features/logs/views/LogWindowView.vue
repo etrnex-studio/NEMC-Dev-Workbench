@@ -1,12 +1,16 @@
 <script setup lang="ts">
 /**
- * 日志与调试窗口：左侧是全部来源（多个实例与历史日志），中间是所选来源的日志、查找过滤与操作；
+ * 日志与调试窗口：左侧是全部来源（可收起为图标轨，悬停展示全名），中间是所选来源的日志、查找过滤与操作；
  * 动态调试面板在最右侧，打开时窗口向外加宽，不挤占日志区域。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NTag, useMessage } from 'naive-ui'
-import { DEBUG_PANEL_WIDTH } from '../../../../../shared/dto/logs'
+import {
+  DEBUG_PANEL_WIDTH,
+  LOG_SIDER_COLLAPSED_WIDTH,
+  LOG_SIDER_WIDTH
+} from '../../../../../shared/dto/logs'
 import { isRunning } from '../../../../../shared/dto/testing'
 import { useRequest } from '../../../composables/use-request'
 import { readStorageText, writeStorageText } from '../../../lib/web-storage'
@@ -19,6 +23,7 @@ import { useDebugConsole } from '../composables/use-debug-console'
 import { useInstanceActions } from '../composables/use-instance-actions'
 import { useLogFind } from '../composables/use-log-find'
 import { useLogLines } from '../composables/use-log-lines'
+import { useLogSider } from '../composables/use-log-sider'
 import { useLogSources } from '../composables/use-log-sources'
 import { logsApi } from '../logs-api'
 
@@ -29,6 +34,7 @@ const { t } = useI18n()
 const { run } = useRequest()
 const message = useMessage()
 const sources = useLogSources()
+const sider = useLogSider()
 const lines = useLogLines(sources.selectedId)
 const all = computed(() => lines.current.value?.lines ?? [])
 const find = useLogFind(all)
@@ -40,6 +46,10 @@ const fontSize = ref(Number(readStorageText(FONT_KEY)) || 13)
 const syntax = ref(readStorageText(SYNTAX_KEY) !== 'off')
 watch(fontSize, (size) => writeStorageText(FONT_KEY, String(size)))
 watch(syntax, (on) => writeStorageText(SYNTAX_KEY, on ? 'on' : 'off'))
+
+const siderWidth = computed(() =>
+  sider.expanded.value || sider.reserved.value ? LOG_SIDER_WIDTH : LOG_SIDER_COLLAPSED_WIDTH
+)
 
 const source = computed(() => sources.selected.value)
 const live = computed(() => source.value?.kind === 'live' && isRunning(source.value.state))
@@ -80,12 +90,17 @@ onMounted(sources.load)
     <div
       class="body"
       :class="{ 'has-debug': debug.open.value || debug.reserved.value }"
-      :style="{ '--nw-debug-panel-w': `${DEBUG_PANEL_WIDTH}px` }"
+      :style="{
+        '--nw-log-sider-w': `${siderWidth}px`,
+        '--nw-debug-panel-w': `${DEBUG_PANEL_WIDTH}px`
+      }"
     >
       <SourceList
         class="body__side"
         :sources="sources.sources.value"
         :selected-id="sources.selectedId.value"
+        :expanded="sider.expanded.value"
+        :reserved="sider.reserved.value"
         @select="(id) => (sources.selectedId.value = id)"
         @dismiss="
           (id) => {
@@ -93,6 +108,8 @@ onMounted(sources.load)
             void sources.dismiss(id)
           }
         "
+        @toggle="sider.toggle"
+        @after-leave="sider.afterLeave"
       />
       <main v-if="source" class="main">
         <div class="head">
@@ -207,13 +224,13 @@ onMounted(sources.load)
 
 .body {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: var(--nw-log-sider-w) minmax(0, 1fr);
   min-height: 0;
 }
 
 /* 调试面板的列：面板离场到窗口收回之间也保留，日志区域宽度不变 */
 .body.has-debug {
-  grid-template-columns: 260px minmax(0, 1fr) var(--nw-debug-panel-w);
+  grid-template-columns: var(--nw-log-sider-w) minmax(0, 1fr) var(--nw-debug-panel-w);
 }
 
 .body__side {

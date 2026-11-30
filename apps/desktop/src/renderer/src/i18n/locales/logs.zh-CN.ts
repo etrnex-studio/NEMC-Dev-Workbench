@@ -2,6 +2,11 @@
 export default {
   title: '日志与调试',
   sources: '日志来源',
+  sider: {
+    collapse: '收起侧栏',
+    expand: '展开侧栏',
+    shortcut: 'Ctrl+B'
+  },
   noSources: '还没有日志。启动开发测试后，此处将会捕获日志输出。',
   pick: '在左侧选择一个实例或历史日志',
   history: '历史日志',

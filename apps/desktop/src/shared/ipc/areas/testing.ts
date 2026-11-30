@@ -88,6 +88,11 @@ interface LogsContract {
   'logs:open-window': { request: { sourceId: string | null }; response: null }
   /** 打开或收起调试面板：日志窗口向右加宽或收回；resized 为是否改了窗口大小（最大化时不改）。 */
   'logs:debug-panel': { request: { open: boolean }; response: { resized: boolean } }
+  /** 展开或收起左侧来源栏：同步更新窗口最小宽度，并在非最大化时按差值调整窗口宽度。 */
+  'logs:sider': {
+    request: { collapsed: boolean; resize?: boolean }
+    response: { resized: boolean }
+  }
 }
 
 interface InspectContract {
@@ -177,6 +182,7 @@ export const TESTING_CHANNELS = [
   'logs:open-folder',
   'logs:open-window',
   'logs:debug-panel',
+  'logs:sider',
   'logs:execute',
   'logs:mcdk-call',
   'logs:screenshot',

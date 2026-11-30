@@ -4,6 +4,7 @@ import type { CodeRunResult, CodeSide } from '../../../../../shared/dto/logs'
 import { useRequest } from '../../../composables/use-request'
 import { readStorageJson, writeStorageJson } from '../../../lib/web-storage'
 import { logsApi } from '../logs-api'
+import { nextResize } from './window-resize'
 
 /** 快捷指令：常用代码与执行端。 */
 interface Snippet {
@@ -64,19 +65,6 @@ function useSnippets(code: Ref<string>, side: Ref<CodeSide>) {
       side.value = s.side
     }
   }
-}
-
-/** 等窗口大小变化（resize 事件）；超过 wait 毫秒没有变化也继续。 */
-function nextResize(wait = 400): Promise<void> {
-  return new Promise((resolve) => {
-    const done = (): void => {
-      window.removeEventListener('resize', done)
-      clearTimeout(timer)
-      resolve()
-    }
-    const timer = setTimeout(done, wait)
-    window.addEventListener('resize', done)
-  })
 }
 
 /** 请主进程加宽或收回窗口；改了大小时等到新尺寸生效的那一帧再返回。 */
