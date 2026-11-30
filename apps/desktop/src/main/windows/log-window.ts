@@ -24,6 +24,8 @@ export interface LogWindow {
    * 返回是否改了窗口大小。
    */
   setSidebarCollapsed(collapsed: boolean, resize?: boolean): boolean
+  /** 固定或取消固定在系统顶层，返回窗口当前实际的置顶状态。 */
+  setPinned(pinned: boolean): boolean
 }
 
 const resizable = (window: BrowserWindow | null): window is BrowserWindow =>
@@ -89,6 +91,11 @@ export function createLogWindow(entry: RendererEntry): LogWindow {
       if (!current || current.isDestroyed() || collapsed === siderCollapsed) return false
       siderCollapsed = collapsed
       return resizeForSider(current, collapsed, resize)
+    },
+    setPinned(pinned) {
+      if (!current || current.isDestroyed()) return false
+      current.setAlwaysOnTop(pinned, 'floating')
+      return current.isAlwaysOnTop()
     }
   }
 }

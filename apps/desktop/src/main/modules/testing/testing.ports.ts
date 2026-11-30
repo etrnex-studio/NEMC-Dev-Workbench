@@ -108,5 +108,7 @@ export interface TestingDeps {
   readonly extendLogWindow: (open: boolean) => boolean
   /** 左侧来源栏收起或展开时更新日志窗口最小宽度与窗口尺寸。 */
   readonly setLogWindowSider: (collapsed: boolean, resize?: boolean) => boolean
+  /** 固定或取消固定日志窗口在顶层，返回当前置顶状态。 */
+  readonly setLogWindowPinned: (pinned: boolean) => boolean
   readonly logger: Logger
 }

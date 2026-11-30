@@ -2,6 +2,8 @@
 export default {
   title: '日志与调试',
   sources: '日志来源',
+  pin: '固定窗口在顶层',
+  unpin: '取消顶层固定',
   sider: {
     collapse: '收起侧栏',
     expand: '展开侧栏',

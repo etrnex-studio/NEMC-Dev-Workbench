@@ -5,6 +5,7 @@ import {
   debugPanelSchema,
   historySchema,
   openWindowSchema,
+  pinSchema,
   projectSchema,
   readSchema,
   siderSchema,
@@ -65,6 +66,11 @@ export function logRoutes(l: LogService): AnyRoute[] {
       channel: 'logs:sider',
       schema: siderSchema,
       handle: async (i) => l.sider(i.collapsed, i.resize)
+    }),
+    defineRoute({
+      channel: 'logs:pin',
+      schema: pinSchema,
+      handle: async (i) => l.pin(i.pinned)
     })
   ]
 }

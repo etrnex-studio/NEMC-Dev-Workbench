@@ -78,6 +78,7 @@ function createTesting(p: DevTestPorts) {
     openLogWindow: logWindow.open,
     extendLogWindow: logWindow.extend,
     setLogWindowSider: logWindow.setSidebarCollapsed,
+    setLogWindowPinned: logWindow.setPinned,
     openPerfWindow: createPerfWindow(p.entry),
     openTracy: p.openTracy,
     connectTracy: p.connectTracy,

@@ -25,3 +25,4 @@ export const debugPanelSchema = z.object({ open: z.boolean() }).strict()
 export const siderSchema = z
   .object({ collapsed: z.boolean(), resize: z.boolean().optional() })
   .strict()
+export const pinSchema = z.object({ pinned: z.boolean() }).strict()

@@ -15,6 +15,7 @@ export const logsApi = {
     invoke('logs:execute', { sourceId, code, side }),
   debugPanel: (open: boolean) => invoke('logs:debug-panel', { open }),
   sider: (collapsed: boolean, resize = true) => invoke('logs:sider', { collapsed, resize }),
+  pin: (pinned: boolean) => invoke('logs:pin', { pinned }),
   openSource: (sourceId: string, file: string, line: number) =>
     invoke('logs:open-source', { sourceId, file, line }),
   jsonUiScreens: (sourceId: string) => invoke('logs:jsonui-screens', { sourceId }),

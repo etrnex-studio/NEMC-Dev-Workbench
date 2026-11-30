@@ -4,6 +4,8 @@ import type { MessageSchema } from './zh-CN'
 const logs: MessageSchema['logs'] = {
   title: 'Logs & debugging',
   sources: 'Log sources',
+  pin: 'Pin window on top',
+  unpin: 'Unpin window',
   sider: {
     collapse: 'Collapse sidebar',
     expand: 'Expand sidebar',

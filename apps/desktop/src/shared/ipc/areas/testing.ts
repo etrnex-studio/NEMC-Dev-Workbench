@@ -93,6 +93,8 @@ interface LogsContract {
     request: { collapsed: boolean; resize?: boolean }
     response: { resized: boolean }
   }
+  /** 固定或取消固定日志窗口在系统顶层。 */
+  'logs:pin': { request: { pinned: boolean }; response: { pinned: boolean } }
 }
 
 interface InspectContract {
@@ -183,6 +185,7 @@ export const TESTING_CHANNELS = [
   'logs:open-window',
   'logs:debug-panel',
   'logs:sider',
+  'logs:pin',
   'logs:execute',
   'logs:mcdk-call',
   'logs:screenshot',
