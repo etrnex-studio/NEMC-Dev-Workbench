@@ -33,15 +33,17 @@ const ids = [...new Set(query('ids').split(','))].filter((id) => /^\d{1,32}$/.te
 const push = useDirectPush(projectId, selfTest)
 const projectName = ref('')
 
-const TAG: Readonly<Record<DirectStep, 'default' | 'info' | 'success' | 'error'>> = {
+const TAG: Readonly<Record<DirectStep, 'default' | 'info' | 'warning' | 'success' | 'error'>> = {
   waiting: 'default',
   packing: 'info',
+  updating: 'warning',
   saving: 'info',
   testing: 'info',
   done: 'success',
   failed: 'error'
 }
-const busy = (row: DirectRow): boolean => ['packing', 'saving', 'testing'].includes(row.step)
+const busy = (row: DirectRow): boolean =>
+  ['packing', 'updating', 'saving', 'testing'].includes(row.step)
 const done = computed(() => push.rows.value.filter((r) => r.step === 'done').length)
 const failed = computed(() => push.rows.value.filter((r) => r.step === 'failed').length)
 

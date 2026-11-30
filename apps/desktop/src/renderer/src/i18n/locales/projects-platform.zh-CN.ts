@@ -56,7 +56,11 @@ export default {
       directTitle: '{action}：直接推送',
       directLead:
         '不打开编辑页：沿用各组件在平台上现有的信息，只换成项目新打包的资源包，信息不完整的组件会跳过。',
-      goDirect: '直接推送（{n} 个）'
+      goDirect: '直接推送（{n} 个）',
+      onlineTag: '将调用更新接口',
+      onlineNotice: '已选中 {n} 个已上架组件，推送时将直接调用更新接口写入新版本。',
+      onlineNoticeSelfTest:
+        '已选中 {n} 个已上架组件，推送时将先调用更新接口写入新版本，随后提交机审自测。'
     },
     uuids: {
       setting: '每个组件使用各自的 UUID',

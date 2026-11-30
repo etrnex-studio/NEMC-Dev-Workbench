@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { categoryMismatch, eligibilityOf, type EligibilityInput } from './eligibility'
+import {
+  allowedFor,
+  categoryMismatch,
+  eligibilityOf,
+  isOnlineUpdateTarget,
+  type EligibilityInput
+} from './eligibility'
 
 /** 把文本键与参数原样拼出来，便于断言用了哪条文本。 */
 const t = (key: string, values?: Record<string, unknown>): string =>
@@ -41,5 +47,31 @@ describe('能否执行', () => {
     )
     expect(eligibilityOf({ ...draft, category: null }, rule, t).ok).toBe(true)
     expect(eligibilityOf({ ...draft, status: 'online' }, rule, t).ok).toBe(false)
+  })
+
+  it('推送到平台与推送并自测均允许未提交、未通过与已上架组件；独立审核动作仅允许未提交', () => {
+    expect(allowedFor('push')).toEqual(['draft', 'rejected', 'online'])
+    expect(allowedFor('pushSelfTest')).toEqual(['draft', 'rejected', 'online'])
+    expect(allowedFor('selfTest')).toEqual(['draft'])
+    expect(allowedFor('selfTestNoCheck')).toEqual(['draft'])
+    expect(allowedFor('applyReview')).toEqual(['draft'])
+    expect(
+      eligibilityOf(
+        { ...draft, status: 'online' },
+        { allowed: allowedFor('pushSelfTest'), type: 'map' },
+        t
+      )
+    ).toEqual({ ok: true, reason: '' })
+    expect(
+      eligibilityOf(
+        { ...draft, status: 'reviewing' },
+        { allowed: allowedFor('pushSelfTest'), type: 'map' },
+        t
+      ).ok
+    ).toBe(false)
+    expect(isOnlineUpdateTarget('online')).toBe(true)
+    expect(isOnlineUpdateTarget('draft')).toBe(false)
+    expect(isOnlineUpdateTarget('rejected')).toBe(false)
+    expect(isOnlineUpdateTarget(null)).toBe(false)
   })
 })

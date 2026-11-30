@@ -216,4 +216,36 @@ describe('演示平台：编辑页与上架管理共用组件', () => {
     value(await c.listing.applyReview(id, review, issue(id, 'apply_review')))
     expect(value(await c.listing.detail(id)).status).toBe('reviewing')
   })
+
+  it('已上架组件调用更新接口后转为待提交，可继续自测与提审', async () => {
+    const { c, issue } = clientWithApprovals()
+    const online = value(
+      await c.listing.list({
+        start: 0,
+        span: 20,
+        keyword: '',
+        statuses: ['online'],
+        types: [],
+        playPlan: null,
+        sort: null
+      })
+    ).items[0]
+    if (!online) throw new Error('missing online demo item')
+    value(
+      await c.transport.request({
+        method: 'POST',
+        path: `items/categories/pe/${online.id}/update`,
+        body: { item_name: online.name, pri_type: online.type }
+      })
+    )
+    expect(value(await c.listing.detail(online.id)).status).toBe('draft')
+    value(
+      await c.listing.selfTest(
+        online.id,
+        { skipCheck: false, confirmQueue: true },
+        issue(online.id, 'self-test-apply')
+      )
+    )
+    expect(value(await c.listing.detail(online.id)).status).toBe('selfTestPreparing')
+  })
 })
