@@ -1,6 +1,6 @@
 {
   "name": "@workbench/mcp-server",
-  "version": "0.1.1-beta",
+  "version": "0.1.2-beta",
   "private": true,
   "description": "MCP 协议层：方法分派与本机 Streamable HTTP 传输",
   "type": "module",
