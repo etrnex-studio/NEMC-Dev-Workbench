@@ -177,6 +177,29 @@ body {
   transform: translateX(8px);
 }
 
+/* 左侧栏（日志来源栏）：从左侧滑入，收起更快 */
+.nw-side-left-enter-active {
+  transition:
+    opacity var(--nw-dur-slow) var(--nw-ease-out),
+    transform var(--nw-dur-slow) var(--nw-ease-out);
+}
+
+.nw-side-left-leave-active {
+  transition:
+    opacity var(--nw-dur-fast) var(--nw-ease-in),
+    transform var(--nw-dur-fast) var(--nw-ease-in);
+}
+
+.nw-side-left-enter-from {
+  opacity: 0;
+  transform: translateX(-14px);
+}
+
+.nw-side-left-leave-to {
+  opacity: 0;
+  transform: translateX(-8px);
+}
+
 /* 异步内容出现：数据到达后淡入并上移少许（AsyncReveal） */
 .nw-reveal-enter-active {
   transition:

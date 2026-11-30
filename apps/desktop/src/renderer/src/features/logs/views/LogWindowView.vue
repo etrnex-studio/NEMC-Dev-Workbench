@@ -1,12 +1,18 @@
 <script setup lang="ts">
 /**
- * 日志与调试窗口：左侧是全部来源（多个实例与历史日志），中间是所选来源的日志、查找过滤与操作；
- * 动态调试面板在最右侧，打开时窗口向外加宽，不挤占日志区域。
+ * 日志与调试窗口：左侧是全部来源（可收起为图标轨，悬停展示全名），中间是所选来源的日志、查找过滤与操作；
+ * 标题栏支持固定窗口在顶层，动态调试面板在最右侧，打开时窗口向外加宽，不挤占日志区域。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NTag, useMessage } from 'naive-ui'
-import { DEBUG_PANEL_WIDTH } from '../../../../../shared/dto/logs'
+import { isOk } from '@workbench/shared'
+import { Pin } from 'lucide-vue-next'
+import { NTag, NTooltip, useMessage } from 'naive-ui'
+import {
+  DEBUG_PANEL_WIDTH,
+  LOG_SIDER_COLLAPSED_WIDTH,
+  LOG_SIDER_WIDTH
+} from '../../../../../shared/dto/logs'
 import { isRunning } from '../../../../../shared/dto/testing'
 import { useRequest } from '../../../composables/use-request'
 import { readStorageText, writeStorageText } from '../../../lib/web-storage'
@@ -19,20 +25,24 @@ import { useDebugConsole } from '../composables/use-debug-console'
 import { useInstanceActions } from '../composables/use-instance-actions'
 import { useLogFind } from '../composables/use-log-find'
 import { useLogLines } from '../composables/use-log-lines'
+import { useLogSider } from '../composables/use-log-sider'
 import { useLogSources } from '../composables/use-log-sources'
 import { logsApi } from '../logs-api'
 
 const FONT_KEY = 'nw.logs.fontSize'
 const SYNTAX_KEY = 'nw.logs.syntax'
+const PIN_KEY = 'nw.logs.pinned'
 
 const { t } = useI18n()
 const { run } = useRequest()
 const message = useMessage()
 const sources = useLogSources()
+const sider = useLogSider()
 const lines = useLogLines(sources.selectedId)
 const all = computed(() => lines.current.value?.lines ?? [])
 const find = useLogFind(all)
 const follow = ref(true)
+const pinned = ref(readStorageText(PIN_KEY) === '1')
 const view = ref<InstanceType<typeof LogView> | null>(null)
 
 /** 窗口偏好（字号、语法着色）记在本机；读写失败时用默认值，不影响查看。 */
@@ -40,6 +50,19 @@ const fontSize = ref(Number(readStorageText(FONT_KEY)) || 13)
 const syntax = ref(readStorageText(SYNTAX_KEY) !== 'off')
 watch(fontSize, (size) => writeStorageText(FONT_KEY, String(size)))
 watch(syntax, (on) => writeStorageText(SYNTAX_KEY, on ? 'on' : 'off'))
+
+const siderWidth = computed(() =>
+  sider.expanded.value || sider.reserved.value ? LOG_SIDER_WIDTH : LOG_SIDER_COLLAPSED_WIDTH
+)
+
+async function applyPin(next: boolean): Promise<void> {
+  const done = await logsApi.pin(next)
+  const actual = isOk(done) ? done.value.pinned : false
+  pinned.value = actual
+  writeStorageText(PIN_KEY, actual ? '1' : '0')
+}
+
+const togglePin = (): Promise<void> => applyPin(!pinned.value)
 
 const source = computed(() => sources.selected.value)
 const live = computed(() => source.value?.kind === 'live' && isRunning(source.value.state))
@@ -69,23 +92,50 @@ async function exportFile(): Promise<void> {
     await run(() => logsApi.exportSource(source.value?.id ?? ''), t('logs.exported'))
 }
 
-onMounted(sources.load)
+onMounted(() => {
+  void sources.load()
+  if (pinned.value) void applyPin(true)
+})
 </script>
 
 <template>
   <div class="window">
     <header class="titlebar">
-      <span class="titlebar__title">{{ t('logs.title') }}</span>
+      <div class="titlebar__inner">
+        <span class="titlebar__title">{{ t('logs.title') }}</span>
+        <div class="titlebar__actions">
+          <NTooltip>
+            <template #trigger>
+              <button
+                type="button"
+                class="titlebar__pin"
+                :class="{ 'is-pinned': pinned }"
+                :aria-label="t(pinned ? 'logs.unpin' : 'logs.pin')"
+                :aria-pressed="pinned"
+                @click="togglePin"
+              >
+                <Pin :size="14" class="titlebar__pin-icon" />
+              </button>
+            </template>
+            {{ t(pinned ? 'logs.unpin' : 'logs.pin') }}
+          </NTooltip>
+        </div>
+      </div>
     </header>
     <div
       class="body"
       :class="{ 'has-debug': debug.open.value || debug.reserved.value }"
-      :style="{ '--nw-debug-panel-w': `${DEBUG_PANEL_WIDTH}px` }"
+      :style="{
+        '--nw-log-sider-w': `${siderWidth}px`,
+        '--nw-debug-panel-w': `${DEBUG_PANEL_WIDTH}px`
+      }"
     >
       <SourceList
         class="body__side"
         :sources="sources.sources.value"
         :selected-id="sources.selectedId.value"
+        :expanded="sider.expanded.value"
+        :reserved="sider.reserved.value"
         @select="(id) => (sources.selectedId.value = id)"
         @dismiss="
           (id) => {
@@ -93,6 +143,8 @@ onMounted(sources.load)
             void sources.dismiss(id)
           }
         "
+        @toggle="sider.toggle"
+        @after-leave="sider.afterLeave"
       />
       <main v-if="source" class="main">
         <div class="head">
@@ -193,11 +245,18 @@ onMounted(sources.load)
 }
 
 .titlebar {
-  display: flex;
-  align-items: center;
-  padding: 0 var(--nw-sp-4);
+  border-bottom: 1px solid var(--nw-border);
   -webkit-app-region: drag;
   user-select: none;
+}
+
+.titlebar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: env(titlebar-area-width, 100%);
+  height: 100%;
+  padding: 0 var(--nw-sp-2) 0 var(--nw-sp-4);
 }
 
 .titlebar__title {
@@ -205,15 +264,60 @@ onMounted(sources.load)
   font-weight: 600;
 }
 
+.titlebar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--nw-sp-1);
+  -webkit-app-region: no-drag;
+}
+
+.titlebar__pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--nw-radius-sm);
+  background: none;
+  color: var(--nw-text-3);
+  cursor: pointer;
+  transition:
+    background-color var(--nw-dur) var(--nw-ease),
+    border-color var(--nw-dur) var(--nw-ease),
+    color var(--nw-dur) var(--nw-ease);
+}
+
+.titlebar__pin:hover {
+  background: var(--nw-bg-raised);
+  color: var(--nw-text);
+}
+
+.titlebar__pin.is-pinned {
+  border-color: color-mix(in srgb, var(--nw-primary) 40%, transparent);
+  background: var(--nw-primary-soft);
+  color: var(--nw-primary);
+}
+
+.titlebar__pin-icon {
+  transform: rotate(45deg);
+  transition: transform var(--nw-dur) var(--nw-ease-out);
+}
+
+.titlebar__pin.is-pinned .titlebar__pin-icon {
+  transform: rotate(0deg);
+}
+
 .body {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: var(--nw-log-sider-w) minmax(0, 1fr);
   min-height: 0;
 }
 
 /* 调试面板的列：面板离场到窗口收回之间也保留，日志区域宽度不变 */
 .body.has-debug {
-  grid-template-columns: 260px minmax(0, 1fr) var(--nw-debug-panel-w);
+  grid-template-columns: var(--nw-log-sider-w) minmax(0, 1fr) var(--nw-debug-panel-w);
 }
 
 .body__side {

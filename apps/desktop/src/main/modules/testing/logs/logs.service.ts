@@ -33,6 +33,10 @@ export interface LogService {
   openWindow(sourceId: string | null): Result<null>
   /** 调试面板打开或收起时加宽或收回日志窗口。 */
   debugPanel(open: boolean): Result<{ resized: boolean }>
+  /** 左侧来源栏收起或展开时同步窗口最小宽度与窗口宽度。 */
+  sider(collapsed: boolean, resize?: boolean): Result<{ resized: boolean }>
+  /** 固定或取消固定日志窗口在系统顶层。 */
+  pin(pinned: boolean): Result<{ pinned: boolean }>
 }
 
 const UNKNOWN = () => fail('invalid', '日志来源不存在', { code: 'unknown_source' })
@@ -166,6 +170,8 @@ export function createLogService(ctx: TestingCtx): LogService {
       if (id) ctx.deps.publish('logs:focus', { sourceId: id })
       return ok(null)
     },
-    debugPanel: (open) => ok({ resized: ctx.deps.extendLogWindow(open) })
+    debugPanel: (open) => ok({ resized: ctx.deps.extendLogWindow(open) }),
+    sider: (collapsed, resize) => ok({ resized: ctx.deps.setLogWindowSider(collapsed, resize) }),
+    pin: (pinned) => ok({ pinned: ctx.deps.setLogWindowPinned(pinned) })
   }
 }

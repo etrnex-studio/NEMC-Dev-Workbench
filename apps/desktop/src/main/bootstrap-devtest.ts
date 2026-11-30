@@ -77,6 +77,8 @@ function createTesting(p: DevTestPorts) {
       p.chooseSave({ title: 'exportLog', defaultName: name, extensions: ['log'] }),
     openLogWindow: logWindow.open,
     extendLogWindow: logWindow.extend,
+    setLogWindowSider: logWindow.setSidebarCollapsed,
+    setLogWindowPinned: logWindow.setPinned,
     openPerfWindow: createPerfWindow(p.entry),
     openTracy: p.openTracy,
     connectTracy: p.connectTracy,

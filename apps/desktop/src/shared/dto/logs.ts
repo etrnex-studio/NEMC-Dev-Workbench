@@ -83,6 +83,9 @@ export interface LogWaitResult {
 
 /** 调试面板的宽度：打开时日志窗口向右加宽这么多，日志区域不变。 */
 export const DEBUG_PANEL_WIDTH = 400
+/** 日志窗口左侧来源栏的展开与收起宽度：收起时窗口最小宽度与当前宽度同步减小二者的差值。 */
+export const LOG_SIDER_WIDTH = 260
+export const LOG_SIDER_COLLAPSED_WIDTH = 56
 
 /** JSON UI 调试器：游戏当前打开的界面，top 为最上层的一个（找不到时为 null）。 */
 export interface JsonUiScreens {

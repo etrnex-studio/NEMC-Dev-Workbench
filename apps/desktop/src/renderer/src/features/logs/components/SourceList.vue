@@ -1,20 +1,31 @@
 <script setup lang="ts">
-/** 日志来源列表：按项目分组；运行中的实例带状态点，已结束的与历史日志可以移除（日志文件保留）。 */
+/** 日志来源列表：按项目分组；支持收起为图标轨（SourceRail），展收期间平滑滑入滑出。 */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NTooltip } from 'naive-ui'
-import { FileText, X } from 'lucide-vue-next'
+import { FileText, PanelLeftClose, X } from 'lucide-vue-next'
 import type { LogSourceView } from '../../../../../shared/dto/logs'
 import { isRunning } from '../../../../../shared/dto/testing'
 import { pad2 } from '../../../lib/date-format'
+import SourceRail, { type SourceGroup } from './SourceRail.vue'
 
-const props = defineProps<{ sources: readonly LogSourceView[]; selectedId: string | null }>()
-const emit = defineEmits<{ select: [id: string]; dismiss: [id: string] }>()
+const props = defineProps<{
+  sources: readonly LogSourceView[]
+  selectedId: string | null
+  expanded: boolean
+  reserved: boolean
+}>()
+const emit = defineEmits<{
+  select: [id: string]
+  dismiss: [id: string]
+  toggle: []
+  afterLeave: []
+}>()
 const { t } = useI18n()
 
 const isLive = (s: LogSourceView): boolean => s.kind === 'live' && isRunning(s.state)
 
-const groups = computed(() => {
+const groups = computed<SourceGroup[]>(() => {
   const byProject = new Map<string, LogSourceView[]>()
   for (const s of [...props.sources].sort((a, b) => b.startedAt - a.startedAt)) {
     byProject.set(s.projectId, [...(byProject.get(s.projectId) ?? []), s])
@@ -31,43 +42,90 @@ function timeOf(ms: number): string {
 </script>
 
 <template>
-  <nav class="sources" :aria-label="t('logs.sources')">
-    <p v-if="sources.length === 0" class="empty">{{ t('logs.noSources') }}</p>
-    <section v-for="g in groups" :key="g.id" class="group">
-      <h3 class="group__title" :title="g.name">{{ g.name }}</h3>
-      <button
-        v-for="s in g.items"
-        :key="s.id"
-        type="button"
-        class="item"
-        :class="{ 'is-active': s.id === selectedId, 'is-ended': !isLive(s) }"
-        @click="emit('select', s.id)"
-      >
-        <FileText v-if="s.kind === 'history'" :size="13" class="item__icon" />
-        <NTooltip v-else>
-          <template #trigger>
-            <span class="dot" :class="`dot--${s.state}`" />
-          </template>
-          {{ t(`logs.states.${s.state}`) }}
-        </NTooltip>
-        <span class="item__name">{{ s.saveName }}</span>
-        <span v-if="s.errorCount" class="item__errors">{{ s.errorCount }}</span>
-        <span class="item__time">{{ timeOf(s.startedAt) }}</span>
-        <span
-          v-if="!isLive(s)"
-          class="item__close"
-          role="button"
-          :aria-label="t('logs.dismiss')"
-          @click.stop="emit('dismiss', s.id)"
-        >
-          <X :size="12" />
-        </span>
-      </button>
-    </section>
-  </nav>
+  <aside class="sider" :aria-label="t('logs.sources')">
+    <Transition name="nw-side-left" @after-leave="emit('afterLeave')">
+      <div v-if="expanded" key="full" class="sider__full">
+        <nav class="sources">
+          <p v-if="sources.length === 0" class="empty">{{ t('logs.noSources') }}</p>
+          <section v-for="g in groups" :key="g.id" class="group">
+            <h3 class="group__title" :title="g.name">{{ g.name }}</h3>
+            <button
+              v-for="s in g.items"
+              :key="s.id"
+              type="button"
+              class="item"
+              :class="{ 'is-active': s.id === selectedId, 'is-ended': !isLive(s) }"
+              @click="emit('select', s.id)"
+            >
+              <FileText v-if="s.kind === 'history'" :size="13" class="item__icon" />
+              <NTooltip v-else>
+                <template #trigger>
+                  <span class="dot" :class="`dot--${s.state}`" />
+                </template>
+                {{ t(`logs.states.${s.state}`) }}
+              </NTooltip>
+              <span class="item__name">{{ s.saveName }}</span>
+              <span v-if="s.errorCount" class="item__errors">{{ s.errorCount }}</span>
+              <span class="item__time">{{ timeOf(s.startedAt) }}</span>
+              <span
+                v-if="!isLive(s)"
+                class="item__close"
+                role="button"
+                :aria-label="t('logs.dismiss')"
+                @click.stop="emit('dismiss', s.id)"
+              >
+                <X :size="12" />
+              </span>
+            </button>
+          </section>
+        </nav>
+        <div class="sider__foot">
+          <button
+            type="button"
+            class="sider__toggle"
+            :aria-label="t('logs.sider.collapse')"
+            aria-expanded="true"
+            @click="emit('toggle')"
+          >
+            <PanelLeftClose :size="15" />
+            <span>{{ t('logs.sider.collapse') }}</span>
+            <kbd class="sider__kbd">{{ t('logs.sider.shortcut') }}</kbd>
+          </button>
+        </div>
+      </div>
+    </Transition>
+
+    <Transition name="nw-fade">
+      <SourceRail
+        v-if="!expanded && !reserved"
+        key="rail"
+        :groups="groups"
+        :selected-id="selectedId"
+        :format-time="timeOf"
+        @select="(id) => emit('select', id)"
+        @toggle="emit('toggle')"
+      />
+    </Transition>
+  </aside>
 </template>
 
 <style scoped>
+.sider {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sider__full {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+
 .sources {
   display: grid;
   align-content: start;
@@ -159,6 +217,43 @@ function timeOf(ms: number): string {
 
 .item:hover .item__close {
   visibility: visible;
+}
+
+.sider__foot {
+  padding: var(--nw-sp-2);
+  border-top: 1px solid var(--nw-border);
+}
+
+.sider__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--nw-sp-2);
+  width: 100%;
+  padding: 6px var(--nw-sp-2);
+  border: 0;
+  border-radius: var(--nw-radius-md);
+  background: none;
+  color: var(--nw-text-3);
+  font: inherit;
+  font-size: var(--nw-fs-sm);
+  cursor: pointer;
+  transition:
+    background-color var(--nw-dur) var(--nw-ease),
+    color var(--nw-dur) var(--nw-ease);
+}
+
+.sider__toggle:hover {
+  background: var(--nw-bg-raised);
+  color: var(--nw-text);
+}
+
+.sider__kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid var(--nw-border-strong);
+  border-radius: var(--nw-radius-sm);
+  color: var(--nw-text-3);
+  font: var(--nw-fs-xs) var(--nw-mono);
 }
 
 .dot {
