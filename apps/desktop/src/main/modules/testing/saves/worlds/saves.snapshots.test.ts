@@ -77,6 +77,17 @@ describe('快照', () => {
     expect(await readFile(join(world, 'level.dat'), 'utf8')).toBe('v1')
     expect(isOk(await restoreSnapshot(paths, save, '../../x'))).toBe(false)
   })
+
+  it('同秒连续拍快照不会互相覆盖', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 26, 12, 0, 0))
+    expect(isOk(await createSnapshot(paths, save))).toBe(true)
+    await writeFile(join(world, 'level.dat'), 'v2')
+    expect(isOk(await createSnapshot(paths, save))).toBe(true)
+    const list = await listSnapshots(paths, save)
+    expect(list).toHaveLength(2)
+    expect(list[0]?.id).not.toBe(list[1]?.id)
+  })
 })
 
 describe('复制存档', () => {

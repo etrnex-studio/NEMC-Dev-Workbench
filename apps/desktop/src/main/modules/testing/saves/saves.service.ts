@@ -16,7 +16,7 @@ import { mcdkProjectOf } from '../testing.paths'
 import type { McdkCliPort, McdkTargetPort } from '../testing.ports'
 import type { TestSave } from '../testing.schema'
 import { removeSave } from './saves.files'
-import { launchTest } from './saves.launch'
+import { launchTest, type LaunchLocks } from './saves.launch'
 import { reloadSave } from './saves.reload'
 import { saveTest } from './saves.save'
 import { copySave, createSnapshot, restoreSnapshot } from './worlds/saves.snapshots'
@@ -87,14 +87,17 @@ async function onLive<T>(
 /** 游戏没在运行时执行，完成后通知界面。 */
 function whenStopped<T>(
   ctx: TestingCtx,
-  saveId: string,
-  act: (save: TestSave, opened: Opened) => Promise<Result<T>>
+  locks: LaunchLocks,
+  input: {
+    readonly saveId: string
+    readonly act: (save: TestSave, opened: Opened) => Promise<Result<T>>
+  }
 ): Promise<Result<T>> {
-  return withSave(ctx, saveId, async (save, opened) => {
-    if (ctx.registry.liveOf(save.id)) {
+  return withSave(ctx, input.saveId, async (save, opened) => {
+    if (ctx.registry.liveOf(save.id) || locks.saves.has(save.id)) {
       return fail('invalid', '游戏正在运行，请先停止', { code: 'save_running' })
     }
-    const done = await act(save, opened)
+    const done = await input.act(save, opened)
     if (isOk(done)) ctx.deps.publish('testing:changed', { projectId: save.projectId })
     return done
   })
@@ -116,10 +119,14 @@ async function saveRecord(ctx: TestingCtx, input: TestLaunchInput): Promise<Resu
   return ok(await viewOf(ctx, opened.value.paths, done.value))
 }
 
-async function launch(ctx: TestingCtx, input: TestLaunchInput): Promise<Result<TestSaveView>> {
+async function launch(
+  ctx: TestingCtx,
+  locks: LaunchLocks,
+  input: TestLaunchInput
+): Promise<Result<TestSaveView>> {
   const opened = await openSaves(ctx)
   if (!isOk(opened)) return opened
-  const done = await launchTest({ ...ctx, ...opened.value }, input)
+  const done = await launchTest({ ...ctx, ...opened.value, locks }, input)
   if (!isOk(done)) return done
   showLogs(ctx, done.value.id)
   return ok(await viewOf(ctx, opened.value.paths, done.value))
@@ -168,27 +175,37 @@ function unsupported(ctx: TestingCtx): SavesService {
 
 export function createSavesService(ctx: TestingCtx): SavesService {
   if (ctx.deps.platform !== 'win32') return unsupported(ctx)
+  const locks: LaunchLocks = { saves: new Set(), shared: false }
   return {
     overview: (projectId) => overview(ctx, projectId),
     save: (input) => saveRecord(ctx, input),
-    launch: (input) => launch(ctx, input),
+    launch: (input) => launch(ctx, locks, input),
     stop: (saveId) => onLive(ctx, saveId, (cli, target) => cli.stop(target)),
     reload: (saveId, kind) => withSave(ctx, saveId, (save) => reloadSave(ctx, save, kind)),
     remove: (saveId) => removeSave(ctx, saveId),
     openWorld: (saveId) => openWorld(ctx, saveId),
     snapshot: (saveId) =>
-      whenStopped(ctx, saveId, (save, { paths }) => createSnapshot(paths, save)),
+      whenStopped(ctx, locks, { saveId, act: (save, { paths }) => createSnapshot(paths, save) }),
     restore: (saveId, snapshotId) =>
-      whenStopped(ctx, saveId, (save, { paths }) => restoreSnapshot(paths, save, snapshotId)),
+      whenStopped(ctx, locks, {
+        saveId,
+        act: (save, { paths }) => restoreSnapshot(paths, save, snapshotId)
+      }),
     copy: (saveId, suffix) =>
-      whenStopped(ctx, saveId, async (save, { paths, store }) => {
-        const copy = await copySave(paths, store, { save, suffix })
-        return isOk(copy) ? ok(await viewOf(ctx, paths, copy.value)) : copy
+      whenStopped(ctx, locks, {
+        saveId,
+        act: async (save, { paths, store }) => {
+          const copy = await copySave(paths, store, { save, suffix })
+          return isOk(copy) ? ok(await viewOf(ctx, paths, copy.value)) : copy
+        }
       }),
     writeBack: (saveId) =>
-      whenStopped(ctx, saveId, async (save, { paths }) => {
-        const project = await ctx.deps.projects.packsOf(save.projectId)
-        return isOk(project) ? writeBackWorld(paths, save, project.value) : project
+      whenStopped(ctx, locks, {
+        saveId,
+        act: async (save, { paths }) => {
+          const project = await ctx.deps.projects.packsOf(save.projectId)
+          return isOk(project) ? writeBackWorld(paths, save, project.value) : project
+        }
       }),
     busy: (projectId) => ctx.registry.hasLive(projectId)
   }

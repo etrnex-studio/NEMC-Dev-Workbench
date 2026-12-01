@@ -2,8 +2,9 @@
  * 项目信息的修改：名称、简介、标签与类型写在 .mcwb（名称与类型同时更新索引），各包的名称、描述、版本与最低引擎版本写在 manifest。
  * 改名不移动目录；类型只能在同一类内切换；manifest 先全部算好再一起写入，任何一个包无法解析时都不改。
  */
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { writeAtomically } from '../../../infra/json-store'
 import {
   createNodeFileSystem,
   editHeader,
@@ -125,7 +126,7 @@ export async function updatePacks(
     }
     if (next !== text) writes.push({ file, text: next })
   }
-  for (const w of writes) await writeFile(w.file, w.text, 'utf8')
+  for (const w of writes) await writeAtomically(w.file, w.text)
   // 包列表里记着各包的版本
   return change.version && project.workbench
     ? syncLists(project, project.workbench.packs)

@@ -55,10 +55,11 @@ export function createApprovals(options: ApprovalOptions): Approvals {
       const createdAt = Date.now()
       const view = { ...input, id, createdAt, expiresAt: createdAt + options.timeoutMs }
       return new Promise((resolve) => {
+        const wasEmpty = waiting.size === 0
         const timer = setTimeout(() => settle(id, 'timeout'), options.timeoutMs)
         waiting.set(id, { view, resolve, timer })
         options.changed(pending())
-        options.focus()
+        if (wasEmpty) options.focus()
       })
     },
     answer: (id, allow) => settle(id, allow ? 'allow' : 'deny'),

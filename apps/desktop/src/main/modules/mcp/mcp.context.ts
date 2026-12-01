@@ -34,6 +34,7 @@ export interface McpCtx {
   readonly runtime: McpRuntime
   readonly stopPublish: () => void
   tokenPromise: Promise<string> | null
+  settingsQueue: Promise<void>
 }
 
 function coalesce(ms: number, run: () => void): { trigger: () => void; cancel: () => void } {
@@ -95,7 +96,8 @@ export function createMcpContext(deps: McpDeps): McpCtx {
     approvals,
     runtime,
     stopPublish: publisher.cancel,
-    tokenPromise: null
+    tokenPromise: null,
+    settingsQueue: Promise.resolve()
   }
   return ctx
 }
@@ -135,9 +137,13 @@ export async function renewToken(ctx: McpCtx): Promise<void> {
 }
 
 export async function saveSettings(ctx: McpCtx, change: (file: McpFile) => McpFile): Promise<void> {
-  const next = change(ctx.state.settings)
-  await ctx.deps.store.write(next)
-  ctx.state.settings = next
+  const run = ctx.settingsQueue.then(async () => {
+    const next = change(ctx.state.settings)
+    await ctx.deps.store.write(next)
+    ctx.state.settings = next
+  })
+  ctx.settingsQueue = run.catch(() => undefined)
+  return run
 }
 
 /** 按设置启停监听；关闭时回绝全部等待确认的调用。 */

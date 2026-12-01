@@ -18,6 +18,7 @@ export interface McpClient {
 
 /** 一个会话的协议状态：initialize 之后才知道客户端与协议版本。 */
 export interface McpSessionState {
+  readonly id?: string
   client: McpClient | null
   protocolVersion: ProtocolVersion | null
 }
@@ -26,6 +27,7 @@ export interface ToolCall {
   readonly name: string
   readonly args: unknown
   readonly client: McpClient | null
+  readonly sessionId?: string
 }
 
 export interface McpServerOptions {
@@ -81,7 +83,12 @@ async function callTool(
   const args = request.params['arguments'] ?? {}
   let result: ToolResult | null
   try {
-    result = await options.callTool({ name, args, client: session.client })
+    result = await options.callTool({
+      name,
+      args,
+      client: session.client,
+      ...(session.id ? { sessionId: session.id } : {})
+    })
   } catch {
     result = errorResult('工具执行时发生内部错误')
   }

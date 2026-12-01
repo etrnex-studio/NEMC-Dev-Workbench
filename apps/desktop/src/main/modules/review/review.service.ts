@@ -1,4 +1,4 @@
-/** 模拟审查的用例：同一时间只运行一个，可以取消；进度经事件推送，完成后保存为上次结果。 */
+/** 模拟审查的用例：按项目隔离并发，同一项目同时只运行一个，不同项目可并行审查。 */
 import { stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative } from 'node:path'
@@ -60,17 +60,19 @@ async function openFile(
 }
 
 export function createReviewService(deps: ReviewDeps): ReviewService {
-  let running: Running | null = null
+  const running = new Map<string, Running>()
   const results = lastResults(deps)
 
   async function start(projectId: string): Promise<Result<ReviewResult>> {
-    if (running) return fail('invalid', '已有一个审查正在进行', { code: 'review_busy' })
+    if (running.has(projectId)) {
+      return fail('invalid', '该项目已有一个审查正在进行', { code: 'review_busy' })
+    }
     const current: Running = {
       projectId,
       controller: new AbortController(),
       progress: { projectId, stage: 'package', ratio: null, detail: null }
     }
-    running = current
+    running.set(projectId, current)
     try {
       const result = await runReview(deps, {
         projectId,
@@ -85,21 +87,21 @@ export function createReviewService(deps: ReviewDeps): ReviewService {
       deps.logger.info('review', `模拟审查完成（${result.value.findings.length} 条）`)
       return result
     } finally {
-      running = null
+      if (running.get(projectId) === current) running.delete(projectId)
     }
   }
 
   return {
     async state(projectId) {
-      const progress = running?.projectId === projectId ? running.progress : null
+      const progress = running.get(projectId)?.progress ?? null
       return { running: progress, last: await results.read(projectId) }
     },
     start,
     cancel(projectId) {
-      if (running?.projectId === projectId) running.controller.abort()
+      running.get(projectId)?.controller.abort()
     },
     stopAll() {
-      running?.controller.abort()
+      for (const item of running.values()) item.controller.abort()
     },
     async sweep() {
       const tmp = await deps.tmpRoot()

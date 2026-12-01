@@ -167,7 +167,14 @@ async function processMessages(ctx: Ctx, parsed: unknown, http: Http): Promise<v
   const session = sessionOfMessages(ctx, incoming, http)
   if (!session) return
   session.lastSeen = Date.now()
-  const replies = await replyAll(ctx, incoming, session)
+  session.inFlight += 1
+  let replies: RpcResponse[]
+  try {
+    replies = await replyAll(ctx, incoming, session)
+  } finally {
+    session.inFlight = Math.max(0, session.inFlight - 1)
+    session.lastSeen = Date.now()
+  }
   ctx.options.onActivity?.()
   const headers: Record<string, string> = incoming.some(isInitialize)
     ? { 'Mcp-Session-Id': session.id }

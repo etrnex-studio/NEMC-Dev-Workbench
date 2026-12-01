@@ -150,4 +150,18 @@ describe('createSessionTable', () => {
     expect(table.get(idle.id)).toBeUndefined()
     expect(table.all().map((s) => s.id)).toEqual([watched.id])
   })
+
+  it('达到上限时不淘汰正在执行请求（inFlight > 0）的活跃会话', () => {
+    let at = 10
+    const table = createSessionTable(2, { now: () => at, idleMs: 100 })
+    const busy = table.create()
+    busy.inFlight = 1
+    at = 20
+    const idle = table.create()
+    at = 30
+    const newest = table.create()
+    expect(table.get(busy.id)).toBeDefined()
+    expect(table.get(idle.id)).toBeUndefined()
+    expect(table.get(newest.id)).toBeDefined()
+  })
 })

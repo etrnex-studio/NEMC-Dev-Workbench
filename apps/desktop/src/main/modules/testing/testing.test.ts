@@ -309,5 +309,25 @@ describe('启动', () => {
     expect(lastRun[0]?.sets).toContain('mcp_server_config.enabled=true')
     const second = await launchTest(ctx, { ...input, name: 'D', isolation: 'none' })
     expect(second.kind).toBe('invalid')
+
+    // 并发拉起两个不隔离存档（尚未登记到 registry 前）应由 locks 拦截其中一个，避免共享目录碰撞
+    const freshRegistry = createRegistry({
+      cli: async () => ok(cli),
+      publish: vi.fn(),
+      logger,
+      onEnded: vi.fn()
+    })
+    const lockCtx = {
+      deps,
+      registry: freshRegistry,
+      store,
+      paths: paths.value,
+      locks: { saves: new Set<string>(), shared: false }
+    }
+    const raced = await Promise.all([
+      launchTest(lockCtx, { ...input, name: 'Race1', isolation: 'none' }),
+      launchTest(lockCtx, { ...input, name: 'Race2', isolation: 'none' })
+    ])
+    expect(raced.map((r) => r.kind).sort()).toEqual(['invalid', 'ok'])
   })
 })

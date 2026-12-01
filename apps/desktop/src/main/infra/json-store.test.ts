@@ -74,4 +74,24 @@ describe('createJsonStore', () => {
     await expect(store().read()).rejects.toThrow()
     await expect(store().update(() => ({ locale: 'en-US' }))).rejects.toThrow()
   })
+
+  it('不同大小写路径写法共用同一队列，且并发读等待在途写完成', async () => {
+    const upper = createJsonStore({
+      file: join(dir, 'SETTINGS.JSON'),
+      schema,
+      defaults: () => ({ locale: 'zh-CN' as const }),
+      logger
+    })
+    const lower = store()
+    await lower.write({ locale: 'zh-CN' })
+    const flip = (v: { locale: 'zh-CN' | 'en-US' }) => ({
+      locale: v.locale === 'zh-CN' ? ('en-US' as const) : ('zh-CN' as const)
+    })
+    const p1 = lower.update(flip)
+    const p2 = upper.update(flip)
+    const p3 = lower.update(flip)
+    const [r] = await Promise.all([lower.read(), p1, p2, p3])
+    expect(r).toEqual({ locale: 'en-US' })
+    expect(await upper.read()).toEqual({ locale: 'en-US' })
+  })
 })
