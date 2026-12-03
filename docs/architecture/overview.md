@@ -1,6 +1,6 @@
 # 架构总览
 
-> 状态：生效 · 更新：2026-11-27
+> 状态：生效 · 更新：2026-12-03
 
 ## 1. 进程模型
 
@@ -15,7 +15,9 @@ flowchart LR
   M -- multipart --> FP[(pfp.ps.netease.com)]
   A["Agent"] -- "Streamable HTTP<br/>127.0.0.1 + 令牌" --> MCP["MCP 服务<br/>主进程 modules/mcp"]
   MCP -- "进程内调用 IPC 路由" --> M
-  M --> Core["nemc-api / workspace-core"]
+  M --> Core["nemc-api / workspace-core / jsonui-engine"]
+  M -- "UtilityProcess" --> W["离线 JSON UI 渲染工作进程<br/>main/workers/editor-worker.ts"]
+  M -- "ACP 子进程（无 shell）" --> ACP["本机 Agent CLI<br/>modules/agent-chat"]
 ```
 
 | 进程     | 职责                                                | 禁止                                          |
@@ -24,7 +26,7 @@ flowchart LR
 | preload  | 通过 `contextBridge` 暴露窄接口 `window.workbench`  | 暴露 `ipcRenderer` 本身或 Node 模块           |
 | 渲染进程 | 纯界面与交互状态                                    | 直接访问网络、文件或 Node；持有 Cookie 或令牌 |
 
-另有两个由主进程打开的独立工具窗口（日志与调试、性能分析，见[开发测试](dev-testing.md)），加载同一个渲染入口。以 `--mcp-stdio` 启动时，程序不开窗口，只作为 MCP 的 stdio 桥（[MCP 服务 §7](mcp.md#7-stdio-桥)）。
+另有三类由主进程打开的独立工具窗口（日志与调试、性能分析、多窗口编辑器 `#/tools/editor`，见[开发测试](dev-testing.md)与[编辑器平台](studio-editor.md)），加载同一个渲染入口。以 `--mcp-stdio` 启动时，程序不开窗口，只作为 MCP 的 stdio 桥（[MCP 服务 §7](mcp.md#7-stdio-桥)）。
 
 ## 2. 会话与平台请求
 
@@ -59,6 +61,7 @@ flowchart LR
 apps/desktop (main)  ──► packages/nemc-api ──► packages/shared
         │                       ▲
         ├──────────► packages/workspace-core ──► packages/shared
+        ├──────────► packages/jsonui-engine ──► packages/shared
         └──────────► packages/mcp-server（只有 Node 内置模块；工具在主进程的 modules/mcp）
 apps/desktop (renderer) ──► 只依赖 src/shared 中的契约类型与 @workbench/shared
 ```
@@ -101,6 +104,7 @@ apps/desktop (renderer) ──► 只依赖 src/shared 中的契约类型与 @wo
 | 账号列表、应用设置       | `userData/accounts.json`、`userData/settings.json`                        | 账号只存本地 ID、显示名、渠道等与账号 ID 的哈希，不含 Cookie                   |
 | 机密                     | `userData/secrets.json`                                                   | GitHub 令牌与 MCP 访问令牌，经 safeStorage 加密                                |
 | MCP 服务、MCDK 设置      | `userData/mcp.json`（开关、端口、工具权限）、`userData/mcdk-options.json` | 不含令牌                                                                       |
+| 编辑器 Agent 对话历史    | `userData/agent-chat-history.json`                                        | 按项目保存的轻量对话文本与工具摘要，写入前统一脱敏，不含机密与原始图片二进制   |
 | 开发文档                 | `userData/cache/devdocs/`、`userData/devdocs-favorites.json`              | 缓存可随时清空                                                                 |
 | 项目登记                 | 资源库 `index/projects.json`                                              | 只记项目位置，可从各项目目录重建                                               |
 | 项目配置、关系与绑定     | 项目内的 `.mcwb/workbench.json`（随仓库提交）                             | 绑定只存平台组件 ID 与账号的加盐摘要，不存凭据（[项目模型](project-model.md)） |

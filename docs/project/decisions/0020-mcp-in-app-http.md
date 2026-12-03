@@ -13,7 +13,7 @@
    - 运行中的测试实例与日志由 `testing` 模块跟踪。
      单独的 stdio 进程拿不到这些，只能另做一套登录与状态同步。
 3. 打包后 `runAsNode` fuse 关闭，应用自己的可执行文件不能当作 Node 运行 stdio 桥；要求用户另装 Node 也不合适。
-4. 主流 Agent（Claude Code、Codex、Cursor、VS Code、Windsurf、Gemini CLI、Cline、Kiro、Qoder、CodeBuddy 等）都原生支持 Streamable HTTP，并能在配置里带请求头（核对结果见 [MCP 服务 §5](../../architecture/mcp.md#5-写入-agent-配置)）。
+4. 主流 Agent（Claude Code、Codex、Cursor、VS Code、Windsurf、Gemini CLI、Cline、Kiro、Qoder、CodeBuddy 等）都原生支持 Streamable HTTP，并能在配置里带请求头（核对结果见 [MCP 服务 §5](../../architecture/mcp.md#5-agent-与-cli-接入)）。
 
 ## 决策
 

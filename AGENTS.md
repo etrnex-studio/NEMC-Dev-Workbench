@@ -38,6 +38,7 @@
 
 - 工作台不陈述或解释平台运营规则：不显示平台下发的说明、规则与公告条，也不写死期限、次数、比例、金额、审核标准、处罚等规则；确认框只说明要执行的动作。格式校验、平台错误原文、动态状态与用户主动打开的平台内容（原样显示并可在浏览器打开）不受限。详见 [ADR-0012](docs/project/decisions/0012-client-scope-and-copy.md)；模拟审查（本地模拟机审）的例外见 [ADR-0025](docs/project/decisions/0025-machine-review-simulation.md)。
 - 首页、上架管理、编辑页等核心页面的版式以 [组件规范](docs/ui/design-system.md)、[信息架构](docs/ui/information-architecture.md) 与现有实现为准，不为还原网页端而偏离。
+- 涉及界面改动时，必须自行填入真实及极端模拟数据（超长标题、长路径、多列表格、深浅主题、窄/宽视口等）完成单元测试与实渲染截图核对，确认无文字超界、控件重叠或对比度不足后再交付（[工程规范 §11](docs/conventions/engineering.md#11-测试)）。
 
 ### 交付
 
