@@ -252,7 +252,13 @@ export default {
     uiUnitsMeta: 'UI 单位 {w}×{h} ({scale}x)',
     emptyDocHint: '当前文件暂无控件，可从控件库拖拽画布或控件到此处',
     dropControlHint: '释放以向 {path} 添加控件',
-    marqueeRegionLabel: '#{seq} 框选区域 ({w}×{h})'
+    marqueeRegionLabel: '#{seq} 框选区域 ({w}×{h})',
+    layerMenuTitle: '选择此处控件（{n} 层）',
+    layerMenuReadOnly: '只读',
+    layerMenuTransparent: '透明',
+    layerMenuPrev: '上一页',
+    layerMenuNext: '下一页',
+    layerMenuPage: '{page} / {total}'
   },
   domains: {
     jsonui: '界面编辑'

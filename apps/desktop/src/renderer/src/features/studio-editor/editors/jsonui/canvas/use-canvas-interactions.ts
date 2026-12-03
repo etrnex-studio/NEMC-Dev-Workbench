@@ -6,8 +6,22 @@ import type {
   JsonUiSceneNode,
   JsonUiSceneView
 } from '../../../../../../../shared/dto/studio-editor'
-import { hitTestNextUnderCursor, hitTestSceneNode, type DragDelta } from './canvas-geometry'
+import type { TextureProvider } from '../rendering'
+import type { DragDelta } from './canvas-geometry'
+import {
+  collectHitStack,
+  hitTestNextUnderCursor,
+  hitTestSceneNode,
+  type HitCandidate,
+  type HitTestOptions
+} from './canvas-hit-test'
 import { CONTROL_DRAG_MIME } from '../jsonui-shortcuts'
+
+export interface CanvasLayerMenuState {
+  readonly x: number
+  readonly y: number
+  readonly hits: readonly HitCandidate[]
+}
 
 export interface CanvasInteractionInput {
   readonly overlayRef: Ref<HTMLDivElement | null>
@@ -16,6 +30,7 @@ export interface CanvasInteractionInput {
   readonly getSelectedPath: () => string | null
   readonly getHoveredPath: () => string | null
   readonly getEditablePaths: () => ReadonlySet<string>
+  readonly getTextures?: () => TextureProvider | undefined
   readonly resolveTargetPath: (scenePath: string) => string
   readonly getDropTargetPath: () => string
   readonly onSelect: (path: string | null) => void
@@ -132,17 +147,29 @@ function createDropHandlers(input: CanvasInteractionInput, isControlDragOver: Re
   }
 }
 
+function buildHitOptions(input: CanvasInteractionInput): HitTestOptions {
+  const scene = input.getScene()
+  return {
+    focusedPath: input.getSelectedPath(),
+    editablePaths: input.getEditablePaths(),
+    drawOps: scene?.drawOps,
+    labels: scene?.labels,
+    textures: input.getTextures?.(),
+    zoom: input.getZoom()
+  }
+}
+
 function createClickHandlers(
   input: CanvasInteractionInput,
-  startDrag: (kind: 'move' | 'resize', node: JsonUiSceneNode, e: MouseEvent) => void
+  startDrag: (kind: 'move' | 'resize', node: JsonUiSceneNode, e: MouseEvent) => void,
+  layerMenu: Ref<CanvasLayerMenuState | null>
 ) {
   return {
     onMouseDown(e: MouseEvent): void {
+      if (e.button !== 0) return
+      layerMenu.value = null
       const pt = toLogicalPoint(input.overlayRef.value, input.getZoom(), e)
-      const hit = hitTestSceneNode(input.getScene()?.nodes ?? [], pt, {
-        focusedPath: input.getSelectedPath(),
-        editablePaths: input.getEditablePaths()
-      })
+      const hit = hitTestSceneNode(input.getScene()?.nodes ?? [], pt, buildHitOptions(input))
       if (!hit) {
         input.onSelect(null)
         return
@@ -153,13 +180,19 @@ function createClickHandlers(
       }
     },
     onDoubleClick(e: MouseEvent): void {
+      layerMenu.value = null
       const pt = toLogicalPoint(input.overlayRef.value, input.getZoom(), e)
-      const next = hitTestNextUnderCursor(
-        input.getScene()?.nodes ?? [],
-        pt,
-        input.getSelectedPath()
-      )
+      const next = hitTestNextUnderCursor(input.getScene()?.nodes ?? [], pt, buildHitOptions(input))
       if (next) input.onSelect(next.path)
+    },
+    onContextMenu(e: MouseEvent): void {
+      const pt = toLogicalPoint(input.overlayRef.value, input.getZoom(), e)
+      const hits = collectHitStack(input.getScene()?.nodes ?? [], pt, buildHitOptions(input))
+      if (hits.length === 0) {
+        layerMenu.value = null
+        return
+      }
+      layerMenu.value = { x: e.clientX, y: e.clientY, hits }
     }
   }
 }
@@ -167,6 +200,7 @@ function createClickHandlers(
 export function useCanvasInteractions(input: CanvasInteractionInput) {
   const dragPreview = ref<DragDelta | null>(null)
   const isControlDragOver = ref(false)
+  const layerMenu = ref<CanvasLayerMenuState | null>(null)
   let cleanupDrag: (() => void) | null = null
   const rawStartDrag = createDragStarter(input, dragPreview, (fn) => {
     cleanupDrag = fn
@@ -182,13 +216,10 @@ export function useCanvasInteractions(input: CanvasInteractionInput) {
     hoverRaf = 0
     const ev = pendingHover
     pendingHover = null
-    if (!ev || dragPreview.value) return
+    if (!ev || dragPreview.value || layerMenu.value) return
     const pt = toLogicalPoint(input.overlayRef.value, input.getZoom(), ev)
     const next =
-      hitTestSceneNode(input.getScene()?.nodes ?? [], pt, {
-        focusedPath: input.getSelectedPath(),
-        editablePaths: input.getEditablePaths()
-      })?.path ?? null
+      hitTestSceneNode(input.getScene()?.nodes ?? [], pt, buildHitOptions(input))?.path ?? null
     if (next !== input.getHoveredPath()) input.onHover(next)
   }
 
@@ -200,11 +231,19 @@ export function useCanvasInteractions(input: CanvasInteractionInput) {
   return {
     dragPreview,
     isControlDragOver,
+    layerMenu,
+    closeLayerMenu: () => {
+      layerMenu.value = null
+    },
+    selectLayer: (path: string) => {
+      layerMenu.value = null
+      input.onSelect(path)
+    },
     startDrag,
     ...createDropHandlers(input, isControlDragOver),
-    ...createClickHandlers(input, startDrag),
+    ...createClickHandlers(input, startDrag, layerMenu),
     onMouseMove(e: MouseEvent): void {
-      if (dragPreview.value) return
+      if (dragPreview.value || layerMenu.value) return
       pendingHover = e
       if (!hoverRaf) hoverRaf = requestAnimationFrame(flushHover)
     },

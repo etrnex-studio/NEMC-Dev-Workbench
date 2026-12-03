@@ -1,4 +1,4 @@
-/** 画布命中检测与锚点坐标辅助：过滤不可见节点，已聚焦控件拥有最高交互优先级，支持双击穿透。 */
+/** 画布几何辅助：拖拽预览框、锚点连线与视口自适应缩放计算。 */
 import type { JsonUiAnchor, JsonUiSceneNode } from '../../../../../../../shared/dto/studio-editor'
 
 export interface DragDelta {
@@ -59,88 +59,4 @@ export function computeFitZoom(
   const availH = Math.max(100, stage[1] - 96)
   const raw = Math.min(availW / scene[0], availH / scene[1])
   return Math.max(0.25, Math.min(12, Number(raw.toFixed(3))))
-}
-
-function collectHits(nodes: readonly JsonUiSceneNode[], lx: number, ly: number): JsonUiSceneNode[] {
-  const hits = nodes.filter(
-    (n) =>
-      n.visible &&
-      n.rect[2] > 0 &&
-      n.rect[3] > 0 &&
-      lx >= n.rect[0] &&
-      lx <= n.rect[0] + n.rect[2] &&
-      ly >= n.rect[1] &&
-      ly <= n.rect[1] + n.rect[3]
-  )
-  hits.sort((a, b) => {
-    if (b.layer !== a.layer) return b.layer - a.layer
-    const visA = a.type === 'panel' ? 0 : 1
-    const visB = b.type === 'panel' ? 0 : 1
-    if (visB !== visA) return visB - visA
-    const areaA = a.rect[2] * a.rect[3]
-    const areaB = b.rect[2] * b.rect[3]
-    if (areaA !== areaB) return areaA - areaB
-    return b.path.length - a.path.length
-  })
-  return hits
-}
-
-export interface HitTestOptions {
-  readonly focusedPath?: string | null
-  readonly editablePaths?: ReadonlySet<string>
-}
-
-function findEditableCompositeAncestor(
-  node: JsonUiSceneNode,
-  hits: readonly JsonUiSceneNode[],
-  editablePaths: ReadonlySet<string>
-): JsonUiSceneNode | null {
-  const hitByPath = new Map(hits.map((h) => [h.path, h]))
-  let cur: string | null = node.parentPath
-  while (cur) {
-    const candidate = hitByPath.get(cur)
-    if (candidate && candidate.parentPath !== null && editablePaths.has(candidate.path)) {
-      return candidate
-    }
-    cur = candidate?.parentPath ?? (cur.includes('/') ? cur.slice(0, cur.lastIndexOf('/')) : null)
-  }
-  return null
-}
-
-export function hitTestSceneNode(
-  nodes: readonly JsonUiSceneNode[],
-  point: readonly [number, number],
-  focusOrOpts?: string | null | HitTestOptions
-): JsonUiSceneNode | null {
-  const hits = collectHits(nodes, point[0], point[1])
-  if (hits.length === 0) return null
-  const opts: HitTestOptions =
-    typeof focusOrOpts === 'string' || focusOrOpts == null
-      ? { focusedPath: focusOrOpts }
-      : focusOrOpts
-  if (opts.focusedPath) {
-    const focused = hits.find((n) => n.path === opts.focusedPath)
-    if (focused && focused.type !== 'screen' && focused.parentPath !== null) return focused
-  }
-  const top = hits[0]
-  if (!top) return null
-  if (opts.editablePaths && !opts.editablePaths.has(top.path)) {
-    const promoted = findEditableCompositeAncestor(top, hits, opts.editablePaths)
-    if (promoted) return promoted
-  }
-  return top
-}
-
-/** 双击穿透：在同一坐标处按重叠顺序切换到下一个控件。 */
-export function hitTestNextUnderCursor(
-  nodes: readonly JsonUiSceneNode[],
-  point: readonly [number, number],
-  currentPath: string | null
-): JsonUiSceneNode | null {
-  const hits = collectHits(nodes, point[0], point[1])
-  if (hits.length === 0) return null
-  if (!currentPath) return hits[0] ?? null
-  const idx = hits.findIndex((n) => n.path === currentPath)
-  if (idx < 0) return hits[0] ?? null
-  return hits[(idx + 1) % hits.length] ?? null
 }

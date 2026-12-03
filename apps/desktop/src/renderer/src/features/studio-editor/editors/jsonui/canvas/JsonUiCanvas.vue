@@ -13,6 +13,7 @@ import { captureCanvasFull, useCanvasMarqueeCapture } from './canvas-capture'
 import { computeAnchorLine } from './canvas-geometry'
 import { paintSceneToCanvas, releaseCanvasPaintCache } from './canvas-paint'
 import JsonUiCanvasCaptureOverlay from './JsonUiCanvasCaptureOverlay.vue'
+import JsonUiCanvasLayerMenu from './JsonUiCanvasLayerMenu.vue'
 import JsonUiCanvasSelection from './JsonUiCanvasSelection.vue'
 import JsonUiPhoneBezel from './JsonUiPhoneBezel.vue'
 import { useCanvasInteractions } from './use-canvas-interactions'
@@ -67,9 +68,13 @@ const { marqueeRect, marqueeTag, startMarquee } = useCanvasMarqueeCapture({
 const {
   dragPreview,
   isControlDragOver,
+  layerMenu,
+  closeLayerMenu,
+  selectLayer,
   startDrag,
   onMouseDown,
   onDoubleClick,
+  onContextMenu,
   onMouseMove,
   onMouseLeave,
   onControlDragOver,
@@ -82,6 +87,7 @@ const {
   getSelectedPath: () => props.selectedPath,
   getHoveredPath: () => props.hoveredPath,
   getEditablePaths: () => props.editablePaths,
+  getTextures: () => props.textures,
   resolveTargetPath: (p) => props.resolveTargetPath(p),
   getDropTargetPath: () => props.dropTargetPath,
   onSelect: (p) => emit('select', p),
@@ -96,6 +102,11 @@ function handleOverlayMouseDown(e: MouseEvent): void {
     return
   }
   onMouseDown(e)
+}
+
+function handleOverlayContextMenu(e: MouseEvent): void {
+  if (props.captureMode) return
+  onContextMenu(e)
 }
 
 defineExpose({
@@ -171,6 +182,7 @@ onBeforeUnmount(() => {
 })
 
 function onWheel(e: WheelEvent): void {
+  closeLayerMenu()
   if (!e.ctrlKey && !e.metaKey) return
   e.preventDefault()
   emit('stepZoom', e.deltaY < 0 ? 0.15 : -0.15)
@@ -224,6 +236,7 @@ const metaRightText = computed(
           :class="{ 'overlay--capturing': captureMode }"
           @mousedown="handleOverlayMouseDown"
           @dblclick="onDoubleClick"
+          @contextmenu.prevent="handleOverlayContextMenu"
           @mousemove="onMouseMove"
           @mouseleave="onMouseLeave"
         >
@@ -250,6 +263,15 @@ const metaRightText = computed(
       </div>
     </div>
     <p v-else class="stage__empty">{{ t('studioEditor.canvas.emptyTitle') }}</p>
+
+    <JsonUiCanvasLayerMenu
+      :menu="layerMenu"
+      :selected-path="selectedPath"
+      :editable-paths="editablePaths"
+      @select="selectLayer"
+      @hover="(p) => emit('hover', p)"
+      @close="closeLayerMenu"
+    />
   </section>
 </template>
 
