@@ -4,6 +4,8 @@
  */
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain } from 'electron'
+import { createAgentChat } from './bootstrap-agent-chat'
+import { createStudioEditor } from './bootstrap-editor'
 import { createVcsModules, createLocalModules } from './bootstrap-local'
 import { createMcp } from './bootstrap-mcp'
 import { createPlatformModules, createSession } from './bootstrap-platform'
@@ -18,9 +20,10 @@ import { createPublicFetch } from './infra/public-fetch'
 import { createSecretStore } from './infra/secret-store'
 import { createVsCodeLauncher } from './infra/vscode-launcher'
 import { createPublisher, type Publish } from './ipc/events'
-import { createIpcRouter } from './ipc/router'
+import { createIpcRouter, type AnyRoute } from './ipc/router'
 import { lateBound } from './late-bound'
 import type { QuitAction } from '../shared/dto/app'
+import { editorChatId, type AgentChatStreamEvent } from '../shared/dto/agent-chat'
 import { createAppModule } from './modules/app'
 import {
   createDevDocsModule,
@@ -117,6 +120,123 @@ const createApp = (decideQuit: (action: QuitAction) => Promise<void>) =>
     decideQuit
   })
 
+function createBootstrapEditor(input: {
+  readonly entry: RendererEntry
+  readonly local: ReturnType<typeof createLocalModules>
+  readonly onWindowClosed: (windowId: string) => void
+  readonly logger: Logger
+}) {
+  return createStudioEditor({
+    entry: input.entry,
+    projects: input.local.projects,
+    currentDevPackPath: async () => (await input.local.devpacks.current())?.path ?? null,
+    onWindowClosed: input.onWindowClosed,
+    logger: input.logger
+  })
+}
+
+function createChatPublisher(
+  studioEditor: ReturnType<typeof createStudioEditor>,
+  publish: Publish
+): (chatId: string, event: AgentChatStreamEvent) => void {
+  return (chatId, event) => {
+    const prefix = 'editor_'
+    if (chatId.startsWith(prefix)) {
+      const windowId = chatId.slice(prefix.length)
+      if (studioEditor.sendToWindow(windowId, 'agent-chat:event', event)) return
+    }
+    publish('agent-chat:event', event)
+  }
+}
+
+function createBootstrapMcpAndAgent(input: {
+  readonly paths: AppPaths
+  readonly logger: Logger
+  readonly decideQuit: BootstrapUi['decideQuit']
+  readonly focusMain: () => void
+  readonly publish: Publish
+  readonly secrets: ReturnType<typeof createSecretStore>
+  readonly settings: ReturnType<typeof createSettings>
+  readonly vcs: ReturnType<typeof createVcsModules>
+  readonly local: ReturnType<typeof createLocalModules>
+  readonly studioEditor: ReturnType<typeof createStudioEditor>
+  readonly bindEditorClosed: (handler: (windowId: string) => void) => void
+  readonly session: ReturnType<typeof createSession>
+  readonly marketing: ReturnType<typeof createPlatformModules>['marketing']
+  readonly webapp: ReturnType<typeof createPlatformModules>['webapp']
+  readonly updater: ReturnType<typeof createUpdater>
+}) {
+  const routes = collectCoreRoutes(input)
+  const mcp = createMcp({
+    paths: input.paths,
+    logger: input.logger,
+    routes,
+    publish: input.publish,
+    secrets: input.secrets,
+    focusWindow: input.focusMain,
+    identity: input.session.activeIdentity
+  })
+  const agentChat = createAgentChat({
+    paths: input.paths,
+    mcp: mcp.service,
+    projects: input.local.projects,
+    studioEditor: input.studioEditor.service,
+    publish: input.publish,
+    publishToChat: createChatPublisher(input.studioEditor, input.publish),
+    logger: input.logger
+  })
+  input.bindEditorClosed((windowId) => {
+    void agentChat.service.reset(editorChatId(windowId))
+  })
+  return {
+    routes: [...routes, ...mcp.routes, ...agentChat.routes],
+    settings: input.settings.service,
+    testingControl: input.local.testingControl,
+    publish: input.publish,
+    start: () =>
+      Promise.all([
+        input.session.start(),
+        mcp.start(),
+        input.updater.service.start(),
+        input.local.start()
+      ]),
+    stop: () => {
+      agentChat.dispose()
+      input.studioEditor.dispose()
+      input.local.stop()
+      void mcp.stop()
+    }
+  }
+}
+
+function collectCoreRoutes(input: {
+  readonly paths: AppPaths
+  readonly logger: Logger
+  readonly decideQuit: BootstrapUi['decideQuit']
+  readonly settings: ReturnType<typeof createSettings>
+  readonly vcs: ReturnType<typeof createVcsModules>
+  readonly local: ReturnType<typeof createLocalModules>
+  readonly studioEditor: ReturnType<typeof createStudioEditor>
+  readonly session: ReturnType<typeof createSession>
+  readonly marketing: ReturnType<typeof createPlatformModules>['marketing']
+  readonly webapp: ReturnType<typeof createPlatformModules>['webapp']
+  readonly updater: ReturnType<typeof createUpdater>
+}): AnyRoute[] {
+  return [
+    createApp(input.decideQuit),
+    input.settings,
+    input.vcs.git,
+    input.vcs.github,
+    ...input.local.list,
+    input.studioEditor,
+    createDevDocs(input.paths, input.logger),
+    input.session,
+    input.marketing,
+    input.webapp,
+    input.updater
+  ].flatMap((m) => m.routes)
+}
+
 /** focusMain：把主窗口带到前台（没有时打开），MCP 调用或退出确认时使用。 */
 function createModules(paths: AppPaths, logger: Logger, ui: BootstrapUi) {
   const { entry } = ui
@@ -130,6 +250,8 @@ function createModules(paths: AppPaths, logger: Logger, ui: BootstrapUi) {
   const { marketing, webapp } = createPlatformModules(session, { dialogs, logger, projects })
   const secrets = createSecretStore({ file: paths.secretsFile, logger })
   const vcs = createVcsModules(paths, logger, { settings: settings.service, dialogs, secrets })
+  const platform = { download: webapp.downloadPackage, coverImage: webapp.coverImage }
+  const chooseSave = createSavePathChooser(() => windows()[0], locale)
   const local = createLocalModules(logger, {
     paths,
     entry,
@@ -139,38 +261,35 @@ function createModules(paths: AppPaths, logger: Logger, ui: BootstrapUi) {
     vcs,
     identity: session.activeIdentity,
     publish,
-    platform: { download: webapp.downloadPackage, coverImage: webapp.coverImage },
-    chooseSave: createSavePathChooser(() => windows()[0], locale)
+    platform,
+    chooseSave
   })
   projects.set(local.projects)
+  const editorClosed = lateBound<(windowId: string) => void>('编辑器窗口关闭回调')
+  const studioEditor = createBootstrapEditor({
+    entry,
+    local,
+    onWindowClosed: (windowId) => editorClosed.get()(windowId),
+    logger
+  })
   const updater = createUpdater(settings.service, logger, publish)
-  const modules = [
-    createApp(ui.decideQuit),
+  return createBootstrapMcpAndAgent({
+    paths,
+    logger,
+    decideQuit: ui.decideQuit,
+    focusMain: ui.focusMain,
+    publish,
+    secrets,
     settings,
-    vcs.git,
-    vcs.github,
-    ...local.list,
-    createDevDocs(paths, logger),
+    vcs,
+    local,
+    studioEditor,
+    bindEditorClosed: (handler) => editorClosed.set(handler),
     session,
     marketing,
     webapp,
     updater
-  ]
-  const routes = modules.flatMap((module) => module.routes)
-  const mcpPorts = { paths, logger, routes, publish, secrets, focusWindow: ui.focusMain }
-  const mcp = createMcp({ ...mcpPorts, identity: session.activeIdentity })
-  return {
-    routes: [...routes, ...mcp.routes],
-    settings: settings.service,
-    testingControl: local.testingControl,
-    publish,
-    start: () =>
-      Promise.all([session.start(), mcp.start(), updater.service.start(), local.start()]),
-    stop: () => {
-      local.stop()
-      void mcp.stop()
-    }
-  }
+  })
 }
 
 function registerLifecycle(openWindow: () => BrowserWindow, focusMain: () => void): void {

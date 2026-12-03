@@ -1,10 +1,12 @@
 import type { IpcChannel, IpcEventChannel } from './contract'
+import { AGENT_CHAT_CHANNELS, AGENT_CHAT_EVENT_CHANNELS } from './areas/agent-chat'
 import { APP_CHANNELS, APP_EVENT_CHANNELS } from './areas/app'
 import { MARKETING_CHANNELS } from './areas/marketing'
 import { MCP_CHANNELS, MCP_EVENT_CHANNELS } from './areas/mcp'
 import { SESSION_CHANNELS, SESSION_EVENT_CHANNELS } from './areas/session'
 import { SETTINGS_CHANNELS, SETTINGS_EVENT_CHANNELS } from './areas/settings'
 import { STORAGE_CHANNELS } from './areas/storage'
+import { STUDIO_EDITOR_CHANNELS, STUDIO_EDITOR_EVENT_CHANNELS } from './areas/studio-editor'
 import { EDITOR_CHANNELS } from './areas/editor'
 import { SHELL_CHANNELS } from './areas/shell'
 import { LISTING_CHANNELS } from './areas/listing'
@@ -46,6 +48,8 @@ const IPC_CHANNELS = [
   ...REVIEW_CHANNELS,
   ...TOOLS_CHANNELS,
   ...STORAGE_CHANNELS,
+  ...STUDIO_EDITOR_CHANNELS,
+  ...AGENT_CHAT_CHANNELS,
   ...MCP_CHANNELS,
   ...UPDATER_CHANNELS
 ] as const satisfies readonly IpcChannel[]
@@ -59,6 +63,8 @@ const IPC_EVENT_CHANNELS = [
   ...TESTING_EVENT_CHANNELS,
   ...REVIEW_EVENT_CHANNELS,
   ...TOOLS_EVENT_CHANNELS,
+  ...STUDIO_EDITOR_EVENT_CHANNELS,
+  ...AGENT_CHAT_EVENT_CHANNELS,
   ...MCP_EVENT_CHANNELS,
   ...UPDATER_EVENT_CHANNELS
 ] as const satisfies readonly IpcEventChannel[]

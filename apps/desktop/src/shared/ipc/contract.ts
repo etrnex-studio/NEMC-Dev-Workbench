@@ -1,11 +1,13 @@
 /** IPC 契约表：三端共用的唯一定义，约定见 docs/architecture/source-layout.md §3.1。 */
 import type { Result } from '@workbench/shared'
+import type { AgentChatContract, AgentChatEvents } from './areas/agent-chat'
 import type { AppContract, AppEvents } from './areas/app'
 import type { MarketingContract } from './areas/marketing'
 import type { McpContract, McpEvents } from './areas/mcp'
 import type { SessionContract, SessionEvents } from './areas/session'
 import type { SettingsContract, SettingsEvents } from './areas/settings'
 import type { StorageContract } from './areas/storage'
+import type { StudioEditorContract, StudioEditorEvents } from './areas/studio-editor'
 import type { EditorContract } from './areas/editor'
 import type { ShellContract } from './areas/shell'
 import type { ListingContract } from './areas/listing'
@@ -48,6 +50,8 @@ interface IpcContract
     ReviewContract,
     ToolsContract,
     StorageContract,
+    StudioEditorContract,
+    AgentChatContract,
     McpContract,
     UpdaterContract {}
 
@@ -62,6 +66,8 @@ interface IpcEvents
     TestingEvents,
     ReviewEvents,
     ToolsEvents,
+    StudioEditorEvents,
+    AgentChatEvents,
     McpEvents,
     UpdaterEvents {}
 
