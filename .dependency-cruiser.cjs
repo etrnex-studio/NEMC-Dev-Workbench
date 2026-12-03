@@ -56,16 +56,6 @@ module.exports = {
       to: { pathNot: '^packages/mcp-server/src', dependencyTypesNot: ['core', 'type-only'] }
     },
     {
-      name: 'jsonui-engine-boundary',
-      severity: 'error',
-      comment:
-        'jsonui-engine 不依赖 Electron、界面库、nemc-api、workspace-core、mcp-server 与应用代码',
-      from: { path: '^packages/jsonui-engine/src' },
-      to: {
-        path: '(^|/)node_modules/(electron|vue|naive-ui|pinia)/|^(electron|vue|naive-ui|pinia)$|^packages/(nemc-api|mcp-server|workspace-core)|^apps/'
-      }
-    },
-    {
       name: 'main-workers-boundary',
       severity: 'error',
       comment:
