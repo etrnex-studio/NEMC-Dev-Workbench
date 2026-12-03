@@ -9,7 +9,7 @@
 把开发者平台网页端管理、本地项目工程、Git、MCDK 开发测试、模拟机审与 MCP 服务整合到同一个桌面应用里。
 
 [![Release](https://img.shields.io/github/v/release/etrnex-studio/NEMC-Dev-Workbench?include_prereleases&label=Release&color=52a535)](https://github.com/etrnex-studio/NEMC-Dev-Workbench/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/etrnex-studio/NEMC-Dev-Workbench/ci.yml?branch=dev&label=CI)](https://github.com/etrnex-studio/NEMC-Dev-Workbench/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/etrnex-studio/NEMC-Dev-Workbench/ci.yml?branch=main&label=CI)](https://github.com/etrnex-studio/NEMC-Dev-Workbench/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078d4)](https://github.com/etrnex-studio/NEMC-Dev-Workbench/releases)
 [![License](https://img.shields.io/github/license/etrnex-studio/NEMC-Dev-Workbench?color=blue)](LICENSE)
 
@@ -84,6 +84,7 @@
 | **本地项目**            | 从模板新建或导入文件夹、压缩包、MC Studio 作品、Git 仓库与平台组件；管理包信息、UUID、前置依赖、封面背景；打包导出 `.mcaddon` / `.mcworld` / `.zip` 并直接推送到平台。                     |
 | **Git 与 GitHub**       | 复用本机 Git 查看改动、提交、推送；支持 GitHub Device Flow 登录，一键创建远程仓库或选择仓库克隆。                                                                                          |
 | **开发测试（Windows）** | 接入 [MCDevTool (MCDK)](https://github.com/Zero123/MCDevTool) 驱动本机开发包，按存档隔离多开、独立日志与调试窗口、脚本/资源动态重载、JSON UI 检查、Tracy 性能分析与 VS Code 调试配置写入。 |
+| **编辑器平台**          | 独立多窗口离线编辑器（同项目合页/分页），内置基岩版 JSON UI 引擎（节点树、属性编辑、高 DPR 画布实时渲染）与窗口级 ACP Agent 协同对话（设计稿预览、草稿对比与检查点回滚）。                 |
 | **本地模拟审查**        | 在推送与提审前离线检查打包结构、manifest、JSON、贴图资源及 Python 脚本（含 Pylint 与白名单检查），提前暴露常见机审问题。                                                                   |
 | **开发者平台**          | 多账号独立会话分区（Cookie / 官方登录窗口 / 内置演示账号）；覆盖首页、上架与编辑、玩家反馈、系统消息、数据分析、收益管理、作品榜单、开发者中心及平台活动功能。                             |
 | **MCP 服务**            | 主进程内置本机 Streamable HTTP 服务与 `--mcp-stdio` 桥接，向 AI Agent 暴露项目、开发测试、文档与平台只读/受控工具，支持一键写入主流 Agent 配置与细粒度权限弹窗确认。                       |
@@ -128,6 +129,7 @@ pnpm --filter @workbench/desktop dist:win
 apps/desktop/             Electron 桌面端（main / preload / renderer）
 packages/nemc-api/        开发者平台网页端接口客户端与内置演示数据
 packages/workspace-core/  本地项目模型：manifest、目录标记、导入与打包
+packages/jsonui-engine/   离线 JSON UI 引擎：JSONC 改写、资源包叠层、布局与光栅渲染
 packages/mcp-server/      MCP 协议层（由桌面端主进程宿主）
 packages/shared/          跨包 Result 类型、脱敏与公共工具
 tools/                    端点代码生成、注释体检、图标与发版脚本
