@@ -25,10 +25,11 @@ export interface SessionInfo {
   readonly lastSeen: number
   readonly calls: number
   readonly streaming: boolean
+  readonly query?: Readonly<Record<string, string>>
 }
 
 export interface SessionTable {
-  create(): Session
+  create(query?: Readonly<Record<string, string>>): Session | null
   get(id: string): Session | undefined
   remove(id: string): boolean
   all(): readonly Session[]
@@ -55,9 +56,10 @@ function pruneIdle(
 }
 
 function evictIdle(sessions: Map<string, Session>): boolean {
-  const oldest = [...sessions.values()]
-    .filter((s) => s.inFlight === 0)
-    .sort((a, b) => a.lastSeen - b.lastSeen)[0]
+  const idle = [...sessions.values()].filter((s) => s.inFlight === 0)
+  const noStream = idle.filter((s) => s.stream === null)
+  const pool = noStream.length > 0 ? noStream : idle
+  const oldest = pool.sort((a, b) => a.lastSeen - b.lastSeen)[0]
   if (!oldest) return false
   closeStream(oldest)
   sessions.delete(oldest.id)
@@ -73,12 +75,13 @@ export function createSessionTable(
 ): SessionTable {
   const sessions = new Map<string, Session>()
   return {
-    create() {
+    create(query) {
       pruneIdle(sessions, clock)
-      while (sessions.size >= limit && evictIdle(sessions)) {
-        // 只淘汰空闲会话，保留正在执行的活跃会话
+      while (sessions.size >= limit) {
+        if (!evictIdle(sessions)) return null
       }
       const at = clock.now()
+      const hasQuery = query !== undefined && Object.keys(query).length > 0
       const session: Session = {
         id: randomUUID(),
         startedAt: at,
@@ -87,7 +90,8 @@ export function createSessionTable(
         inFlight: 0,
         stream: null,
         client: null,
-        protocolVersion: null
+        protocolVersion: null,
+        ...(hasQuery ? { query } : {})
       }
       sessions.set(session.id, session)
       return session
@@ -119,5 +123,6 @@ export const infoOf = (s: Session): SessionInfo => ({
   startedAt: s.startedAt,
   lastSeen: s.lastSeen,
   calls: s.calls,
-  streaming: s.stream !== null
+  streaming: s.stream !== null,
+  ...(s.query ? { query: s.query } : {})
 })

@@ -105,4 +105,91 @@ describe('createAgentsService', () => {
     const { service } = await setup()
     expect(await service.install('nope')).toMatchObject({ code: 'unknown_agent' })
   })
+
+  it('Antigravity CLI（agy）探测、一键写入并标记 CLI、自定义路径与切换默认项', async () => {
+    root = await mkdtemp(join(tmpdir(), 'nw-agents-cli-'))
+    const dirs = { home: join(root, 'home'), appData: join(root, 'appdata') }
+    await mkdir(join(dirs.home, '.gemini', 'antigravity'), { recursive: true })
+    await mkdir(join(dirs.home, '.claude'), { recursive: true })
+    const located: Record<string, string> = {
+      agy: 'C:/Antigravity/bin/agy.exe',
+      claude: 'C:/Claude/claude.exe'
+    }
+    const service = createAgentsService({
+      dirs,
+      server: async () => ({
+        url: 'http://127.0.0.1:42619/mcp',
+        token: 't1',
+        bridge: { command: 'C:/wb.exe', args: [] }
+      }),
+      cliProber: {
+        locate: async (cmds) => located[cmds[0] ?? ''] ?? null,
+        probeVersion: async (file) => (file.includes('agy') ? 'agy 2.1.0' : 'claude 1.9.0')
+      }
+    })
+
+    const initial = await service.list()
+    expect(initial.find((a) => a.id === 'antigravity')?.cli).toMatchObject({
+      command: 'agy',
+      detectedPath: 'C:/Antigravity/bin/agy.exe',
+      marked: false,
+      isDefault: false
+    })
+    expect(initial.find((a) => a.id === 'cursor')?.cli).toBeNull()
+
+    const markedAgy = await service.installAndMark('antigravity')
+    expect(
+      markedAgy.kind === 'ok' && markedAgy.value.find((a) => a.id === 'antigravity')
+    ).toMatchObject({
+      status: 'installed',
+      cli: { marked: true, isDefault: true, version: 'agy 2.1.0' }
+    })
+
+    const markedClaude = await service.installAndMark('claude-code')
+    expect(
+      markedClaude.kind === 'ok' && markedClaude.value.find((a) => a.id === 'claude-code')?.cli
+    ).toMatchObject({
+      marked: true,
+      isDefault: false,
+      version: 'claude 1.9.0'
+    })
+
+    const switched = await service.setCli({
+      id: 'claude-code',
+      isDefault: true,
+      customPath: 'D:/custom/claude.exe'
+    })
+    expect(
+      switched.kind === 'ok' && switched.value.find((a) => a.id === 'claude-code')?.cli
+    ).toMatchObject({
+      isDefault: true,
+      customPath: 'D:/custom/claude.exe',
+      resolvedPath: 'D:/custom/claude.exe'
+    })
+    expect(
+      switched.kind === 'ok' && switched.value.find((a) => a.id === 'antigravity')?.cli?.isDefault
+    ).toBe(false)
+
+    expect(await service.setCli({ id: 'cursor', marked: true })).toMatchObject({
+      code: 'agent_cli_unsupported'
+    })
+    expect(await service.probeCli('cursor')).toMatchObject({
+      code: 'agent_cli_unsupported'
+    })
+  })
+
+  it('并发写入共用同一配置文件的 cursor 与 cursor-agent 时按路径串行不冲突', async () => {
+    const { service, dirs } = await setup()
+    const file = join(dirs.home, '.cursor', 'mcp.json')
+    await mkdir(join(dirs.home, '.cursor'), { recursive: true })
+    await writeFile(file, JSON.stringify({ mcpServers: { keep: { url: 'x' } } }))
+
+    const [r1, r2] = await Promise.all([service.install('cursor'), service.install('cursor-agent')])
+    expect(r1.kind).toBe('ok')
+    expect(r2.kind).toBe('ok')
+    expect(JSON.parse(await readFile(file, 'utf8')).mcpServers).toMatchObject({
+      keep: { url: 'x' },
+      'nemc-workbench': { url: 'http://127.0.0.1:42619/mcp' }
+    })
+  })
 })

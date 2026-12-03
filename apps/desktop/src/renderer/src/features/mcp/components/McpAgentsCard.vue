@@ -1,163 +1,260 @@
 <script setup lang="ts">
-/**
- * 写入 Agent 配置：默认收起，标题旁显示已写入与需要更新的数量；展开后每个 Agent 一行（名称、配置文件、状态与操作），
- * 这台电脑上没有的 Agent 锁定，不隐藏。
- */
-import { computed, onMounted, watch } from 'vue'
+/** Agent 与 CLI 接入：按“本机 CLI 工具”与“IDE/桌面端宿主”分栏展示卡片网格，支持筛选与一键配置。 */
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NTag } from 'naive-ui'
-import type { McpAgentStatus } from '../../../../../shared/dto/mcp'
+import { NTag } from 'naive-ui'
+import type { McpAgentStatus, McpAgentView } from '../../../../../shared/dto/mcp'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CollapsibleCard from '../../../components/base/CollapsibleCard.vue'
-import MarqueeText from '../../../components/base/MarqueeText.vue'
+import FilterChip from '../../../components/base/FilterChip.vue'
 import { useMcpAgents } from '../composables/use-mcp'
+import McpAgentCard from './McpAgentCard.vue'
 
-const TONES: Record<McpAgentStatus, 'success' | 'warning' | 'default'> = {
-  installed: 'success',
-  outdated: 'warning',
-  absent: 'default'
-}
+type AgentFilter = 'all' | 'cli' | 'mcp'
 
 const { t } = useI18n()
 /** revision 变化（端口或令牌变了）时重新读取各 Agent 的状态。 */
 const props = defineProps<{ revision: number }>()
 const mcp = useMcpAgents()
+const open = ref(true)
+const filter = ref<AgentFilter>('all')
+const detectedOnly = ref(false)
+
 watch(() => props.revision, mcp.load)
 onMounted(mcp.load)
+
+function sortAgents(list: readonly McpAgentView[]): McpAgentView[] {
+  const rank = (a: McpAgentView): number => {
+    if (a.cli?.isDefault) return 0
+    if (a.cli?.marked) return 1
+    if (a.status === 'outdated') return 2
+    if (a.status === 'installed') return 3
+    if (a.detected) return 4
+    return 5
+  }
+  return [...list].sort((a, b) => rank(a) - rank(b))
+}
 
 const summary = computed(() => {
   const list = mcp.agents.value ?? []
   const count = (status: McpAgentStatus) => list.filter((a) => a.status === status).length
+  const cliCount = list.filter((a) => a.cli !== null).length
   return {
     installed: count('installed'),
+    markedCli: list.filter((a) => a.cli?.marked).length,
     outdated: count('outdated'),
     detected: list.filter((a) => a.detected).length,
+    cliCount,
+    mcpOnlyCount: list.length - cliCount,
     total: list.length
   }
 })
+
+const cliAgents = computed(() => {
+  const list = (mcp.agents.value ?? []).filter(
+    (a) => a.cli !== null && (!detectedOnly.value || a.detected)
+  )
+  return sortAgents(list)
+})
+
+const hostAgents = computed(() => {
+  const list = (mcp.agents.value ?? []).filter(
+    (a) => a.cli === null && (!detectedOnly.value || a.detected)
+  )
+  return sortAgents(list)
+})
+
+const showCliSection = computed(() => filter.value === 'all' || filter.value === 'cli')
+const showHostSection = computed(() => filter.value === 'all' || filter.value === 'mcp')
+const isEmptyFiltered = computed(
+  () =>
+    (!showCliSection.value || cliAgents.value.length === 0) &&
+    (!showHostSection.value || hostAgents.value.length === 0)
+)
+
+function toggleCliMark(agent: McpAgentView): void {
+  const next = !agent.cli?.marked
+  void mcp.setCli(
+    agent,
+    { marked: next },
+    t(next ? 'mcp.agents.cliMarkedToast' : 'mcp.agents.cliUnmarkedToast', { name: agent.name })
+  )
+}
+
+function setDefaultCli(agent: McpAgentView): void {
+  void mcp.setCli(agent, { isDefault: true }, t('mcp.agents.cliDefaultToast', { name: agent.name }))
+}
+
+function saveCustomPath(agent: McpAgentView, customPath: string | null): void {
+  void mcp.setCli(
+    agent,
+    { customPath },
+    t(customPath ? 'mcp.agents.cliPathSaved' : 'mcp.agents.cliPathCleared', { name: agent.name })
+  )
+}
 </script>
 
 <template>
-  <CollapsibleCard :title="t('mcp.agents.title')" :help="t('mcp.agents.help')">
+  <CollapsibleCard v-model:open="open" :title="t('mcp.agents.title')" :help="t('mcp.agents.help')">
     <template #summary>
       <template v-if="mcp.agents.value">
         <span>{{ t('mcp.agents.summary', summary) }}</span>
+        <NTag v-if="summary.markedCli" size="tiny" :bordered="false" type="success">
+          {{ t('mcp.agents.markedCliCount', { n: summary.markedCli }) }}
+        </NTag>
         <NTag v-if="summary.outdated" size="tiny" :bordered="false" type="warning">
           {{ t('mcp.agents.outdatedCount', { n: summary.outdated }) }}
         </NTag>
       </template>
     </template>
+
     <AsyncReveal :ready="mcp.agents.value !== null">
-      <ul class="agents">
-        <li
-          v-for="(a, i) in mcp.agents.value ?? []"
-          :key="a.id"
-          class="agent nw-rise"
-          :class="{ 'is-missing': !a.detected }"
-          :style="{ '--i': i }"
-        >
-          <div class="agent__text">
-            <span class="agent__name">
-              {{ a.name }}
-              <NTag v-if="a.transport === 'stdio'" size="tiny" :bordered="false" type="info">
-                {{ t('mcp.agents.bridge') }}
-              </NTag>
-            </span>
-            <MarqueeText class="agent__path" :text="a.configPath" />
+      <div class="agents-body">
+        <div class="toolbar">
+          <div class="toolbar__group">
+            <FilterChip
+              :label="t('mcp.agents.filters.all')"
+              :count="summary.total"
+              :active="filter === 'all'"
+              @select="filter = 'all'"
+            />
+            <FilterChip
+              :label="t('mcp.agents.filters.cli')"
+              :count="summary.cliCount"
+              :active="filter === 'cli'"
+              @select="filter = 'cli'"
+            />
+            <FilterChip
+              :label="t('mcp.agents.filters.mcp')"
+              :count="summary.mcpOnlyCount"
+              :active="filter === 'mcp'"
+              @select="filter = 'mcp'"
+            />
           </div>
-          <Transition name="nw-fade" mode="out-in">
-            <NTag
-              v-if="a.detected"
-              :key="a.status"
-              size="small"
-              :bordered="false"
-              :type="TONES[a.status]"
-            >
-              {{ t(`mcp.agents.status.${a.status}`) }}
-            </NTag>
-            <span v-else class="agent__missing" :title="t('mcp.agents.notDetectedHint')">
-              {{ t('mcp.agents.notDetected') }}
-            </span>
-          </Transition>
-          <div class="agent__actions">
-            <NButton
-              size="small"
-              :type="a.status === 'installed' ? 'default' : 'primary'"
-              :secondary="a.status !== 'installed'"
-              :disabled="!a.detected || a.status === 'installed' || mcp.working.value !== null"
-              :loading="mcp.working.value === a.id"
-              @click="mcp.install(a)"
-            >
-              {{ t(a.status === 'outdated' ? 'mcp.agents.update' : 'mcp.agents.install') }}
-            </NButton>
-            <NButton
-              size="small"
-              quaternary
-              :disabled="a.status === 'absent' || mcp.working.value !== null"
-              @click="mcp.remove(a)"
-            >
-              {{ t('mcp.agents.remove') }}
-            </NButton>
+          <FilterChip
+            :label="t('mcp.agents.filters.detectedOnly')"
+            :count="summary.detected"
+            :active="detectedOnly"
+            @select="detectedOnly = !detectedOnly"
+          />
+        </div>
+
+        <p v-if="isEmptyFiltered" class="empty-hint">{{ t('mcp.agents.emptyFiltered') }}</p>
+
+        <section v-if="showCliSection && cliAgents.length > 0" class="group">
+          <header v-if="filter === 'all'" class="group__head">
+            <span class="group__title">{{ t('mcp.agents.sections.cliTitle') }}</span>
+            <span class="group__desc">{{ t('mcp.agents.sections.cliDesc') }}</span>
+          </header>
+          <div class="grid grid--cli">
+            <McpAgentCard
+              v-for="(a, i) in cliAgents"
+              :key="a.id"
+              class="nw-rise"
+              :style="{ '--i': i }"
+              :agent="a"
+              :busy="mcp.working.value === a.id"
+              :disabled="mcp.working.value !== null"
+              @install="mcp.install(a)"
+              @install-and-mark="mcp.installAndMark(a)"
+              @remove="mcp.remove(a)"
+              @toggle-mark="toggleCliMark(a)"
+              @set-default="setDefaultCli(a)"
+              @probe-cli="mcp.probeCli(a)"
+              @save-custom-path="(p) => saveCustomPath(a, p)"
+            />
           </div>
-        </li>
-      </ul>
+        </section>
+
+        <section v-if="showHostSection && hostAgents.length > 0" class="group">
+          <header v-if="filter === 'all'" class="group__head">
+            <span class="group__title">{{ t('mcp.agents.sections.mcpTitle') }}</span>
+            <span class="group__desc">{{ t('mcp.agents.sections.mcpDesc') }}</span>
+          </header>
+          <div class="grid grid--host">
+            <McpAgentCard
+              v-for="(a, i) in hostAgents"
+              :key="a.id"
+              class="nw-rise"
+              :style="{ '--i': i }"
+              :agent="a"
+              :busy="mcp.working.value === a.id"
+              :disabled="mcp.working.value !== null"
+              @install="mcp.install(a)"
+              @install-and-mark="mcp.installAndMark(a)"
+              @remove="mcp.remove(a)"
+              @toggle-mark="toggleCliMark(a)"
+              @set-default="setDefaultCli(a)"
+              @probe-cli="mcp.probeCli(a)"
+              @save-custom-path="(p) => saveCustomPath(a, p)"
+            />
+          </div>
+        </section>
+      </div>
     </AsyncReveal>
   </CollapsibleCard>
 </template>
 
 <style scoped>
-.agents {
+.agents-body {
   display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: var(--nw-sp-4);
 }
 
-.agent {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 88px auto;
-  align-items: center;
-  gap: var(--nw-sp-3);
-  padding: var(--nw-sp-2) 0;
-  border-top: 1px solid var(--nw-border);
-  transition: opacity var(--nw-dur) var(--nw-ease);
-}
-
-.agent:first-child {
-  border-top: 0;
-}
-
-.agent.is-missing .agent__text {
-  opacity: 0.55;
-}
-
-.agent__text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.agent__name {
+.toolbar {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nw-sp-2);
+}
+
+.toolbar__group {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--nw-sp-2);
-  font-weight: 600;
 }
 
-.agent__path {
-  font-family: var(--nw-mono);
+.group {
+  display: grid;
+  gap: var(--nw-sp-2);
+}
+
+.group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--nw-sp-2);
+}
+
+.group__title {
+  font-size: var(--nw-fs-sm);
+  font-weight: 600;
+  color: var(--nw-text);
+}
+
+.group__desc {
   font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
 }
 
-.agent__missing {
-  color: var(--nw-text-3);
-  font-size: var(--nw-fs-sm);
+.grid {
+  display: grid;
+  gap: var(--nw-sp-3);
 }
 
-.agent__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--nw-sp-1);
+.grid--cli {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+
+.grid--host {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+.empty-hint {
+  margin: var(--nw-sp-2) 0;
+  font-size: var(--nw-fs-sm);
+  color: var(--nw-text-3);
 }
 </style>

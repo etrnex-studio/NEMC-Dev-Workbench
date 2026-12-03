@@ -62,10 +62,18 @@ const renameRetrying = (from: string, to: string): Promise<void> =>
 const readRetrying = (file: string): Promise<string> => retryBusy(() => readFile(file, 'utf8'))
 
 /** 先写临时文件再改名，读者不会看到写了一半的内容；其他模块写别的程序的配置文件时也用它。 */
-export async function writeAtomically(file: string, text: string): Promise<void> {
+export async function writeAtomically(
+  file: string,
+  text: string,
+  opts?: { readonly mode?: number }
+): Promise<void> {
   await mkdir(dirname(file), { recursive: true })
   const temp = `${file}.${process.pid}-${++tempSerial}.tmp`
-  await writeFile(temp, text, 'utf8')
+  await writeFile(
+    temp,
+    text,
+    opts?.mode !== undefined ? { encoding: 'utf8', mode: opts.mode } : 'utf8'
+  )
   try {
     await renameRetrying(temp, file)
   } catch (error) {

@@ -3,8 +3,9 @@ import { randomBytes } from 'node:crypto'
 import { createMcpServer, MCP_PATH } from '@workbench/mcp-server'
 import type { McpCallView, McpOverview } from '../../../shared/dto/mcp'
 import { createApprovals, type Approvals } from './mcp.approval'
+import { parseSessionExposure } from './mcp.exposure'
 import { createToolHost } from './mcp.host'
-import { MCP_INSTRUCTIONS, mcpServerInfo } from './mcp.instructions'
+import { instructionsForSession, mcpServerInfo } from './mcp.instructions'
 import { permissionOf } from './mcp.permissions'
 import type { McpDeps } from './mcp.ports'
 import { createRuntime, type McpRuntime } from './mcp.runtime'
@@ -68,6 +69,7 @@ export function createMcpContext(deps: McpDeps): McpCtx {
     tools: MCP_TOOLS,
     permission: (tool) =>
       permissionOf(tool, state.settings.permissions, state.settings.unrestricted),
+    exposureMode: () => state.settings.exposureMode,
     unrestricted: () => state.settings.unrestricted,
     approvals,
     identity: deps.identity,
@@ -81,7 +83,8 @@ export function createMcpContext(deps: McpDeps): McpCtx {
   const runtime = createRuntime({
     server: createMcpServer({
       info: mcpServerInfo(deps.appVersion),
-      instructions: MCP_INSTRUCTIONS,
+      instructions: (session) =>
+        instructionsForSession(parseSessionExposure(session.query, state.settings.exposureMode)),
       tools: host.list,
       callTool: host.call
     }),
@@ -108,6 +111,7 @@ export const urlOf = (ctx: McpCtx): string =>
 export const overviewOf = (ctx: McpCtx): McpOverview => ({
   enabled: ctx.state.settings.enabled,
   unrestricted: ctx.state.settings.unrestricted,
+  exposureMode: ctx.state.settings.exposureMode,
   port: ctx.state.settings.port,
   url: urlOf(ctx),
   ...ctx.runtime.status(),

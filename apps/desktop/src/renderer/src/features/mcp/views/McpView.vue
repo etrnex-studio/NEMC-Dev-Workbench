@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** MCP 服务页：服务、最近的调用、写入 Agent 配置、工具与权限；改端口或令牌后让 Agent 列表重新读取状态。 */
+/** Agent 工具页：MCP 本地服务、Agent 与 CLI 接入、最近调用、工具与权限；改端口或令牌后刷新配置状态。 */
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../../../components/base/PageHeader.vue'
@@ -20,8 +20,8 @@ const revision = ref(0)
     <PageHeader :title="t('nav.mcp')" :crumbs="[t('nav.groups.tools'), t('nav.mcp')]" />
     <div class="page">
       <McpServerCard :server="server" @config-changed="revision += 1" />
-      <McpCallsCard :calls="server.overview.value?.calls ?? null" />
       <McpAgentsCard :revision="revision" />
+      <McpCallsCard :calls="server.overview.value?.calls ?? null" />
       <McpToolsCard
         :unrestricted="server.overview.value?.unrestricted ?? false"
         :busy="server.busy.value"

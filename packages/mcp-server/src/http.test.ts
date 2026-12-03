@@ -137,6 +137,99 @@ describe('createMcpHttp', () => {
     expect((await fetch(url.replace('/mcp', '/other'), { headers: auth })).status).toBe(404)
     expect((await fetch(url, { method: 'PUT', headers: auth })).status).toBe(405)
   })
+
+  it('并发会话按 URL 查询参数隔离 tools/list 与 instructions 且过滤敏感键', async () => {
+    let port = 0
+    const mcp = createMcpHttp({
+      server: createMcpServer({
+        info: { name: 't', title: 't', version: '1' },
+        instructions: (s) => `${s.query?.['mode'] ?? 'def'}:${s.query?.['scope'] ?? ''}`,
+        tools: (s) =>
+          s.query?.['scope'] === 'studio_ui'
+            ? [{ name: 'ui_tool', title: 'UI', description: 'UI', inputSchema: { type: 'object' } }]
+            : [],
+        callTool: async () => textResult('ok')
+      }),
+      token: () => TOKEN,
+      port: () => port,
+      allowedQueryKeys: ['mode', 'scope']
+    })
+    server = createServer((req, res) => mcp.handle(req, res))
+    await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve))
+    port = (server.address() as AddressInfo).port
+    const base = `http://127.0.0.1:${port}/mcp`
+
+    const r1 = await post(`${base}?mode=compact&scope=studio_ui&token=leak`, initialize)
+    const s1 = r1.headers.get('mcp-session-id') ?? ''
+    expect(await r1.json()).toMatchObject({ result: { instructions: 'compact:studio_ui' } })
+
+    const r2 = await post(`${base}?mode=full`, initialize)
+    const s2 = r2.headers.get('mcp-session-id') ?? ''
+    expect(await r2.json()).toMatchObject({ result: { instructions: 'full:' } })
+
+    const listReq = { jsonrpc: '2.0', id: 2, method: 'tools/list' }
+    const l1 = (await (await post(base, listReq, { 'Mcp-Session-Id': s1 })).json()) as {
+      result: { tools: Array<{ name: string }> }
+    }
+    const l2 = (await (await post(base, listReq, { 'Mcp-Session-Id': s2 })).json()) as {
+      result: { tools: Array<{ name: string }> }
+    }
+    expect(l1.result.tools.map((t) => t.name)).toEqual(['ui_tool'])
+    expect(l2.result.tools).toEqual([])
+    const info1 = mcp.sessions().find((s) => s.id === s1)
+    expect(info1?.query).toEqual({ mode: 'compact', scope: 'studio_ui' })
+  })
+
+  it('所有会话都在执行请求时，新 initialize 返回 503 而不突破上限', async () => {
+    let port = 0
+    let release!: () => void
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let entered!: () => void
+    const started = new Promise<void>((resolve) => {
+      entered = resolve
+    })
+    const mcp = createMcpHttp({
+      server: createMcpServer({
+        info: { name: 't', title: 't', version: '1' },
+        instructions: '',
+        tools: () => [
+          { name: 'slow', title: 'slow', description: '', inputSchema: { type: 'object' } }
+        ],
+        callTool: async () => {
+          entered()
+          await blocked
+          return textResult('ok')
+        }
+      }),
+      token: () => TOKEN,
+      port: () => port,
+      limits: { sessions: 1 }
+    })
+    server = createServer((req, res) => mcp.handle(req, res))
+    await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve))
+    port = (server.address() as AddressInfo).port
+    const url = `http://127.0.0.1:${port}/mcp`
+
+    const sid = await open(url)
+    const inflight = post(
+      url,
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'slow', arguments: {} } },
+      { 'Mcp-Session-Id': sid }
+    )
+    await started
+
+    const overflow = await post(url, initialize)
+    expect(overflow.status).toBe(503)
+    expect(await overflow.json()).toMatchObject({
+      error: { message: '会话数已达上限，请稍后重试' }
+    })
+    expect(mcp.sessions()).toHaveLength(1)
+
+    release()
+    expect((await inflight).status).toBe(200)
+  })
 })
 
 describe('createSessionTable', () => {
@@ -145,6 +238,7 @@ describe('createSessionTable', () => {
     const table = createSessionTable(8, { now: () => at, idleMs: 100 })
     const idle = table.create()
     const watched = table.create()
+    if (!idle || !watched) throw new Error('expected sessions')
     watched.stream = {} as never
     at = 101
     expect(table.get(idle.id)).toBeUndefined()
@@ -155,13 +249,44 @@ describe('createSessionTable', () => {
     let at = 10
     const table = createSessionTable(2, { now: () => at, idleMs: 100 })
     const busy = table.create()
+    if (!busy) throw new Error('expected busy')
     busy.inFlight = 1
     at = 20
     const idle = table.create()
+    if (!idle) throw new Error('expected idle')
     at = 30
     const newest = table.create()
+    if (!newest) throw new Error('expected newest')
     expect(table.get(busy.id)).toBeDefined()
     expect(table.get(idle.id)).toBeUndefined()
+    expect(table.get(newest.id)).toBeDefined()
+  })
+
+  it('全部会话均在执行中时 create 返回 null', () => {
+    const table = createSessionTable(2)
+    const a = table.create()
+    const b = table.create()
+    if (!a || !b) throw new Error('expected sessions')
+    a.inFlight = 1
+    b.inFlight = 1
+    expect(table.create()).toBeNull()
+    expect(table.all()).toHaveLength(2)
+  })
+
+  it('淘汰空闲会话时优先淘汰未开启通知流的会话', () => {
+    let at = 10
+    const table = createSessionTable(2, { now: () => at, idleMs: 1000 })
+    const streaming = table.create()
+    if (!streaming) throw new Error('expected streaming')
+    streaming.stream = { end: () => undefined } as never
+    at = 20
+    const plain = table.create()
+    if (!plain) throw new Error('expected plain')
+    at = 30
+    const newest = table.create()
+    if (!newest) throw new Error('expected newest')
+    expect(table.get(streaming.id)).toBeDefined()
+    expect(table.get(plain.id)).toBeUndefined()
     expect(table.get(newest.id)).toBeDefined()
   })
 })

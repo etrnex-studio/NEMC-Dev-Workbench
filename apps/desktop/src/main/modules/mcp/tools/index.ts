@@ -86,6 +86,20 @@ import {
   projectsList
 } from './projects/projects.tools'
 import { projectReview, projectReviewResult } from './projects/review.tools'
+import { studioUiDesignAssets, studioUiDesignPreview } from './studio-ui/studio-ui-design.tools'
+import {
+  studioUiBatch,
+  studioUiCheckpoint,
+  studioUiMutate,
+  studioUiSave,
+  studioUiUndo
+} from './studio-ui/studio-ui-edit.tools'
+import {
+  studioUiInspect,
+  studioUiOpen,
+  studioUiScreenshot,
+  studioUiSessions
+} from './studio-ui/studio-ui.tools'
 import {
   testingExecute,
   testingJsonUi,
@@ -149,6 +163,17 @@ export const MCP_TOOLS: readonly McpTool[] = [
   projectReviewResult,
   projectRemove,
   projectDelete,
+  studioUiSessions,
+  studioUiOpen,
+  studioUiInspect,
+  studioUiScreenshot,
+  studioUiDesignAssets,
+  studioUiDesignPreview,
+  studioUiMutate,
+  studioUiBatch,
+  studioUiCheckpoint,
+  studioUiUndo,
+  studioUiSave,
   testingSaves,
   testingSave,
   testingLaunch,

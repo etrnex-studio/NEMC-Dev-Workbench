@@ -5,7 +5,7 @@ import type { Logger } from '../../infra/logger'
 import type { SecretStore } from '../../infra/secret-store'
 import type { Publish } from '../../ipc/events'
 import type { CallRoute } from '../../ipc/router'
-import type { AgentDirs, BridgeCommand } from './agents'
+import type { AgentDirs, BridgeCommand, CliProber } from './agents'
 import type { McpFile } from './mcp.schema'
 
 export interface McpDeps {
@@ -23,6 +23,8 @@ export interface McpDeps {
   readonly writeClipboard: (text: string) => void
   /** 各 Agent 配置文件所在的用户目录。 */
   readonly dirs: AgentDirs
+  /** 本机 CLI 路径与版本探测端口（测试可注入假实现）。 */
+  readonly cliProber?: CliProber
   /** 启动 stdio 桥的命令，写进只支持 stdio 的 Agent 的配置。 */
   readonly bridge: BridgeCommand
   readonly appVersion: string

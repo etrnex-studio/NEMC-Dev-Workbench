@@ -4,7 +4,7 @@
  */
 import { join } from 'node:path'
 import { BRIDGE_FLAG, BRIDGE_TOKEN_ENV, BRIDGE_URL_FLAG } from '@workbench/mcp-server'
-import type { McpTransport } from '../../../../shared/dto/mcp'
+import type { AgentAcpMode, McpTransport } from '../../../../shared/dto/mcp'
 
 export const SERVER_NAME = 'nemc-workbench'
 
@@ -12,6 +12,21 @@ export interface AgentDirs {
   readonly home: string
   /** Windows 的 %APPDATA%。 */
   readonly appData: string
+  /** Windows 的 %LOCALAPPDATA%（用于 Antigravity CLI 等本地安装目录探测）。 */
+  readonly localAppData?: string
+}
+
+/** 支持本机 ACP 对话的 Agent 描述：可执行名、ACP 启动方式、桥接包与补充安装目录。 */
+interface AgentCliSpec {
+  readonly commands: readonly string[]
+  readonly acpMode: AgentAcpMode
+  /** 启动 ACP 子进程时的参数（如 ['--acp'] 或 ['acp']）。 */
+  readonly acpArgs: readonly string[]
+  /** 官方 ACP 桥接包（bridge 模式下优先找本地桥接命令，否则经 npx 拉起）。 */
+  readonly bridgePackage?: string
+  readonly bridgeCommands?: readonly string[]
+  readonly versionArgs: readonly string[]
+  readonly extraDirs?: (dirs: AgentDirs) => readonly string[]
 }
 
 /** 启动 stdio 桥的命令：工作台程序与它之前的参数（开发时是 Electron 加应用目录）。 */
@@ -44,6 +59,8 @@ export interface AgentSpec {
   readonly detect: (dirs: AgentDirs) => string
   readonly file: (dirs: AgentDirs) => string
   readonly format: AgentFormat
+  /** 支持本机 CLI 对话时提供；仅 IDE 或桌面客户端时省略。 */
+  readonly cli?: AgentCliSpec
 }
 
 const headers = (s: ServerEntry) => ({ Authorization: `Bearer ${s.token}` })
@@ -64,6 +81,13 @@ const stdio = (s: ServerEntry) => ({
   env: { [BRIDGE_TOKEN_ENV]: s.token }
 })
 
+const npmDirs = (d: AgentDirs): readonly string[] => [
+  join(d.appData, 'npm'),
+  join(d.home, '.local', 'bin')
+]
+
+const localAppDataOf = (d: AgentDirs): string => d.localAppData ?? join(d.home, 'AppData', 'Local')
+
 export const AGENTS: readonly AgentSpec[] = [
   {
     id: 'claude-code',
@@ -71,7 +95,16 @@ export const AGENTS: readonly AgentSpec[] = [
     transport: 'http',
     detect: (d) => join(d.home, '.claude'),
     file: (d) => join(d.home, '.claude.json'),
-    format: mcpServers(http)
+    format: mcpServers(http),
+    cli: {
+      commands: ['claude'],
+      acpMode: 'bridge',
+      acpArgs: [],
+      bridgePackage: '@agentclientprotocol/claude-agent-acp',
+      bridgeCommands: ['claude-agent-acp'],
+      versionArgs: ['--version'],
+      extraDirs: (d) => [join(d.home, '.claude', 'local'), ...npmDirs(d)]
+    }
   },
   {
     id: 'codex',
@@ -79,7 +112,16 @@ export const AGENTS: readonly AgentSpec[] = [
     transport: 'http',
     detect: (d) => join(d.home, '.codex'),
     file: (d) => join(d.home, '.codex', 'config.toml'),
-    format: { kind: 'codex-toml' }
+    format: { kind: 'codex-toml' },
+    cli: {
+      commands: ['codex'],
+      acpMode: 'bridge',
+      acpArgs: [],
+      bridgePackage: '@agentclientprotocol/codex-acp',
+      bridgeCommands: ['codex-acp'],
+      versionArgs: ['--version'],
+      extraDirs: npmDirs
+    }
   },
   {
     id: 'cursor',
@@ -88,6 +130,36 @@ export const AGENTS: readonly AgentSpec[] = [
     detect: (d) => join(d.home, '.cursor'),
     file: (d) => join(d.home, '.cursor', 'mcp.json'),
     format: mcpServers((s) => ({ url: s.url }))
+  },
+  {
+    id: 'cursor-agent',
+    name: 'Cursor Agent CLI',
+    transport: 'http',
+    detect: (d) => join(d.home, '.cursor'),
+    file: (d) => join(d.home, '.cursor', 'mcp.json'),
+    format: mcpServers((s) => ({ url: s.url })),
+    cli: {
+      commands: ['cursor-agent'],
+      acpMode: 'native',
+      acpArgs: ['acp'],
+      versionArgs: ['--version'],
+      extraDirs: npmDirs
+    }
+  },
+  {
+    id: 'opencode',
+    name: 'OpenCode',
+    transport: 'http',
+    detect: (d) => join(d.home, '.config', 'opencode'),
+    file: (d) => join(d.home, '.config', 'opencode', 'opencode.json'),
+    format: mcpServers((s) => ({ type: 'remote', url: s.url })),
+    cli: {
+      commands: ['opencode'],
+      acpMode: 'native',
+      acpArgs: ['acp'],
+      versionArgs: ['--version'],
+      extraDirs: (d) => [join(d.home, '.opencode', 'bin'), ...npmDirs(d)]
+    }
   },
   {
     id: 'vscode',
@@ -103,7 +175,14 @@ export const AGENTS: readonly AgentSpec[] = [
     transport: 'http',
     detect: (d) => join(d.home, '.copilot'),
     file: (d) => join(d.home, '.copilot', 'mcp-config.json'),
-    format: mcpServers((s) => ({ ...http(s), tools: ['*'] }))
+    format: mcpServers((s) => ({ ...http(s), tools: ['*'] })),
+    cli: {
+      commands: ['copilot'],
+      acpMode: 'native',
+      acpArgs: ['--acp'],
+      versionArgs: ['--version'],
+      extraDirs: npmDirs
+    }
   },
   {
     id: 'windsurf',
@@ -119,7 +198,14 @@ export const AGENTS: readonly AgentSpec[] = [
     transport: 'http',
     detect: (d) => join(d.home, '.gemini'),
     file: (d) => join(d.home, '.gemini', 'settings.json'),
-    format: mcpServers((s) => ({ httpUrl: s.url }))
+    format: mcpServers((s) => ({ httpUrl: s.url })),
+    cli: {
+      commands: ['gemini'],
+      acpMode: 'native',
+      acpArgs: ['--acp'],
+      versionArgs: ['--version'],
+      extraDirs: npmDirs
+    }
   },
   {
     id: 'antigravity',
@@ -127,7 +213,19 @@ export const AGENTS: readonly AgentSpec[] = [
     transport: 'http',
     detect: (d) => join(d.home, '.gemini', 'antigravity'),
     file: (d) => join(d.home, '.gemini', 'config', 'mcp_config.json'),
-    format: mcpServers((s) => ({ url: s.url }))
+    format: mcpServers((s) => ({ url: s.url })),
+    cli: {
+      commands: ['agy'],
+      acpMode: 'native',
+      acpArgs: ['acp'],
+      versionArgs: ['--version'],
+      extraDirs: (d) => [
+        join(localAppDataOf(d), 'agy', 'bin'),
+        join(localAppDataOf(d), 'Programs', 'Antigravity', 'bin'),
+        join(d.home, '.antigravity', 'bin'),
+        ...npmDirs(d)
+      ]
+    }
   },
   {
     id: 'cline',
@@ -168,7 +266,14 @@ export const AGENTS: readonly AgentSpec[] = [
     transport: 'http',
     detect: (d) => join(d.home, '.codebuddy'),
     file: (d) => join(d.home, '.codebuddy', '.mcp.json'),
-    format: mcpServers(http)
+    format: mcpServers(http),
+    cli: {
+      commands: ['codebuddy'],
+      acpMode: 'native',
+      acpArgs: ['--acp'],
+      versionArgs: ['--version'],
+      extraDirs: npmDirs
+    }
   }
 ]
 

@@ -1,7 +1,9 @@
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
+  AgentCliPatch,
   McpAgentView,
+  McpExposureMode,
   McpOverview,
   McpPermission,
   McpToolView,
@@ -53,6 +55,8 @@ export function useMcpServer() {
         () => mcpApi.setUnrestricted(unrestricted),
         t(unrestricted ? 'mcp.unrestricted.enabledToast' : 'mcp.unrestricted.disabledToast')
       ),
+    setExposureMode: (mode: McpExposureMode) =>
+      apply(() => mcpApi.setExposureMode(mode), t('mcp.server.exposureModeSaved')),
     setPort: (port: number) => apply(() => mcpApi.setPort(port), t('mcp.server.portSaved')),
     rotateToken,
     copyConfig: (transport: McpTransport) =>
@@ -60,21 +64,21 @@ export function useMcpServer() {
   }
 }
 
-/** 一键写入各 Agent 的配置；正在处理的 Agent 记在 working 里。 */
+/** Agent 与 CLI 接入：写入/移除 MCP 配置、标记编辑器可用 CLI、探测版本与自定义路径。 */
 export function useMcpAgents() {
   const { run } = useRequest()
   const { t } = useI18n()
   const agents = shallowRef<readonly McpAgentView[] | null>(null)
   const working = ref<string | null>(null)
 
-  async function change(agent: McpAgentView, install: boolean): Promise<void> {
-    working.value = agent.id
+  async function act(
+    id: string,
+    call: () => ReturnType<typeof mcpApi.agents>,
+    done?: string
+  ): Promise<void> {
+    working.value = id
     try {
-      const done = t(install ? 'mcp.agents.installed' : 'mcp.agents.removed', {
-        name: agent.name
-      })
-      const call = install ? mcpApi.install : mcpApi.remove
-      agents.value = (await run(() => call(agent.id), done)) ?? agents.value
+      agents.value = (await run(call, done)) ?? agents.value
     } finally {
       working.value = null
     }
@@ -84,8 +88,24 @@ export function useMcpAgents() {
     agents,
     working,
     load: async () => void (agents.value = (await run(mcpApi.agents)) ?? agents.value),
-    install: (agent: McpAgentView) => change(agent, true),
-    remove: (agent: McpAgentView) => change(agent, false)
+    install: (agent: McpAgentView) =>
+      act(
+        agent.id,
+        () => mcpApi.install(agent.id),
+        t('mcp.agents.installed', { name: agent.name })
+      ),
+    installAndMark: (agent: McpAgentView) =>
+      act(
+        agent.id,
+        () => mcpApi.installAndMark(agent.id),
+        t('mcp.agents.installedAndMarked', { name: agent.name })
+      ),
+    remove: (agent: McpAgentView) =>
+      act(agent.id, () => mcpApi.remove(agent.id), t('mcp.agents.removed', { name: agent.name })),
+    setCli: (agent: McpAgentView, patch: Omit<AgentCliPatch, 'id'>, toast?: string) =>
+      act(agent.id, () => mcpApi.setCli({ id: agent.id, ...patch }), toast),
+    probeCli: (agent: McpAgentView) =>
+      act(agent.id, () => mcpApi.probeCli(agent.id), t('mcp.agents.probed', { name: agent.name }))
   }
 }
 

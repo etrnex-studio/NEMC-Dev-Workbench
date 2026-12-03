@@ -2,13 +2,24 @@
 /** MCP 服务：标题行的状态与开关，地址（复制配置）、端口、访问令牌（只能复制配置或更换，不显示），以及连接过的 Agent。 */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NAlert, NButton, NCard, NDropdown, NInputNumber, NSwitch, NTag } from 'naive-ui'
+import {
+  NAlert,
+  NButton,
+  NCard,
+  NDropdown,
+  NInputNumber,
+  NSwitch,
+  NTab,
+  NTabs,
+  NTag
+} from 'naive-ui'
 import { ChevronDown } from 'lucide-vue-next'
-import type { McpClientView, McpTransport } from '../../../../../shared/dto/mcp'
+import type { McpClientView, McpExposureMode, McpTransport } from '../../../../../shared/dto/mcp'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
 import InfoRow from '../../../components/base/InfoRow.vue'
 import InfoRows from '../../../components/base/InfoRows.vue'
+import StatusDot from '../../../components/base/StatusDot.vue'
 import { useRequest } from '../../../composables/use-request'
 import { formatDateTimeMin } from '../../../lib/date-format'
 import type { useMcpServer } from '../composables/use-mcp'
@@ -53,7 +64,10 @@ onMounted(mcp.load)
         <Transition name="nw-fade" mode="out-in">
           <NTag :key="o.state" size="small" :bordered="false" :type="TONES[o.state]">
             <span class="state">
-              <span class="state__dot" :class="`is-${o.state}`" />
+              <StatusDot
+                :tone="o.state === 'running' ? 'success' : o.state === 'error' ? 'error' : 'muted'"
+                :pulse="o.state === 'running'"
+              />
               {{ t(`mcp.server.states.${o.state}`) }}
             </span>
           </NTag>
@@ -104,11 +118,26 @@ onMounted(mcp.load)
               {{ t('mcp.server.rotate') }}
             </NButton>
           </InfoRow>
+          <InfoRow :label="t('mcp.server.exposureMode')" :hint="t('mcp.server.exposureModeHint')">
+            <NTabs
+              type="segment"
+              size="small"
+              :value="o.exposureMode"
+              @update:value="(v) => mcp.setExposureMode(String(v) as McpExposureMode)"
+            >
+              <NTab name="compact" :disabled="mcp.busy.value">
+                {{ t('mcp.server.exposureModes.compact') }}
+              </NTab>
+              <NTab name="full" :disabled="mcp.busy.value">
+                {{ t('mcp.server.exposureModes.full') }}
+              </NTab>
+            </NTabs>
+          </InfoRow>
           <InfoRow :label="t('mcp.server.clients')">
             <span v-if="!o.clients.length">{{ t('mcp.server.noClients') }}</span>
             <TransitionGroup v-else tag="ul" name="nw-fade" class="clients">
               <li v-for="c in o.clients" :key="c.id" class="client">
-                <span class="client__dot" :class="{ 'is-on': c.connected }" />
+                <StatusDot :tone="c.connected ? 'success' : 'muted'" :pulse="c.connected" />
                 <span class="client__name">{{ clientName(c) }}</span>
                 <span class="client__meta">
                   {{ t('mcp.server.calls', { n: c.calls }) }} ·
@@ -143,28 +172,6 @@ onMounted(mcp.load)
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.state__dot,
-.client__dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--nw-text-3);
-  transition:
-    background-color var(--nw-dur) var(--nw-ease),
-    box-shadow var(--nw-dur) var(--nw-ease);
-}
-
-.state__dot.is-running,
-.client__dot.is-on {
-  background: var(--nw-success);
-  box-shadow: 0 0 0 3px var(--nw-success-soft);
-}
-
-.state__dot.is-error {
-  background: var(--nw-error);
 }
 
 .mono {

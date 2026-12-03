@@ -23,6 +23,14 @@ export default {
     rotate: '更换令牌',
     rotateConfirm: '更换后旧令牌立即失效，已连接的 Agent 会断开，已写入的 Agent 配置需要重新写入。',
     rotated: '已更换令牌',
+    exposureMode: '工具暴露模式',
+    exposureModeHint:
+      '精简路由默认仅直出少量核心入口与检索/调用元工具，可防止 CLI 工具数量超限截断；全量直出适合原生支持大量工具懒加载的宿主。编辑器内会话始终按当前编辑域精准直出。',
+    exposureModes: {
+      compact: '精简路由（推荐）',
+      full: '全量直出'
+    },
+    exposureModeSaved: '已更新工具暴露模式，已连接的 Agent 会同步刷新工具列表',
     clients: '连接过的 Agent',
     noClients: '还没有',
     unnamed: '未知的客户端',
@@ -48,19 +56,62 @@ export default {
     }
   },
   agents: {
-    title: '写入 Agent 配置',
-    help: '把本服务的地址与令牌写进 Agent 的用户级配置，写入后在 Agent 中新开会话或重新加载 MCP。\n只支持 stdio 的 Agent 需要使用桥接：由桥接程序转发到正在运行的工作台；工作台未运行时不会显示可用工具。\n其他客户端可以复制连接配置后手动添加。',
+    title: 'Agent 与 CLI 接入',
+    help: '把本机 MCP 服务地址与令牌写入各 Agent 配置，并可一键标记支持本机 CLI 的工具（如 Claude Code、Codex、Gemini CLI、Antigravity CLI 等）供编辑器内对话直接选用。\n只支持 stdio 的 Agent 会经工作台自带桥接转发；其他客户端可复制连接配置手动添加。',
     summary: '已写入 {installed} · 检测到 {detected} / {total}',
-    outdatedCount: '{n} 个需要更新',
-    status: { installed: '已写入', outdated: '需要更新', absent: '未写入' },
+    markedCliCount: '已标记 {n} 个 CLI',
+    outdatedCount: '{n} 个待更新',
+    status: { installed: '已写入', outdated: '待更新', absent: '未写入' },
     notDetected: '未检测到',
     bridge: '经工作台桥接',
-    notDetectedHint: '没有在这台电脑上找到它的配置目录',
-    install: '写入',
-    update: '更新',
-    remove: '移除',
+    cliMarkedTag: '编辑器已启用',
+    cliDefaultTag: '默认 CLI',
+    cliReadyDefault: '默认协同 CLI',
+    synced: '配置已同步',
+    mcpHostSub: 'MCP 宿主',
+    cliNotFoundShort: '未检测到 {cmd}',
+    notDetectedHint: '没有在这台电脑上找到它的配置目录或 CLI 可执行文件',
+    install: '写入配置',
+    update: '更新配置',
+    installAndMark: '写入并启用',
+    updateAndMark: '更新并启用',
+    markCli: '启用 CLI',
+    unmarkCli: '停用 CLI',
+    setDefaultCli: '设为默认',
+    setPathAction: '指定路径',
+    moreActions: '更多操作',
+    customPathPlaceholder: '留空自动探测 {cmd}，或填写程序路径',
+    savePath: '保存',
+    filters: {
+      all: '全部',
+      cli: '本机 CLI',
+      mcp: 'MCP 宿主',
+      detectedOnly: '仅看已检测'
+    },
+    sections: {
+      cliTitle: '本机 CLI 工具',
+      cliDesc: '启用后可在编辑器内直接发起 ACP 协同对话',
+      mcpTitle: 'IDE 与桌面端宿主',
+      mcpDesc: '通过 MCP 接入工作台能力'
+    },
+    menu: {
+      probeCli: '检测 CLI 版本',
+      customPath: '指定程序路径',
+      installOnly: '仅写入 MCP 配置',
+      removeMcp: '移除 MCP 配置'
+    },
+    rowLabels: { mcp: '配置', cli: '程序' },
+    acpMode: { native: '原生 ACP', bridge: 'ACP 桥接', custom: 'CLI / ACP' },
+    emptyFiltered: '当前筛选条件下没有匹配的 Agent。',
     installed: '已写入 {name} 的配置',
-    removed: '已从 {name} 的配置中移除'
+    installedAndMarked: '已写入 {name} 的 MCP 配置并标记为编辑器可用 CLI',
+    removed: '已从 {name} 的配置中移除',
+    cliMarkedToast: '已标记 {name} 为编辑器可用 CLI',
+    cliUnmarkedToast: '已取消 {name} 的编辑器 CLI 标记',
+    cliDefaultToast: '已将 {name} 设为编辑器默认 CLI',
+    cliPathSaved: '已保存 {name} 的自定义 CLI 路径',
+    cliPathCleared: '已恢复 {name} 自动探测 CLI 路径',
+    probed: '已完成 {name} CLI 探测'
   },
   tools: {
     title: '工具与权限',
@@ -71,7 +122,9 @@ export default {
     mixed: '各不相同',
     allowLocked: '高风险受限工具默认不能直接执行，开启“强制解禁权限”后可解锁',
     expand: '展开',
-    collapse: '收起'
+    collapse: '收起',
+    searchPlaceholder: '搜索工具名称或说明（如 studio_ui）…',
+    searchEmpty: '没有匹配的工具'
   },
   unrestricted: {
     title: '强制解禁权限',
@@ -96,6 +149,7 @@ export default {
   groups: {
     workbench: '工作台',
     projects: '项目',
+    studio_ui: '编辑器 · UI 设计',
     testing: '开发测试',
     platform: '开发者平台',
     data: '数据与收益',
@@ -131,7 +185,16 @@ export default {
     tab: '类别',
     kind: '类别',
     metrics: '指标',
-    settlementId: '结算记录'
+    settlementId: '结算记录',
+    tabId: '编辑会话',
+    filePath: '文件路径',
+    nodePath: '节点路径',
+    checkpointId: '检查点',
+    action: '操作',
+    direction: '方向',
+    label: '标签',
+    mutations: '批量修改',
+    mutation: '修改内容'
   },
   approval: {
     title: 'Agent 请求执行操作',

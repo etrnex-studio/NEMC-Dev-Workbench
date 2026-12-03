@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ok } from '@workbench/shared'
 import type { CallRoute } from '../../../ipc/router'
 import { fakeCall, runTool as run } from './__fixtures__/fake-call'
+import { descriptorOf } from './define'
 import { MCP_TOOLS, renderOutput } from './index'
 
 const NAME = /^[a-z][a-z0-9_]{0,63}$/
@@ -22,6 +23,180 @@ describe('MCP 工具目录', () => {
     expect(writes.every((t) => t.risk === 'platform')).toBe(true)
     expect(MCP_TOOLS.find((t) => t.name === 'mcdk_cli')?.restricted).toBe(true)
     expect(MCP_TOOLS.find((t) => t.name === 'project_delete')?.restricted).toBe(true)
+  })
+
+  it('编辑器 · UI 设计独立分组包含完整的会话、设计稿预览、批量编辑、检查点与截图工具', () => {
+    const uiTools = MCP_TOOLS.filter((t) => t.group === 'studio_ui')
+    expect(uiTools.map((t) => t.name)).toEqual([
+      'studio_ui_sessions',
+      'studio_ui_open',
+      'studio_ui_inspect',
+      'studio_ui_screenshot',
+      'studio_ui_design_assets',
+      'studio_ui_design_preview',
+      'studio_ui_mutate',
+      'studio_ui_batch',
+      'studio_ui_checkpoint',
+      'studio_ui_undo',
+      'studio_ui_save'
+    ])
+    expect(uiTools.find((t) => t.name === 'studio_ui_save')?.risk).toBe('write')
+  })
+
+  it('所有 MCP 工具导出的 JSON Schema 满足 RE2 正则与非空枚举约束', () => {
+    const visit = (node: unknown, patterns: string[], enums: unknown[][]): void => {
+      if (!node || typeof node !== 'object') return
+      if (Array.isArray(node)) {
+        for (const item of node) visit(item, patterns, enums)
+        return
+      }
+      const rec = node as Record<string, unknown>
+      if (typeof rec['pattern'] === 'string') patterns.push(rec['pattern'])
+      if (Array.isArray(rec['enum'])) enums.push(rec['enum'])
+      for (const v of Object.values(rec)) visit(v, patterns, enums)
+    }
+    for (const t of MCP_TOOLS) {
+      const schema = descriptorOf(t).inputSchema
+      const patterns: string[] = []
+      const enums: unknown[][] = []
+      visit(schema, patterns, enums)
+      for (const pat of patterns) {
+        for (const match of pat.matchAll(/\{(\d+)(?:,(\d*))?\}/g)) {
+          const lo = Number(match[1])
+          const hi = match[2] ? Number(match[2]) : lo
+          expect(lo, `${t.name} pattern ${pat}`).toBeLessThanOrEqual(1000)
+          expect(hi, `${t.name} pattern ${pat}`).toBeLessThanOrEqual(1000)
+        }
+      }
+      for (const values of enums) {
+        expect(values.length, `${t.name} enum`).toBeGreaterThan(0)
+        for (const v of values) {
+          if (typeof v === 'string') expect(v.length, `${t.name} empty enum`).toBeGreaterThan(0)
+        }
+      }
+    }
+  })
+})
+
+describe('编辑器 · UI 设计 MCP 工具', () => {
+  it('studio_ui_inspect 裁剪 rgba 像素数组，studio_ui_screenshot 输出 image/png 内容块', async () => {
+    const { call, calls } = fakeCall({
+      'studio-editor:jsonui-render': {
+        tabId: 'et_1',
+        rgba: new Uint8Array([1, 2, 3, 4]),
+        width: 320,
+        height: 180,
+        scale: 1,
+        namespace: 'demo',
+        ref: 'demo.main',
+        refs: ['demo.main'],
+        scenarios: [],
+        tree: [],
+        nodes: [],
+        labels: [],
+        diagnostics: [],
+        renderMs: 4,
+        selectedPath: '/main',
+        dirty: false,
+        externalChanged: false,
+        canUndo: false,
+        canRedo: false,
+        undoCount: 0
+      },
+      'studio-editor:jsonui-screenshot': {
+        tabId: 'et_1',
+        width: 320,
+        height: 180,
+        scale: 1,
+        ref: 'demo.main',
+        mimeType: 'image/png',
+        base64: 'iVBORw0KGgo=',
+        labels: [],
+        diagnostics: [],
+        nodeCount: 2
+      }
+    })
+    const inspected = await run('studio_ui_inspect', { tabId: 'et_1' }, call)
+    expect(inspected.kind).toBe('ok')
+    expect(inspected.kind === 'ok' && 'rgba' in (inspected.value as object)).toBe(false)
+
+    const shot = await run('studio_ui_screenshot', { tabId: 'et_1' }, call)
+    const rendered = renderOutput(shot)
+    expect(rendered.content).toHaveLength(2)
+    expect(rendered.content[1]).toEqual({
+      type: 'image',
+      data: 'iVBORw0KGgo=',
+      mimeType: 'image/png'
+    })
+    expect(calls.map(([c]) => c)).toEqual([
+      'studio-editor:jsonui-render',
+      'studio-editor:jsonui-screenshot'
+    ])
+  })
+
+  it('studio_ui_mutate 与 studio_ui_batch 导出扁平 Schema（无 oneOf / propertyNames）且默认写入 draft', async () => {
+    const hasForbiddenKey = (node: unknown): boolean => {
+      if (!node || typeof node !== 'object') return false
+      if (Array.isArray(node)) return node.some(hasForbiddenKey)
+      const rec = node as Record<string, unknown>
+      if ('oneOf' in rec || 'propertyNames' in rec) return true
+      return Object.values(rec).some(hasForbiddenKey)
+    }
+    for (const name of [
+      'studio_ui_mutate',
+      'studio_ui_batch',
+      'studio_ui_design_assets',
+      'studio_ui_design_preview'
+    ]) {
+      const tool = MCP_TOOLS.find((t) => t.name === name)!
+      expect(hasForbiddenKey(descriptorOf(tool).inputSchema), name).toBe(false)
+    }
+
+    const baseScene = {
+      tabId: 'et_1',
+      rgba: new Uint8Array([1, 2, 3, 4]),
+      width: 320,
+      height: 180,
+      scale: 1,
+      namespace: 'demo',
+      ref: 'demo.main',
+      refs: ['demo.main'],
+      scenarios: [],
+      tree: [],
+      nodes: [],
+      labels: [],
+      diagnostics: [],
+      renderMs: 2,
+      selectedPath: '/main',
+      dirty: false,
+      externalChanged: false,
+      canUndo: false,
+      canRedo: false,
+      undoCount: 0,
+      hasDraft: true,
+      target: 'draft'
+    }
+    const { call, calls } = fakeCall({
+      'studio-editor:jsonui-mutate': baseScene,
+      'studio-editor:jsonui-batch': { applied: 1, highlightPaths: ['/main'], scene: baseScene }
+    })
+    const res = await run(
+      'studio_ui_mutate',
+      {
+        tabId: 'et_1',
+        mutation: { kind: 'setProps', targetPath: '/main', patch: { offset: [4, 8] } }
+      },
+      call
+    )
+    expect(res.kind).toBe('ok')
+    expect(calls[0]?.[1]).toMatchObject({ tabId: 'et_1', target: 'draft' })
+
+    const missing = await run(
+      'studio_ui_mutate',
+      { tabId: 'et_1', mutation: { kind: 'setProps', targetPath: '/main' } },
+      call
+    )
+    expect(missing.kind).toBe('invalid')
   })
 })
 

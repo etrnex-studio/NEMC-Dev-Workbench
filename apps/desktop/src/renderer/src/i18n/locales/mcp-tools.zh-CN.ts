@@ -46,6 +46,50 @@ export default {
   project_review_result: { title: '模拟审查结果', desc: '上一次模拟审查的结果与运行中的进度' },
   project_remove: { title: '移除项目登记', desc: '仅从工作台取消登记，不删除本地文件' },
   project_delete: { title: '删除项目', desc: '将资源库内的项目目录移入系统回收站' },
+  studio_ui_sessions: {
+    title: '列出编辑器 UI 会话',
+    desc: '查看当前打开的编辑器窗口、标签会话与未保存状态'
+  },
+  studio_ui_open: {
+    title: '在编辑器打开 UI 文件',
+    desc: '打开指定项目或 JSON UI 文件并聚焦编辑器窗口'
+  },
+  studio_ui_inspect: {
+    title: '检查 UI 节点树与诊断',
+    desc: '读取内存会话的节点树、布局坐标、文字与诊断'
+  },
+  studio_ui_screenshot: {
+    title: '截取 UI 预览画面',
+    desc: '离线渲染当前 UI 并返回 PNG 截图与诊断摘要'
+  },
+  studio_ui_design_assets: {
+    title: '查询 UI 可用贴图与控件',
+    desc: '枚举资源包叠层栈内合法的 pack:// 贴图路径与可引用控件 ref'
+  },
+  studio_ui_design_preview: {
+    title: '提交 HTML 视觉设计预览稿',
+    desc: '在零脚本沙箱中编译预览 HTML/CSS/SVG 视觉稿并支持 <mc-control> 与 pack:// 贴图'
+  },
+  studio_ui_mutate: {
+    title: '单步编辑 UI 控件',
+    desc: '在内存会话执行单步增删改（默认写入独立草稿提案，确认后再应用画布）'
+  },
+  studio_ui_batch: {
+    title: '原子批量编辑 UI 控件',
+    desc: '原子事务执行多步 UI 修改（默认写入独立草稿提案供前后画布对比）'
+  },
+  studio_ui_checkpoint: {
+    title: '管理 UI 会话检查点',
+    desc: '创建、列出或一键回滚内存会话检查点快照'
+  },
+  studio_ui_undo: {
+    title: '撤销或重做 UI 编辑',
+    desc: '在内存会话中执行撤销或重做并同步画布'
+  },
+  studio_ui_save: {
+    title: '保存 UI 会话到磁盘',
+    desc: '保留 JSONC 注释将当前内存修改原子写回磁盘'
+  },
   testing_saves: { title: '测试存档', desc: '存档、运行状态、快照，以及 MCDK 的会话名' },
   testing_save: { title: '创建或编辑测试存档', desc: '仅创建新测试存档或保存已有存档的修改' },
   testing_launch: { title: '启动测试', desc: '新建或再次启动测试存档' },

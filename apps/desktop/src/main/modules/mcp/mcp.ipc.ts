@@ -2,9 +2,11 @@ import { z } from 'zod'
 import { fail, ok } from '@workbench/shared'
 import { defineRoute, type AnyRoute } from '../../ipc/router'
 import {
+  agentCliPatchSchema,
   agentSchema,
   answerSchema,
   enabledSchema,
+  exposureModeSchema,
   permissionSchema,
   portSchema,
   transportSchema,
@@ -26,6 +28,11 @@ function serverRoutes(service: McpService): AnyRoute[] {
       channel: 'mcp:set-unrestricted',
       schema: unrestrictedSchema,
       handle: async ({ unrestricted }) => ok(await service.setUnrestricted(unrestricted))
+    }),
+    defineRoute({
+      channel: 'mcp:set-exposure-mode',
+      schema: exposureModeSchema,
+      handle: async ({ mode }) => ok(await service.setExposureMode(mode))
     }),
     defineRoute({
       channel: 'mcp:set-port',
@@ -87,9 +94,24 @@ function agentRoutes(service: McpService): AnyRoute[] {
       handle: ({ id }) => service.agents.install(id)
     }),
     defineRoute({
+      channel: 'mcp:agent-install-and-mark',
+      schema: agentSchema,
+      handle: ({ id }) => service.agents.installAndMark(id)
+    }),
+    defineRoute({
       channel: 'mcp:agent-remove',
       schema: agentSchema,
       handle: ({ id }) => service.agents.remove(id)
+    }),
+    defineRoute({
+      channel: 'mcp:agent-set-cli',
+      schema: agentCliPatchSchema,
+      handle: (patch) => service.agents.setCli(patch)
+    }),
+    defineRoute({
+      channel: 'mcp:agent-probe-cli',
+      schema: agentSchema,
+      handle: ({ id }) => service.agents.probeCli(id)
     })
   ]
 }

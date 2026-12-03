@@ -4,10 +4,17 @@ import { listenLocal } from './infra/http-listener'
 import { createJsonStore } from './infra/json-store'
 import type { Logger } from './infra/logger'
 import type { AppPaths } from './infra/paths'
+import { runProcess } from './infra/process-runner'
 import type { SecretStore } from './infra/secret-store'
 import type { Publish } from './ipc/events'
 import { createRouteCaller, type AnyRoute } from './ipc/router'
-import { createMcpModule, emptyMcpFile, mcpFileSchema, type McpDeps } from './modules/mcp'
+import {
+  createCliProber,
+  createMcpModule,
+  emptyMcpFile,
+  mcpFileSchema,
+  type McpDeps
+} from './modules/mcp'
 
 interface McpPorts {
   readonly paths: AppPaths
@@ -35,7 +42,12 @@ export function createMcp(p: McpPorts) {
     focusWindow: p.focusWindow,
     identity: p.identity,
     writeClipboard: (text) => clipboard.writeText(text),
-    dirs: { home: app.getPath('home'), appData: app.getPath('appData') },
+    dirs: {
+      home: app.getPath('home'),
+      appData: app.getPath('appData'),
+      localAppData: process.env['LOCALAPPDATA']
+    },
+    cliProber: createCliProber({ run: runProcess }),
     // 开发时的程序是 Electron 本身，要带上应用目录
     bridge: { command: process.execPath, args: app.isPackaged ? [] : [app.getAppPath()] },
     appVersion: app.getVersion(),
