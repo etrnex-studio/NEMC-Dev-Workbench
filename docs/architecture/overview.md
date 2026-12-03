@@ -15,7 +15,7 @@ flowchart LR
   M -- multipart --> FP[(pfp.ps.netease.com)]
   A["Agent"] -- "Streamable HTTP<br/>127.0.0.1 + 令牌" --> MCP["MCP 服务<br/>主进程 modules/mcp"]
   MCP -- "进程内调用 IPC 路由" --> M
-  M --> Core["nemc-api / workspace-core / jsonui-engine"]
+  M --> Core["nemc-api / workspace-core / @etrnex-studio/jsonui-engine"]
   M -- "UtilityProcess" --> W["离线 JSON UI 渲染工作进程<br/>main/workers/editor-worker.ts"]
   M -- "ACP 子进程（无 shell）" --> ACP["本机 Agent CLI<br/>modules/agent-chat"]
 ```
@@ -61,7 +61,7 @@ flowchart LR
 apps/desktop (main)  ──► packages/nemc-api ──► packages/shared
         │                       ▲
         ├──────────► packages/workspace-core ──► packages/shared
-        ├──────────► packages/jsonui-engine ──► packages/shared
+        ├──────────► @etrnex-studio/jsonui-engine（独立 npm 包，离线 JSON UI 引擎）
         └──────────► packages/mcp-server（只有 Node 内置模块；工具在主进程的 modules/mcp）
 apps/desktop (renderer) ──► 只依赖 src/shared 中的契约类型与 @workbench/shared
 ```

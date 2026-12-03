@@ -1,7 +1,7 @@
 /** 项目 UI 资产扫描、符号链接安全路径校验、新建 JSON UI 模板与通用工程文件。 */
 import { access, mkdir, readdir, readFile, realpath } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
-import { parseJsonc } from '@workbench/jsonui-engine'
+import { parseJsonc } from '@etrnex-studio/jsonui-engine'
 import { fail, ok, type Result } from '@workbench/shared'
 import { collectTree, PACKAGE_LIMITS } from '@workbench/workspace-core'
 import { writeAtomically } from '../../../infra/json-store'

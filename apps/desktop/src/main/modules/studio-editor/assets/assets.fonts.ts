@@ -6,7 +6,7 @@ import {
   createResourcePackStack,
   parseJsonc,
   type ResourcePackStack
-} from '@workbench/jsonui-engine'
+} from '@etrnex-studio/jsonui-engine'
 import type {
   StudioFontBundle,
   StudioFontFaceAsset,

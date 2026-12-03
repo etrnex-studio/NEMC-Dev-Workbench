@@ -1,6 +1,6 @@
 /** 编辑器协同操作：会话总览、节点修改与历史、原子批量事务、命名检查点回滚、离线 PNG 截图与实时广播。 */
 import { readFile } from 'node:fs/promises'
-import { applyNodeMutation } from '@workbench/jsonui-engine'
+import { applyNodeMutation } from '@etrnex-studio/jsonui-engine'
 import { fail, isOk, ok, type Result } from '@workbench/shared'
 import { writeAtomically } from '../../../infra/json-store'
 import type {

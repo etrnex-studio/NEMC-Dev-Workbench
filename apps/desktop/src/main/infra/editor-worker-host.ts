@@ -1,7 +1,7 @@
 /** UtilityProcess 渲染宿主：按需拉起 editor-worker.js，带超时熔断与崩溃自动重启。 */
 import { join } from 'node:path'
 import { utilityProcess, type UtilityProcess } from 'electron'
-import type { RenderSceneOptions, RenderSceneResult } from '@workbench/jsonui-engine'
+import type { RenderSceneOptions, RenderSceneResult } from '@etrnex-studio/jsonui-engine'
 import type { Logger } from './logger'
 
 export interface EditorWorkerHost {

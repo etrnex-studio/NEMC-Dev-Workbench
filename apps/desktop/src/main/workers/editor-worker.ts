@@ -1,5 +1,5 @@
 /** 离线 JSON UI 引擎子进程入口：运行在 Electron UtilityProcess 中，常驻只读基座缓存。 */
-import { createJsonUiEngineHost, type RenderSceneOptions } from '@workbench/jsonui-engine'
+import { createJsonUiEngineHost, type RenderSceneOptions } from '@etrnex-studio/jsonui-engine'
 
 type WorkerRequest =
   | { readonly id: number; readonly kind: 'render'; readonly options: RenderSceneOptions }

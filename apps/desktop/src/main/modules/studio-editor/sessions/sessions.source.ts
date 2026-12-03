@@ -1,7 +1,11 @@
 /** 跨文件源控件查询、就地穿透编辑与写回：在当前 UI 预览上下文中直接修改项目内的继承源控件。 */
 import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
-import { applyNodeMutation, parseDocumentTree, type EditableNode } from '@workbench/jsonui-engine'
+import {
+  applyNodeMutation,
+  parseDocumentTree,
+  type EditableNode
+} from '@etrnex-studio/jsonui-engine'
 import { fail, isOk, ok, type Result } from '@workbench/shared'
 import { writeAtomically } from '../../../infra/json-store'
 import type {

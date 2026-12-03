@@ -1,7 +1,7 @@
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createJsonUiEngineHost } from '@workbench/jsonui-engine'
+import { createJsonUiEngineHost } from '@etrnex-studio/jsonui-engine'
 import { isOk, ok } from '@workbench/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createStudioEditorService } from './studio-editor.service'

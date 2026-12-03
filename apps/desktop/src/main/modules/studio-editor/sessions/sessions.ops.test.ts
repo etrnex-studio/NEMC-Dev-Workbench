@@ -2,7 +2,7 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createJsonUiEngineHost, type RenderSceneOptions } from '@workbench/jsonui-engine'
+import { createJsonUiEngineHost, type RenderSceneOptions } from '@etrnex-studio/jsonui-engine'
 import { isOk, ok } from '@workbench/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FileWatcherPort } from '../../../infra/file-watcher'
