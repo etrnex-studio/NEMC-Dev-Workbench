@@ -5,18 +5,17 @@ import type { ProjectType, Result } from '@workbench/shared'
 import type { ListingStatus, QueueCheck } from '../../../../../shared/dto/listing'
 import { useRequest } from '../../../composables/use-request'
 import { listingApi } from '../../../domains/listing/listing-api'
-import { eligibilityOf, type Eligibility } from './eligibility'
+import {
+  allowedFor,
+  eligibilityOf,
+  type BatchAction,
+  type Eligibility,
+  type PushKind
+} from './eligibility'
 import type { ComponentState } from './use-component-states'
 import { useConfirm } from '../../../composables/use-confirm'
 
-/** 机审自测、免机审自测、提交审核：平台只允许“未提交”状态的组件执行（components.md §3.3）。 */
-export type BatchAction = 'selfTest' | 'selfTestNoCheck' | 'applyReview'
-
-/** 推送：编辑页能保存的状态；推送并自测还要求保存后仍是“未提交”。 */
-export type PushKind = 'push' | 'pushSelfTest'
-
-const ACTION_STATUSES: readonly ListingStatus[] = ['draft']
-const PUSH_STATUSES: readonly ListingStatus[] = ['draft', 'rejected', 'online']
+export { allowedFor, type BatchAction, type PushKind }
 
 export type RowResult = { readonly state: 'done' } | { readonly state: 'failed'; message: string }
 
@@ -30,9 +29,6 @@ export function useEligibility(type: () => ProjectType | null) {
       t
     )
 }
-
-export const allowedFor = (action: BatchAction | PushKind): readonly ListingStatus[] =>
-  action === 'push' ? PUSH_STATUSES : ACTION_STATUSES
 
 const fill = (template: string, n: number): string =>
   template.replace(/\{\{queue_length\}\}/g, String(n))

@@ -118,6 +118,8 @@ function upsertRow(state: ListingDemoState, item: Record<string, unknown>): void
   const name = readString(item['item_name'])
   if (row) {
     row['item_name'] = name
+    // 与真实平台一致：编辑/更新已上架或未通过的组件后回到待提交审核（init）
+    if (row['status'] === 'online' || row['status'] === 'reject') row['status'] = 'init'
     return
   }
   state.rows.unshift({

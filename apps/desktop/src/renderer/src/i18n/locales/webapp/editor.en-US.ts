@@ -10,7 +10,11 @@ const editor: MessageSchema['editor'] = {
     useCover: 'Use project cover',
     queue: 'Pushing in order: {n} of {total}. The next one opens after saving.',
     skip: 'Skip this one',
-    skipLast: 'Skip and return to project'
+    skipLast: 'Skip and return to project',
+    onlinePush:
+      'This component is live; saving calls the update API directly to write a new version.',
+    onlinePushSelfTest:
+      'This component is live; saving calls the update API directly to write a new version, then submits for self-test.'
   },
   direct: {
     title: 'Direct push',
@@ -23,6 +27,7 @@ const editor: MessageSchema['editor'] = {
     steps: {
       waiting: 'Waiting',
       packing: 'Packaging',
+      updating: 'Updating',
       saving: 'Saving',
       testing: 'Self-test',
       done: 'Done',

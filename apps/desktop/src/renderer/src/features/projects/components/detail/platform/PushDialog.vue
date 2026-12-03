@@ -5,9 +5,10 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCheckbox, NSelect } from 'naive-ui'
+import { NAlert, NButton, NCheckbox, NSelect, NTag } from 'naive-ui'
 import AppDialog from '../../../../../components/base/AppDialog.vue'
 import type { ProjectType } from '@workbench/shared'
+import { isOnlineUpdateTarget } from '../../../composables/eligibility'
 import type { ComponentState } from '../../../composables/use-component-states'
 import { allowedFor, useEligibility, type PushKind } from '../../../composables/use-platform-batch'
 import ComponentRow from './ComponentRow.vue'
@@ -38,8 +39,12 @@ const rows = computed(() =>
   props.states.map((state) => ({
     state,
     check: props.kind ? eligibility(state, allowedFor(props.kind)) : { ok: false, reason: '' },
+    onlineUpdate: isOnlineUpdateTarget(state.status),
     ask: props.uuidPerComponent && state.binding.uuids === 'unset'
   }))
+)
+const onlinePicked = computed(
+  () => rows.value.filter((r) => r.onlineUpdate && picked.value.includes(r.state.id)).length
 )
 const modeOptions = computed(() => [
   { label: t('projects.platform.uuids.sourceShort'), value: 'source' },
@@ -103,14 +108,19 @@ function submit(): void {
     <div class="list">
       <ComponentRow v-for="r in rows" :key="r.state.id" :state="r.state">
         <span v-if="!r.check.ok" class="reason">{{ r.check.reason }}</span>
-        <NSelect
-          v-else-if="r.ask"
-          v-model:value="modes[r.state.id]"
-          size="small"
-          class="mode"
-          :options="modeOptions"
-          :disabled="!picked.includes(r.state.id)"
-        />
+        <template v-else>
+          <NTag v-if="r.onlineUpdate" size="small" :bordered="false" type="warning">
+            {{ t('projects.platform.update.onlineTag') }}
+          </NTag>
+          <NSelect
+            v-if="r.ask"
+            v-model:value="modes[r.state.id]"
+            size="small"
+            class="mode"
+            :options="modeOptions"
+            :disabled="!picked.includes(r.state.id)"
+          />
+        </template>
         <NCheckbox
           :checked="picked.includes(r.state.id)"
           :disabled="!r.check.ok"
@@ -118,6 +128,16 @@ function submit(): void {
         />
       </ComponentRow>
     </div>
+    <NAlert v-if="onlinePicked > 0 && kind" type="warning" :show-icon="false" class="notice">
+      {{
+        t(
+          kind === 'pushSelfTest'
+            ? 'projects.platform.update.onlineNoticeSelfTest'
+            : 'projects.platform.update.onlineNotice',
+          { n: onlinePicked }
+        )
+      }}
+    </NAlert>
     <p v-if="anyAsk" class="hint">{{ t('projects.platform.uuids.hint') }}</p>
     <p v-if="sourceCount > 1" class="warn">{{ t('projects.platform.uuids.oneSource') }}</p>
     <template #action>
@@ -166,6 +186,10 @@ function submit(): void {
   margin: var(--nw-sp-3) 0 0;
   color: var(--nw-text-3);
   font-size: var(--nw-fs-sm);
+}
+
+.notice {
+  margin-top: var(--nw-sp-3);
 }
 
 .warn {
