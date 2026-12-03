@@ -1,6 +1,6 @@
 # 项目管理
 
-> 状态：生效 · 更新：2026-11-27
+> 状态：生效 · 更新：2026-12-03
 >
 > 对象与 `.mcwb` 的字段见[项目模型](project-model.md)，资源库与各类本地数据的位置见[本地存储](local-storage.md)，模块边界见[目录与边界 §10](source-layout.md#10-本地资源与开发测试的模块边界)。
 
@@ -53,7 +53,7 @@
 
 - 目录名由项目名生成：保留各语言的字母与数字，其他字符换成 `-`，最长 48 个字符，避开 Windows 保留名；与已有目录重名（不区分大小写）时加 `-2`、`-3`。创建后不随项目改名而改变。
 - 模板生成的包目录为 `behavior_pack`、`resource_pack`。导入的项目按原结构保留，`.mcwb/workbench.json` 记录包的相对路径，不改名。
-- 世界类项目（地图、联机大厅）的世界目录在项目根或 `world/` 下（有 `level.dat` 与 `db/`）。
+- 世界类项目（地图、联机大厅）的唯一标准世界目录固定为项目根目录（同时有 `level.dat` 与 `db/`），包放在 `behavior_packs/`、`resource_packs/` 容器里。
 
 ### 4.2 `.mcwb/workbench.json`
 
@@ -128,10 +128,10 @@ flowchart LR
 ### 5.2 导入文件夹
 
 1. 用户经系统对话框选择文件夹。
-2. 识别（`workspace-core` 的 `detectProject`）：
-   - 根目录有 `.mcwb/workbench.json`：工作台项目，按其中的 `packs`。
-   - 在根目录、一级子目录与 `behavior_packs/`、`resource_packs/` 的子目录中找 `manifest.json`，按 `modules[].type` 识别包（`data` / `script` 为行为包，`resources` 为资源包）；根目录或 `world/` 下同时有 `level.dat` 与 `db/` 时为世界类项目，世界在 `world/` 下时也进入 `world/behavior_packs/`、`world/resource_packs/`。
-   - 有 `work.mcscfg`：是 MC Studio 作品，按 §5.4 处理。
+2. 识别（`workspace-core` 的 `loadBedrockProject`，[ADR-0031](../project/decisions/0031-project-structure-and-import.md)）：
+   - 根目录有 `.mcwb/workbench.json`：工作台项目，核对其中声明的 `packs`，若目录中另发现未登记的新包则给出提示。
+   - 在受控深度（最多 4 层）与统一忽略目录（隐藏目录、`node_modules`、`docs`、`backup`、`builds`、`dist`、`third_party` 等）下递归查找合法基岩版 `manifest.json`，命中包根即停止进入其内部，按 `modules[].type` 识别行为包与资源包（缺失 `header.name` 时以目录名兜底，并忽略非基岩版 `manifest.json`）；项目根同时有 `level.dat` 与 `db/` 时识别为标准世界，并关联 `world_*_packs.json`。
+   - 根目录有 `work.mcscfg`：直接支持在原位置登记——读取其中的权威元数据（名称、简介、类型、标签、UID）预填表单，写入 `.mcwb/workbench.json`（`createdWith.method` 为 `mcstudio`、`source` 为 `mcstudio:<UID>`），原 MC Studio 文件保留不动。
    - 都没有：拒绝并说明原因。
 3. **选择类型**：确认步按识别结果预选类型，可以在同一类内改选——有世界时在地图与联机大厅之间（两者从文件上分不出来），否则在附加包与材质包之间。
 4. **留在原位置登记**：不复制、不移动文件，只在项目根目录写入 `.mcwb/workbench.json`（确认步明确列出这一处写入），索引记录绝对路径，项目标记为外部项目。目录中已有工作台标记时沿用它的 ID（这个 ID 已登记过时换新 ID）。同一个文件夹不能重复登记。
@@ -152,7 +152,7 @@ flowchart LR
 
 新建对话框中的入口名为“文件导入 · 支持 .mcaddon / .mcworld / .zip 等压缩格式”。
 
-1. 经系统对话框选择文件，解压到 `tmp/archive-*`。只有一个顶层目录时以它为内容目录；内容目录中的 `.mcpack` / `.mcworld` 再各解压一层。
+1. 经系统对话框选择文件，解压到 `tmp/archive-*`。使用 `resolveContentRoot` 剥离无意义纯外层包装壳或唯一顶层世界目录，但**绝不剥离单包目录本身**（忠实保留原包文件夹名与目录结构）；内容目录及子目录中的 `.mcpack` / `.mcworld` / `.mctemplate` 按受控深度展开后交由 `loadBedrockProject` 识别。
 2. 按导入文件夹的规则识别。确认步选择类型（同 §5.2）、填写名称与是否初始化仓库，确认后整体移入 `projects/`，写入标记（`createdWith.method` 为 `archive`）并登记。压缩包里已有工作台标记时沿用其内容与 ID（ID 冲突见 §5.7），清空绑定。
 3. 解压（`main/infra/zip-archive.ts`）只支持存储与 deflate，并有以下限制：
    - 拒绝加密、zip64、绝对路径与 `..` 路径；
@@ -181,7 +181,7 @@ flowchart LR
 1. 两种来源：
    - **从 GitHub 选择**：GitHub 已登录时为默认，列出可访问的仓库，包括自己的、协作的与所属组织的，按更新时间排序，最多 300 个（`github:repos`）。
    - **输入地址**：只接受 https 地址。
-2. 克隆到 `tmp/`，之后按导入文件夹识别；没有找到基岩版项目时删除克隆结果并说明原因。识别成功后移入 `projects/`（仓库里已有工作台标记时沿用其内容与 ID）。
+2. 克隆到 `tmp/`，经 `loadBedrockProject` 识别（兼容包含 `work.mcscfg` 的基岩版仓库）；没有找到可识别的基岩版项目时删除克隆结果并说明原因。识别成功后忠实移入 `projects/`（仓库里已有工作台标记时沿用其内容与 ID）。
 3. 私有仓库使用 GitHub 令牌，只在本次克隆命令中经环境变量提供，不写入仓库配置与凭据管理器（ADR-0015）。
 4. **进度与取消**：
    - 以 `git clone --progress` 运行，逐行读取输出，把阶段与百分比经事件 `projects:clone-progress` 推给向导。阶段包括统计、压缩、接收、处理差异、检出。

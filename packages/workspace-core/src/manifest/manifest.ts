@@ -71,6 +71,30 @@ export function readManifest(text: string): Manifest | null {
   }
 }
 
+/** 区分基岩版 manifest 与目录里的其他 manifest.json（例如 Web/构建产物清单）。 */
+export type ManifestClassification =
+  | { readonly kind: 'bedrock'; readonly manifest: Manifest }
+  | { readonly kind: 'other' }
+  | { readonly kind: 'invalid' }
+
+/** 判定一份 manifest.json 是否为基岩版包清单（含 header 与模块 type，或正整数 format_version 与 uuid）；其余普通 JSON 归为 other。 */
+export function classifyManifest(text: string): ManifestClassification {
+  const root = asObject(parseJsonc(text))
+  if (!root) return { kind: 'invalid' }
+  const rawHeader = asObject(root['header'])
+  if (!rawHeader) return { kind: 'other' }
+  const manifest = readManifest(text)
+  if (!manifest) return { kind: 'invalid' }
+  const hasTypedModule = manifest.modules.some((m) => m.type.trim().length > 0)
+  const hasVersionAndUuid =
+    manifest.formatVersion !== null &&
+    Number.isInteger(manifest.formatVersion) &&
+    manifest.formatVersion > 0 &&
+    manifest.header.uuid.length > 0
+  if (!hasTypedModule && !hasVersionAndUuid) return { kind: 'other' }
+  return { kind: 'bedrock', manifest }
+}
+
 /** 按 modules[].type 判断包的类型，不看目录名。 */
 export function packKind(manifest: Manifest): ManifestPackKind {
   const kinds = new Set(manifest.modules.map((m) => KIND_BY_MODULE.get(m.type.toLowerCase())))

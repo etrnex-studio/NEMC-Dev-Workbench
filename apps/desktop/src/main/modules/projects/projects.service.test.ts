@@ -236,6 +236,145 @@ describe('项目：压缩包导入与从平台组件创建', () => {
       value: { componentIds: ['100000000108'], bindingCount: 1, appearance: { cover: 'image' } }
     })
   })
+
+  it('单包压缩包保留原包文件夹名不铺平，嵌套 .mcpack 带内层目录也能完整识别多包', async () => {
+    const singleZip = join(await temp('nw-src-'), 'single.zip')
+    await writeFile(
+      singleZip,
+      makeZip([
+        { name: 'custom_rp/manifest.json', data: rp('11111111-1111-4111-8111-111111111111') },
+        { name: 'custom_rp/textures/a.png', data: 'png' }
+      ])
+    )
+    const { service } = await setup(undefined, { chooseFile: async () => ok(singleZip) })
+    const singlePlan = await service.planArchive(null)
+    expect(singlePlan).toMatchObject({
+      kind: 'ok',
+      value: { type: 'texture', hasWorld: false }
+    })
+    if (!isOk(singlePlan)) return
+    expect(singlePlan.value.packs.map((p) => p.path)).toEqual(['custom_rp'])
+    const singleCard = await service.importArchive({
+      planId: singlePlan.value.planId,
+      name: '单资源包',
+      initGit: false,
+      type: null
+    })
+    if (!isOk(singleCard)) throw new Error(singleCard.message)
+    expect(await exists(join(singleCard.value.path, 'custom_rp', 'manifest.json'))).toBe(true)
+
+    const nestedAddon = join(await temp('nw-src-'), 'multi.mcaddon')
+    const wrappedPack = makeZip([
+      { name: 'inner_rp/manifest.json', data: rp('22222222-2222-4222-8222-222222222222') }
+    ])
+    await writeFile(
+      nestedAddon,
+      makeZip([
+        { name: 'README.md', data: '# Multi' },
+        { name: 'packs/core_bp/manifest.json', data: bp('33333333-3333-4333-8333-333333333334') },
+        { name: 'packs/res_bundle.mcpack', data: wrappedPack }
+      ])
+    )
+    const multi = await setup(undefined, { chooseFile: async () => ok(nestedAddon) })
+    const multiPlan = await multi.service.planArchive(null)
+    expect(multiPlan).toMatchObject({ kind: 'ok', value: { type: 'addon' } })
+    if (!isOk(multiPlan)) return
+    expect(multiPlan.value.packs.map((p) => p.path).sort()).toEqual([
+      'packs/core_bp',
+      'packs/res_bundle/inner_rp'
+    ])
+  })
+
+  it('标准单世界存档包导入保留世界与多包结构；登记已有文件夹直接支持 MC Studio 多包作品目录', async () => {
+    const worldZip = join(await temp('nw-src-'), 'lobby.zip')
+    await writeFile(
+      worldZip,
+      makeZip([
+        { name: 'world/level.dat', data: 'lvl' },
+        { name: 'world/db/CURRENT', data: 'db' },
+        { name: 'world/levelname.txt', data: '示例联机大厅' },
+        {
+          name: 'world/behavior_packs/bp_main/manifest.json',
+          data: bp('77777777-7777-4777-8777-777777777771')
+        },
+        {
+          name: 'world/behavior_packs/bp_extra/manifest.json',
+          data: bp('77777777-7777-4777-8777-777777777772')
+        },
+        {
+          name: 'world/resource_packs/rp_main/manifest.json',
+          data: rp('77777777-7777-4777-8777-777777777773')
+        }
+      ])
+    )
+    const { service } = await setup(undefined, { chooseFile: async () => ok(worldZip) })
+    const plan = await service.planArchive(null)
+    expect(plan).toMatchObject({
+      kind: 'ok',
+      value: { type: 'map', hasWorld: true, worldName: '示例联机大厅' }
+    })
+    if (!isOk(plan)) return
+    expect(plan.value.packs).toHaveLength(3)
+    const card = await service.importArchive({
+      planId: plan.value.planId,
+      name: '示例大厅',
+      initGit: false,
+      type: 'lobby'
+    })
+    if (!isOk(card)) throw new Error(card.message)
+    const marker = JSON.parse(
+      await readFile(join(card.value.path, '.mcwb', 'workbench.json'), 'utf8')
+    ) as { type: string; world?: string; packs: { path: string }[] }
+    expect(marker.type).toBe('lobby')
+    expect(marker.world).toBeUndefined()
+    expect(marker.packs.map((p) => p.path).sort()).toEqual([
+      'behavior_packs/bp_extra',
+      'behavior_packs/bp_main',
+      'resource_packs/rp_main'
+    ])
+
+    // 登记已有文件夹直接支持含 work.mcscfg 的 MC Studio 多包作品目录
+    const mcsDir = await temp('nw-ext-mcs-')
+    await mkdir(join(mcsDir, 'bp_main'), { recursive: true })
+    await mkdir(join(mcsDir, 'bp_extra'), { recursive: true })
+    await mkdir(join(mcsDir, 'rp_main'), { recursive: true })
+    await writeFile(
+      join(mcsDir, 'work.mcscfg'),
+      JSON.stringify({ UID: 'uid-999', Name: '示例多包', Type: 7, Language: 0 })
+    )
+    await writeFile(
+      join(mcsDir, 'bp_main', 'manifest.json'),
+      bp('88888888-8888-4888-8888-888888888881')
+    )
+    await writeFile(
+      join(mcsDir, 'bp_extra', 'manifest.json'),
+      bp('88888888-8888-4888-8888-888888888882')
+    )
+    await writeFile(
+      join(mcsDir, 'rp_main', 'manifest.json'),
+      rp('88888888-8888-4888-8888-888888888883')
+    )
+    const reg = await setup(() => ok(mcsDir))
+    const regPlan = await reg.service.planRegister()
+    expect(regPlan).toMatchObject({
+      kind: 'ok',
+      value: { name: '示例多包', type: 'addon', hasWorld: false }
+    })
+    if (!isOk(regPlan)) return
+    expect(regPlan.value.packs).toHaveLength(3)
+    const regCard = await reg.service.register({
+      planId: regPlan.value.planId,
+      name: regPlan.value.name,
+      initGit: false,
+      type: regPlan.value.type
+    })
+    if (!isOk(regCard)) throw new Error(regCard.message)
+    const regMarker = JSON.parse(
+      await readFile(join(mcsDir, '.mcwb', 'workbench.json'), 'utf8')
+    ) as { createdWith: { method: string; source?: string }; packs: { path: string }[] }
+    expect(regMarker.createdWith).toMatchObject({ method: 'mcstudio', source: 'mcstudio:uid-999' })
+    expect(regMarker.packs).toHaveLength(3)
+  })
 })
 
 describe('项目：删除与开发测试占用保护', () => {

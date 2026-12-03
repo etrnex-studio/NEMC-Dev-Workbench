@@ -6,8 +6,6 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
-  createNodeFileSystem,
-  findWorld,
   packFiles,
   planPackLists,
   readManifest,
@@ -43,15 +41,7 @@ const ready = (project: LoadedProject): Result<WorkbenchFile> =>
     ? ok(project.workbench)
     : fail('invalid', '项目标记不可用', { code: 'project_broken' })
 
-const join2 = (base: string, path: string): string => (base === '.' ? path : `${base}/${path}`)
-
-/** 列表文件与新包的位置：世界类项目为世界目录（还没有世界时为项目根），其他为项目根。 */
-async function baseOf(project: LoadedProject, file: WorkbenchFile): Promise<string> {
-  if (!isWorldType(file.type)) return '.'
-  return (await findWorld(project.dir, createNodeFileSystem())) ?? '.'
-}
-
-/** 按 .mcwb 的包更新两个列表文件；dropped 为刚移除的包的 uuid。 */
+/** 按 .mcwb 的包更新根目录的两个列表文件；dropped 为刚移除的包的 uuid。 */
 export async function syncLists(
   project: LoadedProject,
   packs: readonly WorkbenchPack[],
@@ -59,8 +49,7 @@ export async function syncLists(
 ): Promise<Result<null>> {
   const file = ready(project)
   if (!isOk(file)) return file
-  const listDir = await baseOf(project, file.value)
-  const done = await syncPackLists({ dir: project.dir, listDir, packs, dropped })
+  const done = await syncPackLists({ dir: project.dir, listDir: '.', packs, dropped })
   return isOk(done) ? ok(null) : done
 }
 
@@ -70,10 +59,14 @@ export async function planLists(
   file: WorkbenchFile,
   change: { renamed: ReadonlyMap<string, string>; pending: ReadonlyMap<string, string> }
 ): Promise<Result<(PackListWrite & { rel: string })[]>> {
-  const listDir = await baseOf(project, file)
-  const planned = await planPackLists({ dir: project.dir, listDir, packs: file.packs, ...change })
+  const planned = await planPackLists({
+    dir: project.dir,
+    listDir: '.',
+    packs: file.packs,
+    ...change
+  })
   if (!isOk(planned)) return planned
-  return ok(planned.value.map((w) => ({ ...w, rel: join2(listDir, w.name) })))
+  return ok(planned.value.map((w) => ({ ...w, rel: w.name })))
 }
 
 /** 在容器（或项目根）里按模板新建一个包，登记到 .mcwb 并更新列表。 */
@@ -89,9 +82,8 @@ export async function addPack(
   if (!PACK_FOLDER.test(input.folder)) {
     return fail('invalid', '文件夹名只能用小写字母、数字与下划线', { code: 'pack_folder_invalid' })
   }
-  const base = await baseOf(project, file.value)
   const world = isWorldType(file.value.type)
-  const dir = world ? join2(base, `${CONTAINERS[input.kind]}/${input.folder}`) : input.folder
+  const dir = world ? `${CONTAINERS[input.kind]}/${input.folder}` : input.folder
   if (await pathExists(join(project.dir, ...dir.split('/')))) {
     return fail('invalid', '这个文件夹已经存在', { code: 'pack_exists', params: { path: dir } })
   }

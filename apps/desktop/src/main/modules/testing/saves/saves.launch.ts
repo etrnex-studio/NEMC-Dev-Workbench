@@ -89,7 +89,7 @@ interface Collected {
   readonly worldSource: string | null
 }
 
-/** 主项目与一起装载的项目的包目录；主项目是地图（根目录有 level.dat）时由地图源目录处理它的包。 */
+/** 主项目与一起装载的项目的包目录；主项目是世界类项目（根目录有 level.dat）时由地图源目录处理它的包。 */
 async function collect(ctx: LaunchCtx, ids: readonly string[]): Promise<Result<Collected>> {
   const projects: ProjectPacksPort[] = []
   for (const id of ids) {
@@ -99,7 +99,11 @@ async function collect(ctx: LaunchCtx, ids: readonly string[]): Promise<Result<C
   }
   const [main, ...rest] = projects
   if (!main) return fail('invalid', '找不到项目', { code: 'unknown_project' })
-  const worldSource = (await pathExists(join(main.dir, 'level.dat'))) ? main.dir : null
+  const worldSource =
+    main.world === '.' ||
+    (main.world === undefined && (await pathExists(join(main.dir, 'level.dat'))))
+      ? main.dir
+      : null
   const dirsOf = (p: ProjectPacksPort) => p.packs.map((pack) => join(p.dir, pack.path))
   const packDirs = [...(worldSource ? [] : dirsOf(main)), ...rest.flatMap(dirsOf)]
   if (!packDirs.length && !worldSource) {

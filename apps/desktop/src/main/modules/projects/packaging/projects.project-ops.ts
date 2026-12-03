@@ -1,5 +1,6 @@
 /** 项目的外观、前置关系、导出与推送相关的服务操作；都以项目 ID 指定，成功后返回最新的详情。 */
 import { fail, isOk, ok, type Result } from '@workbench/shared'
+import type { ProjectUploadPlan } from '@workbench/workspace-core'
 import type {
   AppearanceChange,
   ExportFormat,
@@ -12,13 +13,7 @@ import { changeAppearance } from '../info/projects.appearance'
 import type { Core } from '../projects.core'
 import { rescanPacks, updateInfo, updatePacks } from '../info/projects.info'
 import type { IndexAccess } from '../projects.index'
-import {
-  exportProject,
-  manifestsOf,
-  packageForPush,
-  packageForReview,
-  type ReviewPackageInfo
-} from './projects.package'
+import { exportProject, manifestsOf, packageForPush, prepareReviewPlan } from './projects.package'
 import { ownedBy } from './projects.owner'
 import { setBindingUuids, setUuidPerComponent } from './projects.platform'
 import { prerequisiteClosure, projectRelations } from '../relations/projects.relations'
@@ -46,12 +41,8 @@ export interface ProjectOps {
     id: string,
     componentId: string | null
   ): Promise<Result<{ file: string; fileName: string; planId: string | null }>>
-  /** 不经 IPC：模拟审查按推送的方式打包到 target（不改写 UUID）。 */
-  packageForReview(
-    id: string,
-    target: string,
-    signal?: AbortSignal
-  ): Promise<Result<ReviewPackageInfo>>
+  /** 不经 IPC：模拟审查生成与上传包同源的上传布局投影（不改写 UUID）。 */
+  prepareReviewPlan(id: string, signal?: AbortSignal): Promise<Result<ProjectUploadPlan>>
 }
 
 /** 项目与它的前置关系（全部项目的关系图）。 */
@@ -119,7 +110,7 @@ function checkBindingOwner(
   return fail('invalid', '这个组件不属于当前账号', { code: 'binding_not_mine' })
 }
 
-type PackageOps = 'exportProject' | 'platformDraft' | 'packageForPush' | 'packageForReview'
+type PackageOps = 'exportProject' | 'platformDraft' | 'packageForPush' | 'prepareReviewPlan'
 
 function packageOps(core: Core): Pick<ProjectOps, PackageOps> {
   return {
@@ -166,10 +157,10 @@ function packageOps(core: Core): Pick<ProjectOps, PackageOps> {
           return ok({ ...rest, planId: plan ? core.pushPlans.put(plan, platformKey) : null })
         })
       ),
-    packageForReview: (id, target, signal) =>
+    prepareReviewPlan: (id, signal) =>
       core.withIndex(async (index) => {
         const project = await core.usable(index, id)
-        return isOk(project) ? packageForReview(project.value, target, signal) : project
+        return isOk(project) ? prepareReviewPlan(project.value, signal) : project
       })
   }
 }

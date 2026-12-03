@@ -231,6 +231,7 @@ export default {
       repoFiles: '仓库中的文件',
       packLists: '包列表',
       db: '世界数据（空）',
+      worldData: '世界数据',
       level: '世界设置'
     }
   },

@@ -133,6 +133,9 @@ function registerSummary(m: RegisterModel, t: Translate): Summary {
       row(t, 'method', t('projects.create.methods.register.title')),
       row(t, 'name', m.name.trim()),
       row(t, 'type', t(typeKey(m.type ?? plan.type))),
+      ...(plan.hasWorld
+        ? [row(t, 'world', plan.worldName || t('projects.create.register.world'))]
+        : []),
       monoRow(t, 'location', plan.path),
       row(t, 'git', t(`projects.create.confirm.${git}`))
     ],
@@ -159,6 +162,14 @@ function cloneSummary(url: string, t: Translate): Summary {
   }
 }
 
+function importedWorldNodes(hasWorld: boolean, t: Translate): TreeNode[] {
+  if (!hasWorld) return []
+  return [
+    { name: 'db/', note: t('projects.create.tree.worldData') },
+    { name: 'level.dat', note: t('projects.create.tree.level') }
+  ]
+}
+
 function archiveSummary(m: ArchiveModel, platform: boolean, t: Translate): Summary {
   const plan = m.plan
   if (!plan) return EMPTY
@@ -166,7 +177,8 @@ function archiveSummary(m: ArchiveModel, platform: boolean, t: Translate): Summa
   const nodes: TreeNode[] = [
     ...(m.initGit ? [{ name: '.git/', note: t('projects.create.tree.repo') }] : []),
     markerNode(t('projects.create.tree.marker'), platform),
-    ...plan.packs.map((p) => packNode(`${p.path === '.' ? p.name : p.path}/`))
+    ...importedWorldNodes(plan.hasWorld, t),
+    ...plan.packs.map((p) => packNode(`${p.path === '.' ? p.name || '.' : p.path}/`))
   ]
   return {
     rows: [
@@ -175,6 +187,9 @@ function archiveSummary(m: ArchiveModel, platform: boolean, t: Translate): Summa
       monoRow(t, 'file', plan.fileName),
       row(t, 'name', m.name.trim()),
       row(t, 'type', t(typeKey(m.type ?? plan.type))),
+      ...(plan.hasWorld
+        ? [row(t, 'world', plan.worldName || t('projects.create.register.world'))]
+        : []),
       row(t, 'location', t('projects.create.confirm.inLibrary')),
       row(t, 'git', t(`projects.create.confirm.${m.initGit ? 'gitInit' : 'gitNone'}`))
     ],

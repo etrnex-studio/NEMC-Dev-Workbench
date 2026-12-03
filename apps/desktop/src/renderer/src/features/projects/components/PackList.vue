@@ -17,6 +17,7 @@ const { t } = useI18n()
       </NTag>
       <span class="pack__main">
         <span class="pack__name" :title="pack.name">{{ pack.name }}</span>
+        <span class="pack__path" :title="pack.path">{{ pack.path }}</span>
         <span class="pack__uuid">{{ pack.uuid }}</span>
       </span>
       <span class="pack__side">
@@ -58,11 +59,17 @@ const { t } = useI18n()
   text-overflow: ellipsis;
 }
 
+.pack__path,
 .pack__uuid,
 .pack__version {
   font-family: var(--nw-mono);
   font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
+}
+
+.pack__path {
+  color: var(--nw-text-2);
+  overflow-wrap: anywhere;
 }
 
 .pack__uuid {

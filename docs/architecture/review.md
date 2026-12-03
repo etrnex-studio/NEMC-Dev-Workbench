@@ -1,8 +1,8 @@
 # 模拟审查
 
-> 状态：生效 · 更新：2026-11-27
+> 状态：生效 · 更新：2026-12-03
 
-模拟审查在本地按推断的机审流程检查**推送时会上传的包**：先用与推送相同的方式打出上传包，再解开逐阶段检查，最后用用户自己的 Python 2.7 检查脚本。它是 [ADR-0012](../project/decisions/0012-client-scope-and-copy.md) 的例外，边界见 [ADR-0025](../project/decisions/0025-machine-review-simulation.md)：规则集中在一个随应用发布的数据文件里，每条都有出处；结果只说明本地检查发现了什么，不代表能通过机审。
+模拟审查在本地按推断的机审流程检查**推送时会上传的包**：直接基于与推送打包共用的上传视图投影（`planProjectUpload`）在内存中构造上传树并逐阶段检查，仅在需要运行 Python 2.7 检查时按需物化 `.py` 脚本。它是 [ADR-0012](../project/decisions/0012-client-scope-and-copy.md) 的例外，边界见 [ADR-0025](../project/decisions/0025-machine-review-simulation.md)：规则集中在一个随应用发布的数据文件里，每条都有出处；结果只说明本地检查发现了什么，不代表能通过机审。
 
 证据等级按[文档规范 §4](../conventions/documentation.md#4-平台事实的证据等级)：**A** 为机审的实际返回，**B** 为官方公开页面的原文，**C** 为推断。
 
@@ -12,34 +12,33 @@
 sequenceDiagram
   participant UI as 项目详情 · 审查
   participant RV as main/modules/review
-  participant PK as projects（打包端口）
+  participant PK as projects（上传视图端口）
   participant WC as workspace-core/review
   participant PY as Python 2.7（启动脚本）
   UI->>RV: review:start（项目 ID）
-  RV->>PK: 打包到 <资源库>/tmp/review-<随机>/package.zip
-  RV->>RV: 解压到 unpacked/（越界路径与额度限制）
+  RV->>PK: 生成上传视图 planProjectUpload（同打包布局与额度）
   RV->>WC: archive → packs → structure → manifest → json → content，python 中不需要 Python 的部分
-  RV->>PY: 隔离运行启动脚本（语法、名字、导入、pylint）
+  RV->>PY: 按需物化 .py 到 tmp/review-<随机>/scripts/，隔离运行启动脚本
   RV-->>UI: review:progress（阶段、比例、当前文件）
-  RV->>RV: 映射回项目路径，保存 review/<项目 ID>/last.json，删除临时目录
+  RV->>RV: 经 plan.projectPathOf 映射回项目路径，保存 review/<项目 ID>/last.json，清理临时目录
   RV-->>UI: 结果
 ```
 
-- **审查的是包**：打包与推送相同（`buildPackage`，upload 布局），但不改写 UUID、不改动项目标记。zip 本身的问题与平台看到的目录结构只有在包上才看得到。
+- **审查的是上传视图**：与推送打包共用 `planProjectUpload`（相同的目录结构、排除规则、世界包列表 `"type": "Addon"` 兜底与条目/体积上限 `PACKAGE_LIMITS`），但不写 zip、不改写 UUID、不改动项目文件，仅在运行 Python 阶段时将待检 `.py` 脚本物化到临时目录。
 - **全部阶段都跑完**：每个阶段都报告全部发现；`firstFailing` 标出第一个有错误的阶段（机审每次只返回一个错误码，平台可能在这里停止，C）。
-- **同一时间只运行一个**（`review_busy`），可以取消（`review_cancelled`，打包与解压时在条目之间停下）；完成、取消或失败都删除临时目录，删除失败只记日志、不影响结果；应用启动时清理上次中断留下的 `tmp/review-*` 与系统临时目录的 `nw-review-*`，退出时结束运行中的审查。
-- 解压上传包的额度与打包的上限相同（整个项目 6 万个条目、2 GB，`PACKAGE_LIMITS`）：能推送的项目也能审查。
+- **同一时间只运行一个**（`review_busy`），可以取消（`review_cancelled`，收集视图与物化脚本时在条目之间停下）；完成、取消或失败都删除临时目录，删除失败只记日志、不影响结果；应用启动时清理上次中断留下的 `tmp/review-*` 与系统临时目录的 `nw-review-*`，退出时结束运行中的审查。
+- 额度上限与打包一致（整个项目 6 万个条目、2 GB，`PACKAGE_LIMITS`）：能推送的项目也能审查。
 - 不提供根目录条目的选择与修复动作，审查的就是推送会上传的包；不模拟平台侧的检查（核价、加密、版本比较、性能检测、UUID 冲突）。
 
 ## 2. 模块边界
 
-| 位置                                                                  | 职责                                                                                                                                                                          |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/desktop/src/shared/dto/review.ts`、`shared/ipc/areas/review.ts` | 结果、进度与状态的类型；`review:*` 通道与 `review:progress` 事件                                                                                                              |
-| `packages/workspace-core/src/review/`                                 | 纯逻辑：规则表与出处（`rules.ts`）、各阶段检查（`stages/`）、包的识别与路径映射（`layout.ts`）、白名单与差异表、启动脚本的配置与输出、输出转成结果（`python/`）               |
-| `apps/desktop/src/main/modules/review/`                               | 编排：经端口打包、解压、调用 workspace-core、运行启动脚本（隔离、超时、取消、进度）、上次结果、IPC。项目的打包、资源库的 `tmp/`、存储根目录与 Python 环境都由组合根以端口注入 |
-| `apps/desktop/resources/review/review_launcher.py`                    | 随应用发布的 Python 2.7 启动脚本：通用执行器，规则数据全部来自配置；打包后位于 `app.asar.unpacked`                                                                            |
-| `renderer/src/features/projects/components/detail/review/`            | 项目详情的“审查”标签页：运行卡片与结果                                                                                                                                        |
+| 位置                                                                  | 职责                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/desktop/src/shared/dto/review.ts`、`shared/ipc/areas/review.ts` | 结果、进度与状态的类型；`review:*` 通道与 `review:progress` 事件                                                                                                                                                         |
+| `packages/workspace-core/src/review/`                                 | 纯逻辑：规则表与出处（`rules.ts`）、各阶段检查（`stages/`）、包的识别与路径映射（`layout.ts`）、白名单与差异表、启动脚本的配置与输出、输出转成结果（`python/`）                                                          |
+| `apps/desktop/src/main/modules/review/`                               | 编排：经端口获取上传视图（`ProjectUploadPlan`）、调用 workspace-core、按需物化脚本并运行启动脚本（隔离、超时、取消、进度）、上次结果、IPC。项目的上传视图、资源库的 `tmp/`、存储根目录与 Python 环境都由组合根以端口注入 |
+| `apps/desktop/resources/review/review_launcher.py`                    | 随应用发布的 Python 2.7 启动脚本：通用执行器，规则数据全部来自配置；打包后位于 `app.asar.unpacked`                                                                                                                       |
+| `renderer/src/features/projects/components/detail/review/`            | 项目详情的“审查”标签页：运行卡片与结果                                                                                                                                                                                   |
 
 ## 3. 等级
 

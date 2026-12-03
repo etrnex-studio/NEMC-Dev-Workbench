@@ -1,7 +1,6 @@
 /** 组合根的本地资源部分：Git 与 GitHub、资源库、项目、开发包、开发测试、模拟审查与存储；模块之间只经这里的端口协作。 */
 import { join } from 'node:path'
 import { mapOk, type Result } from '@workbench/shared'
-import { PACKAGE_LIMITS } from '@workbench/workspace-core'
 import { app, session } from 'electron'
 import { createDevTestModules } from './bootstrap-devtest'
 import { TOOLKITS_DIR } from './bootstrap-toolkits'
@@ -18,7 +17,6 @@ import type { SecretStore } from './infra/secret-store'
 import { openPath, trashPath } from './infra/shell-paths'
 import type { VsCodeLauncher } from './infra/vscode-launcher'
 import { createWebApi } from './infra/web-api'
-import { extractZip, zipBudget } from './infra/zip-archive'
 import type { Publish } from './ipc/events'
 import { lateBound } from './late-bound'
 import { createDevPacksModule } from './modules/devpacks'
@@ -179,14 +177,12 @@ function createReview(
 ) {
   return createReviewModule({
     projects: {
-      packageForReview: (id, target, signal) => input.projects.packageForReview(id, target, signal),
+      prepareReviewPlan: (id, signal) => input.projects.prepareReviewPlan(id, signal),
       dirOf: async (id) => mapOk(await input.projects.packsOf(id), (v) => v.dir)
     },
     tmpRoot: input.tmpRoot,
     storageRoot: input.storageRoot,
     python: input.python,
-    // 与打包相同的上限：能推送的项目也能审查
-    extract: (zip, dest, signal) => extractZip(zip, dest, zipBudget(PACKAGE_LIMITS, signal)),
     launcher: REVIEW_LAUNCHER,
     publish: (progress) => p.publish('review:progress', progress),
     openInEditor: p.editor.goto,
