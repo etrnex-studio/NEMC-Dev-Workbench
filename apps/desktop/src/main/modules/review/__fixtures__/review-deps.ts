@@ -2,9 +2,10 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { vi } from 'vitest'
 import { ok } from '@workbench/shared'
+import { type ProjectUploadPlan } from '@workbench/workspace-core'
 import type { PythonEnvStatus } from '../../../../shared/dto/python-env'
 import type { ProcessResult } from '../../../infra/process-runner'
-import type { ReviewDeps, ReviewPackage } from '../review.ports'
+import type { ReviewDeps } from '../review.ports'
 
 export type RunIsolated = ReviewDeps['python']['runIsolated']
 
@@ -67,32 +68,51 @@ const ADDON_FILES: Readonly<Record<string, string>> = {
   'resource_pack/textures/': ''
 }
 
-const ADDON_CONTENT: ReviewPackage = {
-  type: 'addon',
-  packs: [
-    { path: 'behavior_pack', kind: 'behavior' },
-    { path: 'resource_pack', kind: 'resource' }
-  ],
-  world: null,
-  files: 3,
-  bytes: 100
-}
+const PACK_ROOTS = ['behavior_pack', 'resource_pack']
 
-async function writeFiles(dest: string, files: Readonly<Record<string, string>>): Promise<void> {
-  for (const [path, content] of Object.entries(files)) {
-    const target = join(dest, ...path.split('/'))
-    if (path.endsWith('/')) await mkdir(target, { recursive: true })
-    else {
-      await mkdir(dirname(target), { recursive: true })
-      await writeFile(target, content)
+function buildMemoryPlan(files: Readonly<Record<string, string>>): ProjectUploadPlan {
+  const dirs = new Set<string>()
+  const fileMap = new Map<string, Uint8Array>()
+  for (const [raw, content] of Object.entries(files)) {
+    const clean = raw.endsWith('/') ? raw.slice(0, -1) : raw
+    const parts = clean.split('/')
+    for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'))
+    if (raw.endsWith('/')) dirs.add(clean)
+    else fileMap.set(clean, Buffer.from(content, 'utf8'))
+  }
+  const treeEntries = [
+    ...[...dirs].map((path) => ({ path, dir: true, size: 0 })),
+    ...[...fileMap.entries()].map(([path, buf]) => ({ path, dir: false, size: buf.length }))
+  ].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  const bytes = [...fileMap.values()].reduce((sum, b) => sum + b.length, 0)
+  return {
+    type: 'addon',
+    layout: 'upload',
+    entries: [],
+    files: fileMap.size,
+    bytes,
+    projectPathOf: (path) =>
+      PACK_ROOTS.some((r) => path === r || path.startsWith(`${r}/`)) ? path : null,
+    toPackageTree: () => ({
+      entries: treeEntries,
+      read: async (path, maxBytes) => {
+        const buf = fileMap.get(path)
+        return buf ? buf.subarray(0, maxBytes) : null
+      }
+    }),
+    async materializeFiles(dest, uploadPaths) {
+      for (const path of uploadPaths) {
+        const buf = fileMap.get(path)
+        if (!buf) continue
+        const target = join(dest, ...path.split('/'))
+        await mkdir(dirname(target), { recursive: true })
+        await writeFile(target, buf)
+      }
     }
   }
 }
 
-/**
- * 假的依赖：打包时写一个空文件，“解压”时直接写出 files 中的包内容；Python 环境按 status。
- * 推送的上传包在 packageGate 解决之后才完成，用来测试运行中的状态。
- */
+/** 假的依赖：直接提供内存中的上传布局投影；packageGate 解决后才完成，用来测试运行中状态与取消。 */
 export function reviewDeps(
   root: string,
   o: {
@@ -105,10 +125,9 @@ export function reviewDeps(
 ) {
   const deps: ReviewDeps = {
     projects: {
-      packageForReview: vi.fn(async (_id: string, target: string) => {
+      prepareReviewPlan: vi.fn(async () => {
         await o.packageGate
-        await writeFile(target, '')
-        return ok(ADDON_CONTENT)
+        return ok(buildMemoryPlan(o.files ?? ADDON_FILES))
       }),
       dirOf: vi.fn(async () => ok(join(root, 'project')))
     },
@@ -118,10 +137,6 @@ export function reviewDeps(
       status: async () => o.status ?? pythonStatus({ state: 'missing', path: null }),
       runIsolated: o.run ?? vi.fn<RunIsolated>(async () => processResult(1))
     },
-    extract: vi.fn(async (_zip: string, dest: string) => {
-      await writeFiles(dest, o.files ?? ADDON_FILES)
-      return ok(1)
-    }),
     launcher: 'review_launcher.py',
     publish: vi.fn(),
     openInEditor: vi.fn(async () => ok(null)),

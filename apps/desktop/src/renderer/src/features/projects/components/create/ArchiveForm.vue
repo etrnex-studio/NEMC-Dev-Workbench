@@ -59,13 +59,21 @@ const planning = wizard.archivePlanning
           <span class="archive__label">{{ t('projects.create.confirm.file') }}</span>
           <span class="mono">{{ model.plan.fileName }}</span>
           <NTag size="small" :bordered="false" type="info">{{ t(typeKey(model.plan.type)) }}</NTag>
+          <NTag v-if="model.plan.hasWorld" size="small" :bordered="false">
+            {{
+              model.plan.worldName
+                ? `${t('projects.create.register.world')} · ${model.plan.worldName}`
+                : t('projects.create.register.world')
+            }}
+          </NTag>
         </div>
         <div v-if="model.component" class="archive__row">
           <span class="archive__label">{{ t('projects.create.confirm.component') }}</span>
           <span>{{ model.component.name }}</span>
           <span class="mono muted">{{ model.component.id }}</span>
         </div>
-        <PackList :packs="model.plan.packs" />
+        <PackList v-if="model.plan.packs.length" :packs="model.plan.packs" />
+        <span v-else class="muted">{{ t('projects.create.register.noPacks') }}</span>
         <NAlert v-for="w in model.plan.warnings" :key="w" type="warning" :show-icon="false">
           {{ w }}
         </NAlert>
@@ -138,6 +146,7 @@ const planning = wizard.archivePlanning
 
 .archive__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--nw-sp-2);
   min-width: 0;

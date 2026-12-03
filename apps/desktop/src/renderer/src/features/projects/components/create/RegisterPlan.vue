@@ -44,7 +44,11 @@ const { register: model, planning, choosePlan, gitAvailable } = useWizard()
               t(typeKey(model.plan.type))
             }}</NTag>
             <NTag v-if="model.plan.hasWorld" size="small" :bordered="false">
-              {{ t('projects.create.register.world') }}
+              {{
+                model.plan.worldName
+                  ? `${t('projects.create.register.world')} · ${model.plan.worldName}`
+                  : t('projects.create.register.world')
+              }}
             </NTag>
           </span>
         </NDescriptionsItem>

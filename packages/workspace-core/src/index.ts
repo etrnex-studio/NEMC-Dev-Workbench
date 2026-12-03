@@ -1,8 +1,9 @@
 /** @workbench/workspace-core：本地模组工程能力，职责与边界见 docs/architecture/source-layout.md §4.3。 */
 export { parseJsonc } from './manifest/jsonc'
-export { packKind, readManifest } from './manifest/manifest'
+export { classifyManifest, packKind, readManifest } from './manifest/manifest'
 export type {
   Manifest,
+  ManifestClassification,
   ManifestDependency,
   ManifestHeader,
   ManifestModule,
@@ -13,6 +14,8 @@ export { editDependencies, renameDependency } from './manifest/edit-dependencies
 export { editHeader, type HeaderChange } from './manifest/edit-header'
 export { editPackUuids, type PackUuidRewrite } from './manifest/edit-uuids'
 export { buildPackage, PACKAGE_LIMITS } from './packaging/package'
+export { planProjectUpload } from './packaging/upload-plan'
+export type { ProjectUploadPlan, UploadEntry, UploadPlanInput } from './packaging/upload-plan'
 export { collectTree, isPackageSkipped } from './packaging/collect'
 export {
   createLevelDat,
@@ -60,8 +63,28 @@ export type {
 } from './config/workbench.types'
 export type { DirEntry, FileSystemPort } from './ports'
 export { createNodeFileSystem } from './project/node-file-system'
-export { detectProject, findWorld, scanPacks } from './project/detect'
-export type { DetectedPack, Detection, DetectionKind } from './project/detect'
+export {
+  diagnosticMessages,
+  hasStandardWorld,
+  isIgnoredStructureDir,
+  loadBedrockProject,
+  resolveContentRoot,
+  scanProjectPacks
+} from './project/structure'
+export type {
+  AuthorityHint,
+  BedrockPack,
+  BedrockProject,
+  BedrockWorld,
+  DetectionKind,
+  LoadProjectOptions,
+  PackTypeFolders,
+  ProjectMarkers,
+  StructureDiagnostic,
+  StructureDiagnosticCode,
+  StructureDiagnosticSeverity,
+  TypeAuthority
+} from './project/structure'
 export { checkProject } from './project/check'
 export type { ProjectCheckTarget, ProjectHealth } from './project/check'
 export { safeDirName } from './project/dir-name'
@@ -77,4 +100,8 @@ export type { FilePlan, PlanFilesOptions } from './import/plan-files'
 export { copyPlanned } from './import/copy-planned'
 export type { CopyPlannedOptions } from './import/copy-planned'
 export { workbenchForRegistration, workbenchFromMcStudio } from './import/workbench-builders'
-export type { RegistrationContext, WorkbenchBuildContext } from './import/workbench-builders'
+export type {
+  ProjectSummary,
+  RegistrationContext,
+  WorkbenchBuildContext
+} from './import/workbench-builders'

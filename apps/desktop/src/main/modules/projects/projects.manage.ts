@@ -1,6 +1,6 @@
 import {
   checkProject,
-  detectProject,
+  loadBedrockProject,
   workbenchForRegistration,
   type FileSystemPort
 } from '@workbench/workspace-core'
@@ -91,9 +91,9 @@ export async function repair(
     }))
     return ok(next)
   }
-  const detection = await detectProject(dir, input.fs)
+  const structure = await loadBedrockProject(dir, input.fs)
   // 标记丢失时以登记里记下的类型为准：识别结果分不出联机大厅，没有世界的地图也会被识别成附加包
-  const file = workbenchForRegistration(detection, {
+  const file = workbenchForRegistration(structure, {
     id: entry.value.id,
     name: entry.value.name,
     workbenchVersion: deps.appVersion,

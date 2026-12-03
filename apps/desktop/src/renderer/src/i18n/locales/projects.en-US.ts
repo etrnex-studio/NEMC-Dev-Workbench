@@ -259,6 +259,7 @@ export default {
       repoFiles: 'files in the repository',
       packLists: 'pack lists',
       db: 'world data (empty)',
+      worldData: 'world data',
       level: 'world settings'
     }
   },

@@ -1,6 +1,6 @@
 # 项目模型：项目、绑定与关系
 
-> 状态：生效 · 更新：2026-11-27
+> 状态：生效 · 更新：2026-12-03
 
 本文定义工作台的核心领域对象。界面展示（见 [信息架构](../ui/information-architecture.md)）与本地实现（`packages/workspace-core`、主进程 `modules/projects`）都以此为准。项目的新建、导入与各项操作见[项目管理](project-management.md)。
 
@@ -159,7 +159,7 @@ erDiagram
 
 ### 7.2 世界
 
-- 世界目录是同时有 `level.dat` 与 `db/` 的目录：项目根（模板新建、MC Studio 导出与 `.mcworld` 解压后的结构）或项目根下的 `world/`。不登记在 `.mcwb` 中，每次按目录内容识别。
+- 世界目录即项目根目录（同时有 `level.dat` 与 `db/`，与模板新建、MC Studio 导出及 `.mcworld` 解压后的唯一标准结构一致）；无需在 `.mcwb` 单独记录路径，打包、世界信息编辑与开发测试统一按项目根目录定位（[ADR-0031](../project/decisions/0031-project-structure-and-import.md)）。
 - 世界的来源：
   - 模板新建地图与联机大厅时直接生成世界：`level.dat` 与 `level.dat_old`（字段与默认值取自游戏 1.21.130 写出的文件，名称、游戏模式、难度、世界类型、种子与是否允许作弊按新建表单）、`levelname.txt`、空的 `db/`（放 `.gitkeep`）。
   - 还没有世界的世界类项目在概览或信息中“创建世界”：生成同样的文件，并把项目根的包移进容器。

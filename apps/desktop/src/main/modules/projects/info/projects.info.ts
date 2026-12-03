@@ -9,7 +9,7 @@ import {
   createNodeFileSystem,
   editHeader,
   sameUuids,
-  scanPacks,
+  scanProjectPacks,
   sourceUuidsOf,
   WORKBENCH_LIMITS,
   type HeaderChange,
@@ -73,7 +73,7 @@ export async function updateInfo(
 export async function rescanPacks(project: LoadedProject): Promise<Result<null>> {
   const { workbench } = project
   if (!workbench) return fail('invalid', '项目标记不可用', { code: 'project_broken' })
-  const { packs } = await scanPacks(project.dir, createNodeFileSystem())
+  const { packs } = await scanProjectPacks(project.dir, createNodeFileSystem())
   const found = new Map(packs.map((p) => [p.path, p.kind]))
   const kept = workbench.packs.filter((p) => found.has(p.path))
   const keptPaths = new Set(kept.map((p) => p.path))

@@ -80,18 +80,23 @@ function packView(
   }
 }
 
-/** 识别到、但还没有登记的包（登记与导入的计划）：只有 header 的基本信息。 */
+/** 识别到、但还没有登记的包（登记与导入的计划）：展示 manifest header 的基本信息。 */
 export const detectedPackView = (p: {
   readonly path: string
   readonly kind: ProjectPackView['kind']
   readonly name: string
+  readonly description?: string
   readonly uuid: string
   readonly version: readonly number[]
+  readonly minEngineVersion?: readonly number[]
 }): ProjectPackView => ({
-  ...p,
-  description: '',
+  path: p.path,
+  kind: p.kind,
+  name: p.name,
+  description: p.description ?? '',
+  uuid: p.uuid,
   version: versionText(p.version),
-  minEngine: '',
+  minEngine: p.minEngineVersion?.length ? p.minEngineVersion.join('.') : '',
   dependencies: []
 })
 

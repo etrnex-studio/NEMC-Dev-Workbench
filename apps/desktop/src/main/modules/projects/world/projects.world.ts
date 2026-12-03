@@ -4,7 +4,7 @@
  */
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { createNodeFileSystem, findWorld, parseLevelDat } from '@workbench/workspace-core'
+import { createNodeFileSystem, hasStandardWorld, parseLevelDat } from '@workbench/workspace-core'
 import type { ProjectPackView, WorldInfoView, WorldPackView } from '../../../../shared/dto/projects'
 import { pathExists } from '../../../infra/fs-probe'
 
@@ -68,8 +68,7 @@ export async function worldInfo(
   projectDir: string,
   packs: readonly ProjectPackView[]
 ): Promise<WorldInfoView> {
-  const world = await findWorld(projectDir, createNodeFileSystem())
-  if (world === null) {
+  if (!(await hasStandardWorld(projectDir, createNodeFileSystem()))) {
     return {
       path: null,
       levelName: null,
@@ -79,17 +78,16 @@ export async function worldInfo(
       packs: []
     }
   }
-  const dir = join(projectDir, ...world.split('/'))
   const names = new Map(packs.map((p) => [p.uuid.toLowerCase(), p.name]))
   const [name, levelDat, hasIcon, fresh, lists] = await Promise.all([
-    levelName(dir),
-    readSmall(join(dir, 'level.dat'), LEVEL_DAT_MAX),
-    pathExists(join(dir, 'world_icon.jpeg')),
-    neverEntered(dir),
-    Promise.all(PACK_LISTS.map((list) => packList(dir, list, names)))
+    levelName(projectDir),
+    readSmall(join(projectDir, 'level.dat'), LEVEL_DAT_MAX),
+    pathExists(join(projectDir, 'world_icon.jpeg')),
+    neverEntered(projectDir),
+    Promise.all(PACK_LISTS.map((list) => packList(projectDir, list, names)))
   ])
   return {
-    path: world,
+    path: '.',
     levelName: name,
     level: levelDat ? parseLevelDat(levelDat) : null,
     neverEntered: fresh,

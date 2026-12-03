@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { packKind, readManifest, type Manifest } from './manifest'
+import { classifyManifest, packKind, readManifest, type Manifest } from './manifest'
 
 const BP = `{
   // 行为包
@@ -81,5 +81,14 @@ describe('packKind', () => {
 
   it('模块类型不区分大小写', () => {
     expect(packKind(withModules('Resources'))).toBe('resource')
+  })
+})
+
+describe('classifyManifest', () => {
+  it('区分基岩版 manifest、非基岩版清单与无效 JSON', () => {
+    expect(classifyManifest(BP).kind).toBe('bedrock')
+    expect(classifyManifest('{"name":"web","icons":[]}').kind).toBe('other')
+    expect(classifyManifest('{"header":{}}').kind).toBe('other')
+    expect(classifyManifest('{').kind).toBe('invalid')
   })
 })

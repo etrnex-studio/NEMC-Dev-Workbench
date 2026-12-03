@@ -1,41 +1,18 @@
 /** 列出要打包的文件与目录（空目录也列出）；不跟随符号链接与目录联接。 */
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { isPackageSkipped, PACKAGE_SKIP } from '../project/exclude'
+
+export { isPackageSkipped }
 
 export interface CollectedEntry {
   /** 相对起点、正斜杠分隔；目录以 / 结尾。 */
   readonly path: string
+  /** 相对源根目录的正斜杠路径（不含 prefix，目录不带结尾 `/`）。 */
+  readonly relPath: string
   readonly source: string
   readonly modified: Date
   readonly size: number
-}
-
-/** 不属于包内容的文件与目录：版本控制（含空目录的占位文件）、工作台与编辑器的残留。 */
-const PACKAGE_SKIP = new Set([
-  '.git',
-  '.mcwb',
-  '.gitignore',
-  '.gitattributes',
-  '.gitkeep',
-  '.github',
-  '.vscode',
-  '.idea',
-  '.DS_Store',
-  'Thumbs.db',
-  'desktop.ini',
-  'work.mcscfg',
-  'studio.json',
-  '.mcs',
-  '.unSaveMark',
-  'edit.log'
-])
-
-/** 判断相对路径是否属于打包跳过的非项目内容（如 .git、.mcwb、编辑器残留等）。 */
-export function isPackageSkipped(relPath: string): boolean {
-  return relPath
-    .split(/[\\/]+/)
-    .filter(Boolean)
-    .some((seg) => PACKAGE_SKIP.has(seg))
 }
 
 export interface CollectOptions {
@@ -53,7 +30,7 @@ export async function collectTree(
 ): Promise<CollectedEntry[]> {
   const out: CollectedEntry[] = []
   let bytes = 0
-  const walk = async (dir: string, rel: string): Promise<void> => {
+  const walk = async (dir: string, rel: string, sourceRel: string): Promise<void> => {
     const items = await readdir(dir, { withFileTypes: true })
     items.sort((a, b) => a.name.localeCompare(b.name))
     for (const item of items) {
@@ -61,18 +38,19 @@ export async function collectTree(
       if (dir === root && limits.skipTop?.(item.name)) continue
       const source = join(dir, item.name)
       const path = `${rel}${item.name}`
+      const relPath = sourceRel ? `${sourceRel}/${item.name}` : item.name
       const info = await stat(source)
       if (item.isDirectory()) {
-        out.push({ path: `${path}/`, source, modified: info.mtime, size: 0 })
-        await walk(source, `${path}/`)
+        out.push({ path: `${path}/`, relPath, source, modified: info.mtime, size: 0 })
+        await walk(source, `${path}/`, relPath)
       } else if (item.isFile()) {
         bytes += info.size
-        out.push({ path, source, modified: info.mtime, size: info.size })
+        out.push({ path, relPath, source, modified: info.mtime, size: info.size })
       }
       if (out.length > limits.maxEntries) throw new RangeError('文件数超过上限')
       if (bytes > limits.maxBytes) throw new RangeError('内容超过大小上限')
     }
   }
-  await walk(root, prefix)
+  await walk(root, prefix, '')
   return out
 }

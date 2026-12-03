@@ -1,5 +1,5 @@
 import { fail, isOk, isWorldType, ok, type Result } from '@workbench/shared'
-import { findWorld } from '@workbench/workspace-core'
+import { hasStandardWorld } from '@workbench/workspace-core'
 import type {
   CreateProjectInput,
   ImportSummary,
@@ -201,7 +201,7 @@ function toolOps({ deps, fs, withIndex, cards, usable }: Core): Pick<ProjectsSer
         const project = await usable(index, id)
         if (!isOk(project)) return project
         const { card, dir, packs } = project.value
-        const world = isWorldType(card.type) ? await findWorld(dir, fs) : null
+        const world = isWorldType(card.type) && (await hasStandardWorld(dir, fs)) ? '.' : null
         return ok({ id: card.id, name: card.name, dir, packs, world })
       })
   }

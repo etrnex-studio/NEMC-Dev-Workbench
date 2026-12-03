@@ -36,3 +36,4 @@
 | [0028](0028-studio-editor-platform.md)         | 编辑器平台（多窗口合页分页）与首批 JSON UI Design             | 已接受                                                     | 2026-12-01 |
 | [0029](0029-agent-tools-and-editor-chat.md)    | Agent 工具页、本机 CLI 登记与编辑器动态设计工具               | 已接受                                                     | 2026-12-02 |
 | [0030](0030-mcp-scoped-routing.md)             | MCP 会话级分面暴露、双全局元工具与编辑域隔离                  | 已接受                                                     | 2026-12-03 |
+| [0031](0031-project-structure-and-import.md)   | 标准项目文件结构解析与导入流程收敛                            | 已接受                                                     | 2026-12-03 |

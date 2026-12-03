@@ -274,6 +274,8 @@ export interface RegisterPlanView {
   readonly type: ProjectType | null
   readonly packs: readonly ProjectPackView[]
   readonly hasWorld: boolean
+  /** 世界名称（来自 levelname.txt）；没有时为 null。 */
+  readonly worldName: string | null
   readonly alreadyProject: boolean
   readonly alreadyRepo: boolean
   /** 文件夹位于上层仓库中时为该仓库的根目录；此时不再初始化嵌套仓库。 */
@@ -297,6 +299,8 @@ export interface ArchivePlanView {
   readonly type: ProjectType | null
   readonly packs: readonly ProjectPackView[]
   readonly hasWorld: boolean
+  /** 世界名称（来自 levelname.txt）；没有时为 null。 */
+  readonly worldName: string | null
   /** 来自平台组件时为组件 ID，导入后自动关联。 */
   readonly componentId: string | null
   readonly warnings: readonly string[]

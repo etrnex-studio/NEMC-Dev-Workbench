@@ -8,17 +8,18 @@ import { join } from 'node:path'
 import {
   buildPackage,
   createNodeFileSystem,
-  findWorld,
+  hasStandardWorld,
+  planProjectUpload,
   planUuidMap,
   readManifest,
   sameUuids,
   sourceUuidsOf,
   type Manifest,
+  type ProjectUploadPlan,
   type WorkbenchBinding,
-  type WorkbenchFile,
-  type WorkbenchPack
+  type WorkbenchFile
 } from '@workbench/workspace-core'
-import { fail, isOk, ok, PROJECT_KINDS, type ProjectType, type Result } from '@workbench/shared'
+import { fail, isOk, isWorldType, ok, PROJECT_KINDS, type Result } from '@workbench/shared'
 import type { ExportFormat } from '../../../../shared/dto/projects'
 import { writeMarker } from '../projects.marker'
 import type { ProjectsDeps } from '../projects.ports'
@@ -29,10 +30,12 @@ import type { LoadedProject } from '../projects.view'
 const fileSafe = (name: string): string =>
   name.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60) || 'project'
 
-/** 打包要用的项目内容：类型、包与世界目录（世界类项目）。 */
+/** 打包与模拟审查共用的标准项目输入：类型、包与根目录世界存在状态。 */
 async function contentOf(project: LoadedProject, file: WorkbenchFile) {
-  const world = await findWorld(project.dir, createNodeFileSystem())
-  return { dir: project.dir, type: file.type, packs: file.packs, world }
+  const hasWorld = isWorldType(file.type)
+    ? await hasStandardWorld(project.dir, createNodeFileSystem())
+    : false
+  return { dir: project.dir, type: file.type, packs: file.packs, hasWorld }
 }
 
 const ready = (project: LoadedProject): Result<WorkbenchFile> =>
@@ -69,27 +72,15 @@ export async function exportProject(
   return ok({ path: path.value, bytes: built.value.bytes })
 }
 
-/** 模拟审查用的上传包与打包时的项目内容。 */
-export interface ReviewPackageInfo {
-  readonly type: ProjectType
-  readonly packs: readonly WorkbenchPack[]
-  readonly world: string | null
-  readonly files: number
-  readonly bytes: number
-}
-
-/** 模拟审查：与推送相同的上传包（upload 布局），不改写 UUID，也不改动项目标记。 */
-export async function packageForReview(
+/** 模拟审查：经统一上传投影生成与推送一致的虚拟包视图，不改写 UUID，不写 zip 文件。 */
+export async function prepareReviewPlan(
   project: LoadedProject,
-  target: string,
   signal?: AbortSignal
-): Promise<Result<ReviewPackageInfo>> {
+): Promise<Result<ProjectUploadPlan>> {
   const file = ready(project)
   if (!isOk(file)) return file
   const content = await contentOf(project, file.value)
-  const built = await buildPackage({ ...content, uuids: {}, target, layout: 'upload', signal })
-  if (!isOk(built)) return built
-  return ok({ type: content.type, packs: content.packs, world: content.world, ...built.value })
+  return planProjectUpload({ ...content, layout: 'upload', signal })
 }
 
 /** 各包的 manifest；缺失或无法解析的跳过。 */

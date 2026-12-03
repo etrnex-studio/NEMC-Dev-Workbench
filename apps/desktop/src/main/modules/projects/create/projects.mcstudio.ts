@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import {
   copyPlanned,
-  detectProject,
+  loadBedrockProject,
   MC_STUDIO_SKIP,
   newProjectId,
   PLAN_FILE_LIMIT,
@@ -82,7 +82,9 @@ async function importOne(
       code: 'mcstudio_unsupported',
       params: { reason: work.mapped.unsupported }
     })
-  const detection = await detectProject(work.contentDir, ctx.fs)
+  const structure = await loadBedrockProject(work.contentDir, ctx.fs, {
+    authority: { source: 'mcstudio', type: work.mapped.type }
+  })
   // 作品已是仓库时连同 .git 一起复制，保留历史与远程，导入后不再初始化或提交
   const plan = await planFiles(
     { root: work.contentDir, skip: MC_STUDIO_SKIP, includeGit: work.hasGit },
@@ -96,7 +98,7 @@ async function importOne(
     })
   const report = (done: number, state: 'copying' | 'done' = 'copying') =>
     deps.publish({ key: ctx.key, state, done, total: plan.totalFiles, message: '' })
-  const base = workbenchFromMcStudio(work, detection, {
+  const base = workbenchFromMcStudio(work, structure, {
     id: newProjectId(),
     workbenchVersion: deps.appVersion
   })

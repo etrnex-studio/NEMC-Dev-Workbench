@@ -1,22 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { parseWorkbench, serializeWorkbench } from '../config/workbench'
 import type { WorkCandidate } from '../mcstudio/scan'
-import type { Detection } from '../project/detect'
+import type { ProjectSummary } from './workbench-builders'
 import { workbenchForRegistration, workbenchFromMcStudio } from './workbench-builders'
 
 const ID = '01JD7Q2V9K6Q3W8Y5N4M2R1T0S'
 
-const detection: Detection = {
-  kind: 'packs',
+const summary: ProjectSummary = {
   type: 'addon',
   packs: [
-    { path: 'behavior_packs/farm', kind: 'behavior', name: 'bp', uuid: 'u1', version: [1, 0, 0] },
-    { path: 'resource_packs/farm', kind: 'resource', name: 'rp', uuid: 'u2', version: [1, 0, 0] }
-  ],
-  hasWorld: false,
-  world: null,
-  workbench: null,
-  reason: null
+    { path: 'behavior_packs/farm', kind: 'behavior' },
+    { path: 'resource_packs/farm', kind: 'resource' }
+  ]
 }
 
 const candidate: WorkCandidate = {
@@ -42,7 +37,7 @@ const candidate: WorkCandidate = {
 
 describe('workbenchFromMcStudio', () => {
   it('取作品的名称、简介、标签与类型，UID 只记在来源中', () => {
-    const file = workbenchFromMcStudio(candidate, detection, { id: ID, workbenchVersion: '0.1.0' })
+    const file = workbenchFromMcStudio(candidate, summary, { id: ID, workbenchVersion: '0.1.0' })
     expect(file).toMatchObject({
       version: 1,
       id: ID,
@@ -63,7 +58,7 @@ describe('workbenchFromMcStudio', () => {
   })
 
   it('生成的文件可以被再次读取', () => {
-    const file = workbenchFromMcStudio(candidate, detection, { id: ID, workbenchVersion: '0.1.0' })
+    const file = workbenchFromMcStudio(candidate, summary, { id: ID, workbenchVersion: '0.1.0' })
     expect(parseWorkbench(serializeWorkbench(file))).toEqual({ kind: 'ok', value: file })
   })
 
@@ -71,15 +66,15 @@ describe('workbenchFromMcStudio', () => {
     const empty = { ...candidate, config: { ...candidate.config, name: '' } }
     const long = { ...candidate, config: { ...candidate.config, name: '名'.repeat(80) } }
     const context = { id: ID, workbenchVersion: '0.1.0' }
-    expect(workbenchFromMcStudio(empty, detection, context).name).toBe('未命名项目')
-    expect(workbenchFromMcStudio(long, detection, context).name).toBe('名'.repeat(64))
+    expect(workbenchFromMcStudio(empty, summary, context).name).toBe('未命名项目')
+    expect(workbenchFromMcStudio(long, summary, context).name).toBe('名'.repeat(64))
   })
 })
 
 describe('workbenchForRegistration', () => {
   it('按识别结果生成登记用的 workbench.json', () => {
     const file = workbenchForRegistration(
-      { ...detection, type: 'texture', packs: detection.packs.slice(1) },
+      { ...summary, type: 'texture', packs: summary.packs.slice(1) },
       { id: ID, name: '我的材质', workbenchVersion: '0.1.0' }
     )
     expect(file).toEqual({
@@ -95,6 +90,27 @@ describe('workbenchForRegistration', () => {
       relations: [],
       appearance: {},
       publish: { uuidPerComponent: true }
+    })
+    expect(parseWorkbench(serializeWorkbench(file)).kind).toBe('ok')
+  })
+
+  it('原位置登记 MC Studio 目录时保留作品元数据与 mcstudio 来源标记', () => {
+    const file = workbenchForRegistration(
+      {
+        ...summary,
+        markers: {
+          workbench: null,
+          mcstudio: candidate.config,
+          hasLegacyRootWorkbench: false
+        }
+      },
+      { id: ID, name: 'Si', workbenchVersion: '0.1.0' }
+    )
+    expect(file).toMatchObject({
+      name: 'Si',
+      description: '说明',
+      type: 'addon',
+      createdWith: { method: 'mcstudio', source: 'mcstudio:0123456789abcdef', workbench: '0.1.0' }
     })
     expect(parseWorkbench(serializeWorkbench(file)).kind).toBe('ok')
   })

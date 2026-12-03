@@ -1,21 +1,24 @@
 /**
  * 导入压缩包（.mcaddon / .mcpack / .mcworld / .zip）与从平台组件创建：先解压到 tmp/ 识别并给出计划，
- * 确认后整体移入资源库、写入标记、按需初始化仓库并登记；来自平台组件时同时关联该组件。
+ * 确认后忠实移入资源库、写入标记、按需初始化仓库并登记；来自平台组件时同时关联该组件。
  */
 import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, rename, rm } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import {
-  detectProject,
+  diagnosticMessages,
+  isIgnoredStructureDir,
+  loadBedrockProject,
+  resolveContentRoot,
   safeDirName,
   workbenchForRegistration,
-  type Detection,
+  type BedrockProject,
   type FileSystemPort,
   type WorkbenchFile
 } from '@workbench/workspace-core'
 import { fail, isOk, ok, type Result } from '@workbench/shared'
 import type { ArchivePlanView, ProjectType } from '../../../../shared/dto/projects'
-import { extractZip, zipBudget } from '../../../infra/zip-archive'
+import { extractZip, zipBudget, type ZipBudget } from '../../../infra/zip-archive'
 import { idFor, initRepo, newEntry, ownerFor } from './projects.create'
 import type { IndexAccess } from '../projects.index'
 import { platformCover } from '../info/projects.appearance'
@@ -24,21 +27,21 @@ import { accountKey, newSalt } from '../packaging/projects.owner'
 import type { ProjectsDeps } from '../projects.ports'
 import type { ProjectEntry } from '../projects.schema'
 import { detectedPackView } from '../projects.view'
-import { isDirectory } from '../../../infra/fs-probe'
 
 export interface ArchivePlan {
   /** tmp/ 下的解压目录；确认或过期后删除。 */
   readonly dir: string
-  /** 项目内容所在的目录（压缩包只有一个顶层目录时为它）。 */
+  /** 项目内容所在的目录（仅剥离纯外层包装壳或唯一世界顶层目录，忠实保留包结构）。 */
   readonly root: string
   readonly fileName: string
-  readonly detection: Detection
+  readonly project: BedrockProject
   readonly componentId: string | null
   readonly at: number
 }
 
 const PLAN_TTL_MS = 30 * 60_000
 const NESTED = /\.(mcpack|mcworld|mctemplate)$/i
+const MAX_NESTED_DEPTH = 3
 export const ARCHIVE_EXTENSIONS = ['mcaddon', 'mcpack', 'mcworld', 'mctemplate', 'zip']
 
 /** 计划保存在主进程，界面只拿到 planId；过期的计划连同解压目录一起删除。 */
@@ -66,13 +69,6 @@ export function createArchivePlans() {
   }
 }
 
-/** 只有一个顶层目录时以它为内容目录。 */
-async function contentRoot(dest: string): Promise<string> {
-  const top = await readdir(dest)
-  const only = top.length === 1 ? top[0] : undefined
-  return only && (await isDirectory(join(dest, only))) ? join(dest, only) : dest
-}
-
 function safeNestedDest(root: string, name: string): string | null {
   const stem = basename(name, extname(name))
   if (!stem || stem === '.' || stem === '..' || /[\\/]/.test(stem)) return null
@@ -82,67 +78,120 @@ function safeNestedDest(root: string, name: string): string | null {
   return target
 }
 
-/** 解压；内容目录中的 .mcpack / .mcworld（.mcaddon 里的包）再各解压一层，合计不超过同一份额度。 */
-async function unpack(file: string, dest: string): Promise<Result<string>> {
+/** 受控深度展开嵌套的 .mcpack / .mcworld / .mctemplate，共享同一份额度；不重排解压后的目录。 */
+async function expandNestedArchives(
+  dir: string,
+  budget: ZipBudget,
+  depth: number
+): Promise<Result<number>> {
+  if (depth >= MAX_NESTED_DEPTH) return ok(0)
+  let expanded = 0
+  const items = await readdir(dir, { withFileTypes: true })
+  for (const item of items) {
+    if (item.isDirectory()) {
+      if (isIgnoredStructureDir(item.name)) continue
+      const sub = await expandNestedArchives(join(dir, item.name), budget, depth + 1)
+      if (!isOk(sub)) return sub
+      expanded += sub.value
+      continue
+    }
+    if (!item.isFile() || !NESTED.test(item.name)) continue
+    const target = safeNestedDest(dir, item.name)
+    if (!target) {
+      return fail('invalid', `嵌套压缩包名称无效：${item.name}`, { code: 'bad_archive' })
+    }
+    const source = join(dir, item.name)
+    const inner = await extractZip(source, target, budget)
+    if (!isOk(inner)) return inner
+    await rm(source, { force: true })
+    expanded += 1
+    const deeper = await expandNestedArchives(target, budget, depth + 1)
+    if (!isOk(deeper)) return deeper
+    expanded += deeper.value
+  }
+  return ok(expanded)
+}
+
+/** 解压并定位内容根；嵌套的 .mcpack / .mcworld / .mctemplate 展开后再次判定纯外壳。 */
+async function unpack(file: string, dest: string, fs: FileSystemPort): Promise<Result<string>> {
   const budget = zipBudget()
   const done = await extractZip(file, dest, budget)
   if (!isOk(done)) return done
-  const root = await contentRoot(dest)
-  for (const name of await readdir(root)) {
-    if (!NESTED.test(name) || (await isDirectory(join(root, name)))) continue
-    const target = safeNestedDest(root, name)
-    if (!target) {
-      return fail('invalid', `嵌套压缩包名称无效：${name}`, { code: 'bad_archive' })
-    }
-    const inner = await extractZip(join(root, name), target, budget)
-    if (!isOk(inner)) return inner
-    await rm(join(root, name), { force: true })
-  }
+  let root = await resolveContentRoot(dest, fs)
+  const expanded = await expandNestedArchives(root, budget, 0)
+  if (!isOk(expanded)) return expanded
+  if (expanded.value > 0) root = await resolveContentRoot(root, fs)
   return ok(root)
 }
 
 function planView(planId: string, plan: ArchivePlan): ArchivePlanView {
-  const { detection } = plan
+  const { project } = plan
   return {
     planId,
     fileName: plan.fileName,
     name:
-      detection.workbench?.name ??
-      detection.packs[0]?.name ??
+      project.markers.workbench?.name ??
+      (project.markers.mcstudio?.name || null) ??
+      project.world?.levelName ??
+      project.packs[0]?.name ??
       basename(plan.fileName, extname(plan.fileName)),
-    type: detection.type,
-    packs: detection.packs.map(detectedPackView),
-    hasWorld: detection.hasWorld,
+    type: project.type,
+    packs: project.packs.map(detectedPackView),
+    hasWorld: project.world !== null,
+    worldName: project.world?.levelName ?? null,
     componentId: plan.componentId,
-    warnings: detection.reason ? [detection.reason] : []
+    warnings: diagnosticMessages(project.diagnostics)
   }
 }
 
-/** 解压到 tmp/archive-*，识别失败时删除解压目录。 */
+/** 解压到 tmp/archive-*，按标准项目结构识别；失败时删除解压目录。 */
 export async function planArchive(
   ctx: { fs: FileSystemPort; tmp: string; plans: ReturnType<typeof createArchivePlans> },
   input: { file: string; componentId: string | null; fileName?: string }
 ): Promise<Result<ArchivePlanView>> {
   const dir = join(ctx.tmp, `archive-${randomUUID()}`)
   await mkdir(dir, { recursive: true })
-  const root = await unpack(input.file, dir)
-  const detection = isOk(root) ? await detectProject(root.value, ctx.fs) : null
-  if (!isOk(root) || !detection || detection.kind === 'none' || detection.kind === 'mcstudio') {
+  const root = await unpack(input.file, dir, ctx.fs)
+  const project = isOk(root) ? await loadBedrockProject(root.value, ctx.fs) : null
+  const usable =
+    project !== null &&
+    project.kind !== 'none' &&
+    project.type !== null &&
+    (project.packs.length > 0 || project.world !== null)
+  if (!isOk(root) || !usable) {
     await rm(dir, { recursive: true, force: true })
     if (!isOk(root)) return root
-    return fail('invalid', detection?.reason ?? '压缩包中没有找到基岩版的包', {
-      code: 'not_a_project'
-    })
+    const reason =
+      (project ? diagnosticMessages(project.diagnostics).join('；') : '') ||
+      '压缩包中没有找到基岩版的包'
+    return fail('invalid', reason, { code: 'not_a_project' })
   }
   const plan: ArchivePlan = {
     dir,
     root: root.value,
     fileName: input.fileName ?? basename(input.file),
-    detection,
+    project,
     componentId: input.componentId,
     at: Date.now()
   }
   return ok(planView(ctx.plans.put(plan), plan))
+}
+
+/** 来自平台组件且当前已登录时补充归属与组件绑定。 */
+async function attachPlatformBinding(
+  deps: ProjectsDeps,
+  base: WorkbenchFile,
+  componentId: string | null
+): Promise<WorkbenchFile> {
+  const identity = await deps.identity()
+  if (!componentId || !identity) return base
+  const owner = base.owner ?? { name: identity.name, salt: newSalt(), accountKey: '' }
+  const key = accountKey(owner.salt, identity.platformKey)
+  return {
+    ...base,
+    owner: base.owner ?? { ...owner, accountKey: key },
+    bindings: [{ channel: 'pe', componentId, accountKey: key, uuids: {}, keepUuids: true }]
+  }
 }
 
 /** 标记文件：压缩包里已有工作台标记时沿用（不带绑定）；来自平台组件时写入当前账号的绑定。 */
@@ -152,9 +201,9 @@ async function workbenchFor(
 ): Promise<WorkbenchFile> {
   const { plan, name } = input
   const type = input.type ?? undefined
-  const id = await idFor(input.index, plan.detection.workbench)
+  const existing = plan.project.markers.workbench
+  const id = await idFor(input.index, existing)
   const method = plan.componentId ? ('platform' as const) : ('archive' as const)
-  const existing = plan.detection.workbench
   const base: WorkbenchFile = existing
     ? {
         ...existing,
@@ -165,7 +214,7 @@ async function workbenchFor(
         publish: { uuidPerComponent: existing.publish.uuidPerComponent }
       }
     : {
-        ...workbenchForRegistration(plan.detection, {
+        ...workbenchForRegistration(plan.project, {
           id,
           name,
           workbenchVersion: deps.appVersion,
@@ -174,17 +223,7 @@ async function workbenchFor(
         createdWith: { method, workbench: deps.appVersion },
         owner: await ownerFor(deps)
       }
-  const identity = await deps.identity()
-  if (!plan.componentId || !identity) return base
-  const owner = base.owner ?? { name: identity.name, salt: newSalt(), accountKey: '' }
-  const key = accountKey(owner.salt, identity.platformKey)
-  return {
-    ...base,
-    owner: base.owner ?? { ...owner, accountKey: key },
-    bindings: [
-      { channel: 'pe', componentId: plan.componentId, accountKey: key, uuids: {}, keepUuids: true }
-    ]
-  }
+  return attachPlatformBinding(deps, base, plan.componentId)
 }
 
 /** 来自平台组件时把组件图标存为封面，随首次提交一起入库；下载失败只记日志。 */
@@ -202,7 +241,7 @@ async function withCover(
   return { ...workbench, appearance: { ...workbench.appearance, cover: cover.value } }
 }
 
-/** 确认导入：移入资源库 projects/（目录名由项目名生成），删除解压目录。 */
+/** 确认导入：忠实移入资源库 projects/（目录名由项目名生成），删除解压目录。 */
 export async function importArchive(
   deps: ProjectsDeps,
   index: IndexAccess,

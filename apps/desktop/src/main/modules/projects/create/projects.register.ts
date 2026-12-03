@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import {
-  detectProject,
+  diagnosticMessages,
+  loadBedrockProject,
   workbenchForRegistration,
-  type Detection,
+  type BedrockProject,
   type FileSystemPort,
   type WorkbenchFile
 } from '@workbench/workspace-core'
@@ -19,12 +20,14 @@ import { detectedPackView } from '../projects.view'
 
 interface Plan {
   readonly path: string
-  readonly detection: Detection
+  readonly project: BedrockProject
   readonly alreadyRepo: boolean
   readonly repoRoot: string | null
 }
 
 const PLAN_TTL_MS = 30 * 60_000
+const MCSTUDIO_REGISTER_NOTE =
+  '检测到 MC Studio 作品目录：将保留原目录与官方配置，仅写入 .mcwb/workbench.json 标记'
 
 /** 原位置登记的计划只保存在主进程；界面拿到的是计划 ID，确认时回传，界面不能改写路径。 */
 export function createPlans() {
@@ -44,19 +47,33 @@ export function createPlans() {
   }
 }
 
+function defaultProjectName(plan: Plan): string {
+  const { project } = plan
+  return (
+    project.markers.workbench?.name ??
+    (project.markers.mcstudio?.name || null) ??
+    project.world?.levelName ??
+    project.packs[0]?.name ??
+    basename(plan.path)
+  )
+}
+
 function planView(planId: string, plan: Plan): RegisterPlanView {
-  const { detection } = plan
+  const { project } = plan
+  const warnings = diagnosticMessages(project.diagnostics)
+  if (project.kind === 'mcstudio') warnings.unshift(MCSTUDIO_REGISTER_NOTE)
   return {
     planId,
     path: plan.path,
-    name: detection.workbench?.name ?? detection.packs[0]?.name ?? basename(plan.path),
-    type: detection.type,
-    packs: detection.packs.map(detectedPackView),
-    hasWorld: detection.hasWorld,
-    alreadyProject: detection.kind === 'workbench',
+    name: defaultProjectName(plan),
+    type: project.type,
+    packs: project.packs.map(detectedPackView),
+    hasWorld: project.world !== null,
+    worldName: project.world?.levelName ?? null,
+    alreadyProject: project.kind === 'workbench',
     alreadyRepo: plan.alreadyRepo,
     repoRoot: plan.repoRoot,
-    warnings: detection.reason ? [detection.reason] : []
+    warnings
   }
 }
 
@@ -73,6 +90,11 @@ async function repoOf(
   return { alreadyRepo: true, repoRoot: root && !samePath(root, resolve(dir)) ? root : null }
 }
 
+const isUsableProject = (project: BedrockProject): boolean =>
+  project.kind !== 'none' &&
+  project.type !== null &&
+  (project.packs.length > 0 || project.world !== null)
+
 export async function planRegister(
   deps: ProjectsDeps,
   fs: FileSystemPort,
@@ -80,19 +102,18 @@ export async function planRegister(
 ): Promise<Result<RegisterPlanView>> {
   const chosen = await deps.chooseDir('registerProject')
   if (!isOk(chosen)) return chosen
-  const detection = await detectProject(chosen.value, fs)
-  if (detection.kind === 'none' || detection.kind === 'mcstudio') {
+  const project = await loadBedrockProject(chosen.value, fs)
+  if (!isUsableProject(project)) {
     const reason =
-      detection.kind === 'mcstudio'
-        ? '这是官方工作站的作品目录，请使用“从 MC Studio 导入”'
-        : (detection.reason ?? '没有找到 manifest.json 或 .mcwb/workbench.json')
+      diagnosticMessages(project.diagnostics).join('；') ||
+      '没有找到 manifest.json 或 .mcwb/workbench.json'
     return fail('invalid', reason, { code: 'not_a_project' })
   }
-  const plan = { path: chosen.value, detection, ...(await repoOf(deps, chosen.value)) }
+  const plan = { path: chosen.value, project, ...(await repoOf(deps, chosen.value)) }
   return ok(planView(plans.put(plan), plan))
 }
 
-/** 确认登记：写入标记（已是工作台项目时沿用它的 ID）、按需初始化仓库、登记为外部项目。 */
+/** 确认登记：写入标记（已是工作台项目时沿用 ID；MC Studio 目录保留元数据并直接标记）、按需初始化仓库、登记为外部项目。 */
 export async function register(
   deps: ProjectsDeps,
   index: IndexAccess,
@@ -107,13 +128,13 @@ export async function register(
   ) {
     return fail('invalid', '这个文件夹已经登记过了', { code: 'already_registered' })
   }
-  const existing = plan.detection.workbench
+  const existing = plan.project.markers.workbench
   const id = await idFor(index, existing)
   const type = input.type ?? undefined
   const workbench: WorkbenchFile = existing
     ? { ...existing, id, name: input.name, type: type ?? existing.type }
     : {
-        ...workbenchForRegistration(plan.detection, {
+        ...workbenchForRegistration(plan.project, {
           id,
           name: input.name,
           workbenchVersion: deps.appVersion,
@@ -131,7 +152,7 @@ export async function register(
   return ok({ entry, warning })
 }
 
-/** 克隆到 tmp/，识别成功后移入资源库并登记；识别失败时删除克隆结果。 */
+/** 克隆到 tmp/，按标准结构识别成功后忠实移入资源库并登记；识别失败时删除克隆结果。 */
 export async function cloneProject(
   deps: ProjectsDeps,
   index: IndexAccess,
@@ -153,19 +174,21 @@ export async function cloneProject(
       signal: input.signal
     })
     if (!isOk(cloned)) return cloned
-    const detection = await detectProject(staging, input.fs)
-    if (detection.kind === 'none' || detection.kind === 'mcstudio') {
-      return fail('invalid', '克隆的仓库里没有找到基岩版项目（manifest.json）', {
-        code: 'not_a_project'
-      })
+    const project = await loadBedrockProject(staging, input.fs)
+    if (!isUsableProject(project)) {
+      const reason =
+        diagnosticMessages(project.diagnostics).join('；') ||
+        '克隆的仓库里没有找到基岩版项目（manifest.json）'
+      return fail('invalid', reason, { code: 'not_a_project' })
     }
-    const id = await idFor(index, detection.workbench)
+    const id = await idFor(index, project.markers.workbench)
     const created = { method: 'clone' as const, workbench: deps.appVersion }
-    made.workbench = detection.workbench
-      ? { ...detection.workbench, id }
+    made.workbench = project.markers.workbench
+      ? { ...project.markers.workbench, id }
       : {
-          ...workbenchForRegistration(detection, { id, name, workbenchVersion: deps.appVersion }),
-          createdWith: created
+          ...workbenchForRegistration(project, { id, name, workbenchVersion: deps.appVersion }),
+          createdWith: created,
+          owner: await ownerFor(deps)
         }
     await writeMarker(staging, made.workbench)
     return ok(null)

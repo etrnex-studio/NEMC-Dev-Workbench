@@ -7,7 +7,7 @@ import { dirname, join, posix } from 'node:path'
 import {
   createNodeFileSystem,
   editLevelDat,
-  findWorld,
+  hasStandardWorld,
   PACK_LIST_FILES,
   packListText,
   parseLevelDat,
@@ -35,8 +35,7 @@ const unreadable = () =>
   fail('invalid', 'level.dat 无法读取，没有修改', { code: 'level_unreadable' })
 
 async function worldDirOf(project: LoadedProject): Promise<Result<string>> {
-  const world = await findWorld(project.dir, createNodeFileSystem())
-  return world === null ? noWorld() : ok(join(project.dir, ...world.split('/')))
+  return (await hasStandardWorld(project.dir, createNodeFileSystem())) ? ok(project.dir) : noWorld()
 }
 
 /** 写前把原来的 level.dat 存一份到 .mcwb/backup，并在 .mcwb/.gitignore 中忽略它（只在本机有效）。 */
@@ -126,7 +125,7 @@ export async function createWorld(
   if (!file || !isWorldType(file.type)) {
     return fail('invalid', '只有地图与联机大厅可以创建世界', { code: 'not_world_project' })
   }
-  if (await findWorld(project.dir, createNodeFileSystem())) {
+  if (await hasStandardWorld(project.dir, createNodeFileSystem())) {
     return fail('invalid', '项目里已经有世界', { code: 'world_exists' })
   }
   if (file.packs.some((p) => p.path === '.')) {
