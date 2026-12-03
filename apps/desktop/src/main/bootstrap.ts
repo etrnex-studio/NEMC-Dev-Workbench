@@ -317,6 +317,10 @@ export async function bootstrap(): Promise<void> {
   if (!app.requestSingleInstanceLock()) return void app.quit()
   app.commandLine.appendSwitch('disk-cache-size', String(64 * 1024 * 1024))
   app.commandLine.appendSwitch('media-cache-size', String(16 * 1024 * 1024))
+  app.commandLine.appendSwitch(
+    'disable-features',
+    'SpareRendererForSitePerProcess,MediaRouter,AutofillServerCommunication,OptimizationHints,Translate'
+  )
   registerAppScheme()
   await app.whenReady()
   // 只有 Windows 版的 Electron 提供这个方法

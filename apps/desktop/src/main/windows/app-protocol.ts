@@ -12,10 +12,13 @@ const HOST = 'renderer'
 /** 渲染入口的地址。 */
 export const APP_ENTRY_URL = `${SCHEME}://${HOST}/index.html`
 
-/** 在 app 的 ready 之前调用：登记为标准、安全的协议，页面里的相对路径、模块脚本与 fetch 才能正常工作。 */
+/** 在 app 的 ready 之前调用：登记为标准、安全的协议并启用 V8 字节码缓存，页面里的相对路径、模块脚本与 fetch 才能正常工作。 */
 export function registerAppScheme(): void {
   protocol.registerSchemesAsPrivileged([
-    { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }
+    {
+      scheme: SCHEME,
+      privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true }
+    }
   ])
 }
 

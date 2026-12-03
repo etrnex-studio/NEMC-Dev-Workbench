@@ -81,7 +81,7 @@ apps/desktop (renderer) ──► 只依赖 src/shared 中的契约类型与 @wo
 ## 5. 安全基线
 
 - 所有应用窗口共用 `security.ts` 的网页偏好：`contextIsolation`、`sandbox`、关闭 `nodeIntegration`、`webSecurity`。
-- 渲染页经自定义协议 `app://renderer/` 加载（`windows/app-protocol.ts`），只读打包出的渲染目录，越界的地址一律 404；IPC 与导航只信任这个入口页（开发时为 dev server 的源）。
+- 渲染页经自定义协议 `app://renderer/` 加载（`windows/app-protocol.ts`，启用 `codeCache: true` 复用 V8 字节码缓存），只读打包出的渲染目录，越界的地址一律 404；IPC 与导航只信任这个入口页（开发时为 dev server 的源）。
 - CSP：只允许加载本地资源，`connect-src 'self'`，`object-src`、`base-uri`、`form-action` 为 `'none'`。
 - 拦截 `window.open` 和页面跳转；外链只允许 `https:`，并交给系统浏览器打开。拒绝 `webview`。
 - 权限请求与权限检查只放行写剪贴板。
