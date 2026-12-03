@@ -49,7 +49,7 @@ export async function resolveCmdNodeTarget(cmdFile: string): Promise<string | nu
   const matched = findCmdTargetInText(text)
   if (!matched) return null
   const baseDir = resolve(dirname(cmdFile))
-  const target = resolve(baseDir, matched)
+  const target = resolve(baseDir, matched.replaceAll('\\', '/'))
   if (!isWithinDir(baseDir, target)) return null
   return (await isFile(target)) ? target : null
 }

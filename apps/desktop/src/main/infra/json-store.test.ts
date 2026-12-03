@@ -75,7 +75,21 @@ describe('createJsonStore', () => {
     await expect(store().update(() => ({ locale: 'en-US' }))).rejects.toThrow()
   })
 
-  it('不同大小写路径写法共用同一队列，且并发读等待在途写完成', async () => {
+  it('并发读等待在途写完成', async () => {
+    const target = store()
+    await target.write({ locale: 'zh-CN' })
+    const flip = (v: { locale: 'zh-CN' | 'en-US' }) => ({
+      locale: v.locale === 'zh-CN' ? ('en-US' as const) : ('zh-CN' as const)
+    })
+    const p1 = target.update(flip)
+    const p2 = target.update(flip)
+    const p3 = target.update(flip)
+    const [r] = await Promise.all([target.read(), p1, p2, p3])
+    expect(r).toEqual({ locale: 'en-US' })
+    expect(await target.read()).toEqual({ locale: 'en-US' })
+  })
+
+  it.runIf(process.platform === 'win32')('Windows 下不同大小写路径写法共用同一队列', async () => {
     const upper = createJsonStore({
       file: join(dir, 'SETTINGS.JSON'),
       schema,

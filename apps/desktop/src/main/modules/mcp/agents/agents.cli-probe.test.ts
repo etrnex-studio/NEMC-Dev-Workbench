@@ -1,7 +1,7 @@
 /** agents.cli-probe 单元测试：相对 PATH 过滤、Windows 仅查 node.exe 与无 shell 版本探测。 */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, win32 } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createCliProber } from './agents.cli-probe'
 
@@ -32,10 +32,10 @@ describe('createCliProber', () => {
     dirsToClean.push(dir)
     const entry = join(dir, 'cli.js')
     const shim = join(dir, 'claude.cmd')
-    const nodeExe = join(dir, 'node.exe')
+    const nodeExe = win32.join(dir, 'node.exe')
     await writeFile(entry, 'console.log("1.0")')
     await writeFile(shim, '@echo off\r\n"%_prog%" "%dp0%\\cli.js" %*\r\n')
-    await writeFile(nodeExe, '')
+    await writeFile(join(dir, 'node.exe'), '')
 
     const run = vi.fn(async () => ({
       code: 0,
