@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { REDACTED, redactHeaders, redactText, redactUrl } from './redact'
+import { REDACTED, redactHeaders, redactSecrets, redactText, redactUrl } from './redact'
 
 describe('redactText', () => {
   it('整行替换 Cookie 头，不论其中有哪些 Cookie', () => {
@@ -25,6 +25,36 @@ describe('redactText', () => {
     expect(redactText('token leak gho_1234567890abcdef and github_pat_abc_XYZ')).toBe(
       `token leak ${REDACTED} and ${REDACTED}`
     )
+  })
+
+  it('替换常见 API 密钥与环境变量令牌', () => {
+    expect(redactText('openai sk-1234567890abcdef1234')).toBe(`openai ${REDACTED}`)
+    expect(redactText('claude sk-ant-api03-1234567890abcdef')).toBe(`claude ${REDACTED}`)
+    expect(redactText('google AIzaSyD1234567890abcdef12345')).toBe(`google ${REDACTED}`)
+    expect(redactText('aws AKIAIOSFODNN7EXAMPLE')).toBe(`aws ${REDACTED}`)
+    expect(redactText('api_key=abc12345 MCWB_MCP_TOKEN=tok1 NEMC_MCP_TOKEN: tok2')).toBe(
+      `api_key=${REDACTED} MCWB_MCP_TOKEN=${REDACTED} NEMC_MCP_TOKEN: ${REDACTED}`
+    )
+    expect(redactText('task-1234567890abcdef1234')).toBe('task-1234567890abcdef1234')
+  })
+})
+
+describe('redactSecrets', () => {
+  it('先做常规脱敏，再替换长度不少于 8 的精确密钥', () => {
+    const out = redactSecrets('Cookie: a=1\nkey=my-custom-secret-value short=1234567', [
+      'my-custom-secret-value',
+      '1234567',
+      ''
+    ])
+    expect(out).toBe(`Cookie: ${REDACTED}\nkey=[REDACTED] short=1234567`)
+  })
+
+  it('优先替换较长密钥避免残留片段，并支持正则特殊字符', () => {
+    const out = redactSecrets('val=secret+1234$extra and secret+1234', [
+      'secret+1234',
+      'secret+1234$extra'
+    ])
+    expect(out).toBe('val=[REDACTED] and [REDACTED]')
   })
 })
 
