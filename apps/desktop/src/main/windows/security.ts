@@ -15,7 +15,8 @@ export function secureWebPreferences(options: { spellcheck?: boolean } = {}): We
     sandbox: true,
     nodeIntegration: false,
     webSecurity: true,
-    ...(options.spellcheck === false ? { spellcheck: false } : {})
+    devTools: !app.isPackaged,
+    spellcheck: options.spellcheck ?? false
   }
 }
 

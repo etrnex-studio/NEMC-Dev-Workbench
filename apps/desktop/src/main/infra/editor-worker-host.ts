@@ -7,6 +7,7 @@ import type { Logger } from './logger'
 export interface EditorWorkerHost {
   renderScene(options: RenderSceneOptions): Promise<RenderSceneResult>
   invalidatePack(packRoot?: string): Promise<void>
+  scheduleIdleTerminate?: (delayMs?: number) => void
   dispose(): void
 }
 
@@ -29,11 +30,13 @@ interface WorkerHostState {
   readonly logger: Logger
   readonly pending: Map<number, PendingCall>
   child: UtilityProcess | null
+  idleTimer: ReturnType<typeof setTimeout> | null
   disposed: boolean
   nextId: number
 }
 
 const REQUEST_TIMEOUT_MS = 12_000
+const DEFAULT_IDLE_TERMINATE_MS = 30_000
 const MAX_PENDING = 64
 const SENSITIVE_ENV_KEY =
   /^(?:NEMC_MCP_TOKEN|MCWB_MCP_TOKEN)$|(?:^|_)(?:TOKEN|SECRET|PASSWORD|API_KEY|COOKIE|CREDENTIAL|PRIVATE_KEY)(?:$|_)/i
@@ -87,7 +90,8 @@ function ensureWorkerChild(state: WorkerHostState): UtilityProcess {
   if (state.child) return state.child
   const proc = utilityProcess.fork(state.workerPath, [], {
     serviceName: 'NEMC JSON UI Engine',
-    env: filterWorkerEnv()
+    env: filterWorkerEnv(),
+    execArgv: ['--max-old-space-size=256']
   })
   proc.on('message', (data: unknown) => handleWorkerMessage(state.pending, proc, data))
   proc.on('exit', (code) => {
@@ -118,6 +122,12 @@ function handleRequestTimeout(state: WorkerHostState, id: number, proc: UtilityP
   safeKill(proc)
 }
 
+function clearIdleTimer(state: WorkerHostState): void {
+  if (!state.idleTimer) return
+  clearTimeout(state.idleTimer)
+  state.idleTimer = null
+}
+
 function sendWorkerRequest<T>(
   state: WorkerHostState,
   payload: Record<string, unknown>
@@ -126,6 +136,7 @@ function sendWorkerRequest<T>(
   if (state.pending.size >= MAX_PENDING) {
     return Promise.reject(new Error('离线渲染队列已满，请稍后重试'))
   }
+  clearIdleTimer(state)
   return new Promise<T>((resolve, reject) => {
     const proc = ensureWorkerChild(state)
     const id = state.nextId++
@@ -147,6 +158,7 @@ export function createEditorWorkerHost(logger: Logger): EditorWorkerHost {
     logger,
     pending: new Map(),
     child: null,
+    idleTimer: null,
     disposed: false,
     nextId: 1
   }
@@ -157,7 +169,19 @@ export function createEditorWorkerHost(logger: Logger): EditorWorkerHost {
       if (state.disposed || !state.child) return
       await sendWorkerRequest<null>(state, { kind: 'invalidate', packRoot })
     },
+    scheduleIdleTerminate(delayMs = DEFAULT_IDLE_TERMINATE_MS) {
+      if (state.disposed || !state.child) return
+      clearIdleTimer(state)
+      state.idleTimer = setTimeout(() => {
+        state.idleTimer = null
+        if (state.disposed || !state.child || state.pending.size > 0) return
+        const proc = state.child
+        state.child = null
+        safeKill(proc)
+      }, delayMs)
+    },
     dispose() {
+      clearIdleTimer(state)
       state.disposed = true
       rejectMatching(state.pending, () => true, '编辑器引擎已关闭')
       if (state.child) safeKill(state.child)

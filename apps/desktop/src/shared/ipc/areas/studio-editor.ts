@@ -106,11 +106,11 @@ export interface StudioEditorContract {
     response: JsonUiScreenshotResult
   }
   'studio-editor:draft-preview': {
-    request: Omit<JsonUiRenderQuery, 'target' | 'skipRaster'>
+    request: Omit<JsonUiRenderQuery, 'target'>
     response: EditorDraftPreviewResult
   }
   'studio-editor:draft-apply': {
-    request: Omit<JsonUiRenderQuery, 'target' | 'skipRaster'> & {
+    request: Omit<JsonUiRenderQuery, 'target'> & {
       readonly notifyRenderer?: boolean
     }
     response: JsonUiSceneView
@@ -201,11 +201,11 @@ export interface StudioEditorContract {
     response: { readonly tabId: string; readonly dirty: boolean }
   }
   'studio-editor:session-reload': {
-    request: Omit<JsonUiRenderQuery, 'target' | 'skipRaster'>
+    request: Omit<JsonUiRenderQuery, 'target'>
     response: JsonUiSceneView
   }
   'studio-editor:project-fonts': {
-    request: { readonly projectId: string }
+    request: { readonly projectId: string; readonly names?: readonly string[] }
     response: StudioFontBundle
   }
   'studio-editor:glyph-sheets': {

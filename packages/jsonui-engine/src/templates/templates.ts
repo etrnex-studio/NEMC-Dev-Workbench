@@ -56,6 +56,8 @@ function buildResolvedDef(ref: string, entry: DefEntry, parent: JsonUiRecord): J
   }
 }
 
+const MAX_DEF_CACHE = 512
+
 export class UiIndex {
   readonly defs = new Map<string, DefEntry>()
   readonly globals: JsonUiRecord
@@ -229,7 +231,11 @@ export class UiIndex {
       return [{}, '', true]
     }
     const cached = this.defCache.get(ref)
-    if (cached) return [cached[0], cached[1], false]
+    if (cached) {
+      this.defCache.delete(ref)
+      this.defCache.set(ref, cached)
+      return [cached[0], cached[1], false]
+    }
     const entry = this.lookupDef(ref)
     if (!entry) {
       this.problems.push(`未找到引用的控件定义：${ref}`)
@@ -242,8 +248,17 @@ export class UiIndex {
       buildResolvedDef(ref, entry, parent),
       entry.namespace
     ]
-    if (!broken) this.defCache.set(ref, resolved)
+    if (!broken) this.cacheResolvedDef(ref, resolved)
     return [resolved[0], resolved[1], broken]
+  }
+
+  private cacheResolvedDef(ref: string, resolved: readonly [JsonUiRecord, string]): void {
+    this.defCache.set(ref, resolved)
+    while (this.defCache.size > MAX_DEF_CACHE) {
+      const oldest = this.defCache.keys().next().value
+      if (oldest === undefined) break
+      this.defCache.delete(oldest)
+    }
   }
 
   private checkBudgetExhausted(budget: ExpansionBudget): boolean {

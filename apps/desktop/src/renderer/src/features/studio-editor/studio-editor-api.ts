@@ -43,7 +43,8 @@ export const studioEditorApi = {
     invoke('studio-editor:tab-detach', { windowId, tabId }),
   mergeTab: (fromWindowId: string, toWindowId: string, tabId: string) =>
     invoke('studio-editor:tab-merge', { fromWindowId, toWindowId, tabId }),
-  renderJsonUi: (params: RenderParams) => invoke('studio-editor:jsonui-render', params),
+  renderJsonUi: (params: RenderParams) =>
+    invoke('studio-editor:jsonui-render', { ...params, skipRaster: true }),
   previewJsonUiNode: (params: RenderParams & { readonly nodePath: string }) =>
     invoke('studio-editor:jsonui-node-preview', params),
   mutateJsonUi: (
@@ -51,7 +52,7 @@ export const studioEditorApi = {
       readonly mutation: JsonUiMutationInput
       readonly targetFile?: string
     }
-  ) => invoke('studio-editor:jsonui-mutate', params),
+  ) => invoke('studio-editor:jsonui-mutate', { ...params, skipRaster: true }),
   inspectSourceNode: (input: {
     readonly projectId: string
     readonly filePath: string
@@ -59,11 +60,14 @@ export const studioEditorApi = {
   }) => invoke('studio-editor:inspect-source-node', input),
   saveSourceFile: (projectId: string, filePath: string) =>
     invoke('studio-editor:save-source-file', { projectId, filePath }),
-  undo: (params: RenderParams) => invoke('studio-editor:history-undo', params),
-  redo: (params: RenderParams) => invoke('studio-editor:history-redo', params),
-  draftPreview: (params: RenderParams) => invoke('studio-editor:draft-preview', params),
+  undo: (params: RenderParams) =>
+    invoke('studio-editor:history-undo', { ...params, skipRaster: true }),
+  redo: (params: RenderParams) =>
+    invoke('studio-editor:history-redo', { ...params, skipRaster: true }),
+  draftPreview: (params: RenderParams) =>
+    invoke('studio-editor:draft-preview', { ...params, skipRaster: true }),
   draftApply: (params: RenderParams) =>
-    invoke('studio-editor:draft-apply', { ...params, notifyRenderer: true }),
+    invoke('studio-editor:draft-apply', { ...params, skipRaster: true, notifyRenderer: true }),
   draftDiscard: (tabId: string) =>
     invoke('studio-editor:draft-discard', { tabId, notifyRenderer: true }),
   mockupList: (tabId: string) => invoke('studio-editor:mockup-list', { tabId }),
@@ -72,8 +76,10 @@ export const studioEditorApi = {
   mockupDelete: (tabId: string, mockupId: string) =>
     invoke('studio-editor:mockup-delete', { tabId, mockupId }),
   saveSession: (tabId: string) => invoke('studio-editor:session-save', { tabId }),
-  reloadSession: (params: RenderParams) => invoke('studio-editor:session-reload', params),
-  projectFonts: (projectId: string) => invoke('studio-editor:project-fonts', { projectId }),
+  reloadSession: (params: RenderParams) =>
+    invoke('studio-editor:session-reload', { ...params, skipRaster: true }),
+  projectFonts: (projectId: string, names?: readonly string[]) =>
+    invoke('studio-editor:project-fonts', names ? { projectId, names } : { projectId }),
   glyphSheets: (projectId: string, pages: readonly string[]) =>
     invoke('studio-editor:glyph-sheets', { projectId, pages }),
   projectTextures: (projectId: string, textures: readonly string[]) =>

@@ -6,7 +6,8 @@ import { classify, type ShownLine } from '../log-filter'
 import { logsApi } from '../logs-api'
 
 /** 每个来源在界面里保留的行数（主进程的完整内容在日志文件里）。 */
-const KEEP = 50_000
+const KEEP = 20_000
+const MAX_CACHED_SOURCES = 6
 
 interface Cache {
   lines: readonly ShownLine[]
@@ -69,9 +70,25 @@ export function useLogLines(selectedId: Ref<string | null>) {
     if (selectedId.value === id) current.value = snapshotOf(cache)
   }
 
+  function touchCache(id: string, cache: Cache): void {
+    caches.delete(id)
+    caches.set(id, cache)
+    while (caches.size > MAX_CACHED_SOURCES) {
+      let evicted = false
+      for (const oldId of caches.keys()) {
+        if (oldId === selectedId.value || oldId === id) continue
+        caches.delete(oldId)
+        evicted = true
+        break
+      }
+      if (!evicted) break
+    }
+  }
+
   async function load(id: string): Promise<void> {
     let cache = caches.get(id)
-    if (!cache) caches.set(id, (cache = emptyCache()))
+    if (!cache) cache = emptyCache()
+    touchCache(id, cache)
     if (!cache.loaded && !cache.loading) await fetchInitial(id, cache)
     publish(id, cache)
   }

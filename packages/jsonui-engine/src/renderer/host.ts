@@ -43,7 +43,7 @@ interface HostState {
   readonly langCaches: Map<string, Record<string, string>>
 }
 
-const MAX_STACK_CACHES = 3
+const MAX_STACK_CACHES = 1
 const MAX_LOGICAL_DIM = Math.floor(MAX_RASTER_DIM / RENDER_SCALE)
 
 function normalizeRootPath(p: string): string {

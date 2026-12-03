@@ -77,9 +77,9 @@ export async function decodeGlyphSheet(
   asset: StudioGlyphSheetAsset
 ): Promise<DecodedGlyphSheet | null> {
   try {
-    const copy = new Uint8Array(asset.bytes.byteLength)
-    copy.set(asset.bytes)
-    const bitmap = await createImageBitmap(new Blob([copy], { type: 'image/png' }))
+    const bitmap = await createImageBitmap(
+      new Blob([asset.bytes as BlobPart], { type: 'image/png' })
+    )
     const canvas = document.createElement('canvas')
     let ctx: CanvasRenderingContext2D | null = null
     try {
@@ -109,6 +109,13 @@ export async function decodeGlyphSheet(
 }
 
 let tintCanvas: HTMLCanvasElement | null = null
+
+export function releaseGlyphTintCanvas(): void {
+  if (!tintCanvas) return
+  tintCanvas.width = 0
+  tintCanvas.height = 0
+  tintCanvas = null
+}
 
 function getTintCtx(w: number, h: number): CanvasRenderingContext2D | null {
   if (!tintCanvas) tintCanvas = document.createElement('canvas')

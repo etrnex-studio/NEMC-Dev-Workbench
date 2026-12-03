@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** JSON UI Design 编辑器主视图：编辑域栏 + 动作栏 + 四区可交互拖拽停靠布局 + 离线画布与状态栏。 */
-import { computed, onBeforeUnmount, onMounted, provide, ref, toRef, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
   JsonUiMutationInput,
@@ -13,7 +13,12 @@ import { JsonUiCanvas } from './canvas'
 import JsonUiActionBar from './JsonUiActionBar.vue'
 import JsonUiDockSlot from './JsonUiDockSlot.vue'
 import { createJsonUiAgentAdapter } from './jsonui-agent-adapter'
-import { useProjectFonts, useProjectTextures } from './rendering'
+import {
+  STUDIO_PROJECT_FONTS_KEY,
+  STUDIO_PROJECT_TEXTURES_KEY,
+  useProjectFonts,
+  useProjectTextures
+} from './rendering'
 import { createNodePreviewHost, JSONUI_NODE_PREVIEW_HOST_KEY } from './tree'
 import { useJsonUiEditor } from './use-jsonui-editor'
 
@@ -90,8 +95,9 @@ onBeforeUnmount(() => {
   emit('unregisterAdapter', agentAdapter)
 })
 
-const fonts = useProjectFonts(toRef(props, 'projectId'))
-const textures = useProjectTextures(toRef(props, 'projectId'))
+const projectIdRef = toRef(props, 'projectId')
+const fonts = inject(STUDIO_PROJECT_FONTS_KEY, null) ?? useProjectFonts(projectIdRef)
+const textures = inject(STUDIO_PROJECT_TEXTURES_KEY, null) ?? useProjectTextures(projectIdRef)
 provide(
   JSONUI_NODE_PREVIEW_HOST_KEY,
   createNodePreviewHost({ scene: ed.scene, renderQuery: ed.renderQuery, fonts, textures })

@@ -39,6 +39,7 @@ import {
   applyTurnStreamEvent,
   extractImagePayloads,
   makeTurnMessage,
+  pruneOldTurnSnapshots,
   selectAvailableClis,
   serializeAttachmentNotes,
   type ChatTurnMessage
@@ -154,6 +155,7 @@ function applyMsgTurnEvent(ctx: ChatCtx, msg: ChatTurnMessage, event: AgentChatS
     applyTurnStreamEvent(msg, event as Parameters<typeof applyTurnStreamEvent>[1], ctx.getAdapter())
   ) {
     if (event.type === 'turn_done') {
+      pruneOldTurnSnapshots(ctx.s.messages.value)
       void refreshDraftForTurn(ctx.s.messages, msg, ctx.getAdapter()).finally(() => {
         void persistConversationOp(ctx).finally(() => resumeDeferredProjectSwitch(ctx))
       })

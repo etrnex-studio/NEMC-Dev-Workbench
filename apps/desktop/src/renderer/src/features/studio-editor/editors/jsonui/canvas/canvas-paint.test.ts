@@ -46,12 +46,12 @@ describe('canvas-paint sharp pixel-grid resampling and pixel-snapped text', () =
     expect(m.pixelScale).toBeCloseTo(m.dstW / 512, 6)
   })
 
-  it('clamps huge backing canvas dimensions to <= 16384 while preserving aspect ratio', () => {
+  it('clamps huge backing canvas dimensions to <= 4096 while preserving aspect ratio', () => {
     const m = computeCanvasBackingMetrics([2560, 1440], 4, 3)
-    expect(m.dstW).toBeLessThanOrEqual(16384)
-    expect(m.dstH).toBeLessThanOrEqual(16384)
-    expect(m.dstW).toBe(16384)
-    expect(m.dstH).toBe(Math.floor(16384 * (1440 / 2560)))
+    expect(m.dstW).toBeLessThanOrEqual(4096)
+    expect(m.dstH).toBeLessThanOrEqual(4096)
+    expect(m.dstW).toBe(4096)
+    expect(m.dstH).toBe(Math.floor(4096 * (1440 / 2560)))
     expect(m.pixelScale).toBeCloseTo(m.dstW / 2560, 6)
   })
 

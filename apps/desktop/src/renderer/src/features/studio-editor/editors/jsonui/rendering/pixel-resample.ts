@@ -13,11 +13,16 @@ const BG_R = 20
 const BG_G = 22
 const BG_B = 26
 
+const MAX_RETAINED_SCRATCH_FLOATS = 1_048_576
 let scratchRowBuf = new Float32Array(0)
 
 function ensureScratch(len: number): Float32Array {
   if (scratchRowBuf.length < len) scratchRowBuf = new Float32Array(len)
   return scratchRowBuf
+}
+
+export function releaseResampleScratch(): void {
+  if (scratchRowBuf.length > 0) scratchRowBuf = new Float32Array(0)
 }
 
 export function isExactIntegerUpscale(
@@ -143,6 +148,7 @@ export function blitSharpPixelArt(opts: {
     const ty = yTaps[dy]
     if (ty) writeVerticalRow({ mid, dw, ty, dst: opts.dst, dstRowOffset: dy * dw })
   }
+  if (scratchRowBuf.length > MAX_RETAINED_SCRATCH_FLOATS) releaseResampleScratch()
 }
 
 function sampleGlyphBoxAlpha(

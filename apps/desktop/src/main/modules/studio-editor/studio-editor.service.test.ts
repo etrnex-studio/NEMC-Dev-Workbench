@@ -240,7 +240,14 @@ describe('studio-editor service: multi-window detach/merge & multi-project isola
       expect(st.value.projectFiles.some((f) => f.relativePath.includes('.git'))).toBe(false)
     }
 
-    const fonts = await service.projectFonts(p1.id)
+    const fontIndex = await service.projectFonts({ projectId: p1.id, names: [] })
+    expect(isOk(fontIndex)).toBe(true)
+    if (isOk(fontIndex)) {
+      expect(fontIndex.value.faces).toHaveLength(0)
+      expect(fontIndex.value.aliases['default']).toEqual(['DemoFont'])
+    }
+
+    const fonts = await service.projectFonts({ projectId: p1.id, names: ['DemoFont'] })
     expect(isOk(fonts)).toBe(true)
     if (isOk(fonts)) {
       expect(fonts.value.faces.some((f) => f.name === 'DemoFont')).toBe(true)

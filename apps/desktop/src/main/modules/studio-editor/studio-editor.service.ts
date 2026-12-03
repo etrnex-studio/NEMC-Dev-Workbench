@@ -174,7 +174,10 @@ export interface StudioEditorService {
   redo(query: RenderQuery & { readonly notifyRenderer?: boolean }): Promise<Result<JsonUiSceneView>>
   saveSession(tabId: string): Promise<Result<{ readonly tabId: string; readonly dirty: boolean }>>
   reloadSession(query: RenderQuery): Promise<Result<JsonUiSceneView>>
-  projectFonts(projectId: string): Promise<Result<StudioFontBundle>>
+  projectFonts(input: {
+    readonly projectId: string
+    readonly names?: readonly string[]
+  }): Promise<Result<StudioFontBundle>>
   glyphSheets(input: {
     readonly projectId: string
     readonly pages: readonly string[]
@@ -251,11 +254,11 @@ async function saveSessionAndDetached(
 
 async function projectFontsOp(
   ctx: EditorRuntimeContext,
-  projectId: string
+  input: { readonly projectId: string; readonly names?: readonly string[] }
 ): Promise<Result<StudioFontBundle>> {
-  const projRes = await ctx.deps.projectOf(projectId)
+  const projRes = await ctx.deps.projectOf(input.projectId)
   return isOk(projRes)
-    ? ok(await scanProjectFonts(projRes.value, await getCachedDevPackPath(ctx)))
+    ? ok(await scanProjectFonts(projRes.value, await getCachedDevPackPath(ctx), input.names))
     : projRes
 }
 
@@ -321,7 +324,8 @@ function createRuntimeContext(deps: StudioEditorDeps): EditorRuntimeContext {
 
 function createProjectAssetOps(ctx: EditorRuntimeContext) {
   return {
-    projectFonts: (projectId: string) => projectFontsOp(ctx, projectId),
+    projectFonts: (input: { readonly projectId: string; readonly names?: readonly string[] }) =>
+      projectFontsOp(ctx, input),
     glyphSheets: (input: { readonly projectId: string; readonly pages: readonly string[] }) =>
       glyphSheetsOp(ctx, input),
     projectTextures: (input: {

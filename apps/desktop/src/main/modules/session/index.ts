@@ -40,14 +40,22 @@ async function activeIdentity(accounts: {
   return record ? { platformKey: record.platformKey, name: record.alias ?? record.nickname } : null
 }
 
+function createLazyDemoClient(
+  approvals: ReturnType<typeof createApprovalRegistry>
+): () => NemcClient {
+  let cached: NemcClient | null = null
+  return () => {
+    if (!cached) {
+      cached = createNemcClient({ fetch: createDemoPlatform().fetch, approvals, readCache: true })
+    }
+    return cached
+  }
+}
+
 export function createSessionModule(deps: SessionModuleDeps) {
   // 审批凭证由界面确认后签发，所有账号的客户端共用一个登记处
   const approvals = createApprovalRegistry()
-  const demoClient = createNemcClient({
-    fetch: createDemoPlatform().fetch,
-    approvals,
-    readCache: true
-  })
+  const getDemoClient = createLazyDemoClient(approvals)
   // 会话检查用不带缓存的新客户端：users/me 同时负责续期会话
   const partitionClient = (accountId: string): NemcClient =>
     createNemcClient({ fetch: deps.sessions.fetchFor(accountId), approvals })
@@ -69,13 +77,13 @@ export function createSessionModule(deps: SessionModuleDeps) {
   const clientFor = async (accountId: string): Promise<NemcClient | undefined> => {
     const record = await accounts.record(accountId)
     if (!record) return undefined
-    return record.method === 'demo' ? demoClient : cachedClient(accountId)
+    return record.method === 'demo' ? getDemoClient() : cachedClient(accountId)
   }
   const accounts = createAccountsService({
     ...deps,
     checkIdentity: async (accountId) => {
       const record = await accounts.record(accountId)
-      const client = record?.method === 'demo' ? demoClient : partitionClient(accountId)
+      const client = record?.method === 'demo' ? getDemoClient() : partitionClient(accountId)
       return client.identity.me()
     },
     onActive: (accountId) => {
@@ -87,7 +95,7 @@ export function createSessionModule(deps: SessionModuleDeps) {
   const login = createLoginService({
     ...deps,
     checkIdentity: (accountId) => partitionClient(accountId).identity.me(),
-    checkDemoIdentity: () => demoClient.identity.me(),
+    checkDemoIdentity: () => getDemoClient().identity.me(),
     register: accounts.register
   })
 
@@ -95,7 +103,7 @@ export function createSessionModule(deps: SessionModuleDeps) {
     const record = await accounts.activeRecord()
     if (!record) return fail('unauthenticated', '没有登录的账号', { code: 'signed_out' })
     const demo = record.method === 'demo'
-    return ok({ client: demo ? demoClient : cachedClient(record.id), demo })
+    return ok({ client: demo ? getDemoClient() : cachedClient(record.id), demo })
   }
 
   return {

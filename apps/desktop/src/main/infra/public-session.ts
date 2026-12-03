@@ -3,4 +3,5 @@ import { session, type Session } from 'electron'
 
 const PUBLIC_PARTITION = 'nw-public'
 
-export const publicSession = (): Session => session.fromPartition(PUBLIC_PARTITION)
+export const publicSession = (): Session =>
+  session.fromPartition(PUBLIC_PARTITION, { cache: false })

@@ -4,8 +4,19 @@ import { join } from 'node:path'
 import { markerPath } from '../projects.marker'
 
 const MAX_ICON_BYTES = 256 * 1024
+const MAX_ICON_CACHE = 64
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47])
 const iconCache = new Map<string, { mtime: number; url: string }>()
+
+function putIconCache(file: string, entry: { mtime: number; url: string }): void {
+  iconCache.delete(file)
+  iconCache.set(file, entry)
+  while (iconCache.size > MAX_ICON_CACHE) {
+    const oldest = iconCache.keys().next().value
+    if (oldest === undefined) break
+    iconCache.delete(oldest)
+  }
+}
 
 async function mtimeOf(path: string): Promise<number | null> {
   try {
@@ -21,12 +32,15 @@ async function iconAt(file: string): Promise<string> {
     const info = await stat(file)
     if (!info.isFile() || info.size > MAX_ICON_BYTES) return ''
     const cached = iconCache.get(file)
-    if (cached?.mtime === info.mtimeMs) return cached.url
+    if (cached?.mtime === info.mtimeMs) {
+      putIconCache(file, cached)
+      return cached.url
+    }
     const bytes = await readFile(file)
     const url = bytes.subarray(0, 4).equals(PNG_SIGNATURE)
       ? `data:image/png;base64,${bytes.toString('base64')}`
       : ''
-    iconCache.set(file, { mtime: info.mtimeMs, url })
+    putIconCache(file, { mtime: info.mtimeMs, url })
     return url
   } catch {
     // 没有图标时界面显示名称首字

@@ -234,12 +234,26 @@ function queries(sources: Map<string, LogSource>) {
   }
 }
 
+const MAX_ENDED_SOURCES = 8
+
+function pruneEndedSources(sources: Map<string, LogSource>): void {
+  const ended = [...sources.values()]
+    .filter((s) => !s.live)
+    .sort((a, b) => (a.endedAt ?? a.startedAt) - (b.endedAt ?? b.startedAt))
+  const overflow = ended.length - MAX_ENDED_SOURCES
+  for (let i = 0; i < overflow; i += 1) {
+    const old = ended[i]
+    if (old) sources.delete(old.id)
+  }
+}
+
 export function createRegistry(deps: RegistryDeps): Registry {
   const sources = new Map<string, LogSource>()
   const publishSources = (): void => {
     deps.publish('logs:sources-changed', [...sources.values()].map(viewOf))
   }
   const changed = (projectId: string): void => {
+    pruneEndedSources(sources)
     publishSources()
     deps.publish('testing:changed', { projectId })
   }

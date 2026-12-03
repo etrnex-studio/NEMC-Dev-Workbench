@@ -63,6 +63,17 @@ const LICENSE_FILES = [
 const appWindows = (entry: RendererEntry): BrowserWindow[] =>
   BrowserWindow.getAllWindows().filter((w) => isTrustedRendererUrl(w.webContents.getURL(), entry))
 
+function targetsForChannel(entry: RendererEntry, channel: string) {
+  const all = appWindows(entry).map((w) => w.webContents)
+  if (channel === 'logs:appended') {
+    return all.filter((wc) => wc.getURL().includes('#/tools/logs'))
+  }
+  if (channel.startsWith('studio-editor:') || channel.startsWith('agent-chat:')) {
+    return all.filter((wc) => wc.getURL().includes('#/tools/editor'))
+  }
+  return all
+}
+
 /** 应用设置：保存后给原生窗口换色，并通知各窗口同步语言与主题。 */
 function createSettings(paths: AppPaths, logger: Logger, publish: Publish) {
   return createSettingsModule({
@@ -242,7 +253,7 @@ function createModules(paths: AppPaths, logger: Logger, ui: BootstrapUi) {
   const { entry } = ui
   const windows = () => appWindows(entry)
   const session = createSession(paths, logger, windows)
-  const publish = createPublisher(() => windows().map((w) => w.webContents))
+  const publish = createPublisher((channel) => targetsForChannel(entry, channel))
   const settings = createSettings(paths, logger, publish)
   const locale = async () => (await settings.service.get()).locale
   const dialogs = createFileDialogs(() => windows()[0], locale)
@@ -304,6 +315,8 @@ function registerLifecycle(openWindow: () => BrowserWindow, focusMain: () => voi
 
 export async function bootstrap(): Promise<void> {
   if (!app.requestSingleInstanceLock()) return void app.quit()
+  app.commandLine.appendSwitch('disk-cache-size', String(64 * 1024 * 1024))
+  app.commandLine.appendSwitch('media-cache-size', String(16 * 1024 * 1024))
   registerAppScheme()
   await app.whenReady()
   // 只有 Windows 版的 Electron 提供这个方法

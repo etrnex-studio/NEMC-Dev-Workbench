@@ -16,9 +16,9 @@ interface CachedTexture {
 }
 
 const MAX_SIDECAR_BYTES = 2 * 1024 * 1024
-const MAX_SPRITE_CACHE = 256
-const MAX_SPRITE_BYTES = 24 * 1024 * 1024
-const MAX_TEXTURE_BYTES = 32 * 1024 * 1024
+const MAX_SPRITE_CACHE = 128
+const MAX_SPRITE_BYTES = 12 * 1024 * 1024
+const MAX_TEXTURE_BYTES = 16 * 1024 * 1024
 const MAX_NULL_CACHE = 512
 
 function readSidecarFile(sidecarFile: string | null): TextureSidecar | null {

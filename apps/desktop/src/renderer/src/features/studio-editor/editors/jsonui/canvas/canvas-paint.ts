@@ -10,6 +10,7 @@ import {
   drawCachedLabelBitmap,
   drawNativeImagePatch,
   isExactIntegerUpscale,
+  releaseResampleScratch,
   TEXT_REF_SCALE,
   wrapFormattedLines,
   type FontProvider,
@@ -19,7 +20,7 @@ import {
 
 export { computeBedrockInkOffsetY, TEXT_REF_SCALE, wrapFormattedLines }
 
-const MAX_CANVAS_BACKING_DIM = 16384
+const MAX_CANVAS_BACKING_DIM = 4096
 
 interface CachedSourceBuffer {
   canvas: HTMLCanvasElement
@@ -39,6 +40,7 @@ export function releaseCanvasPaintCache(): void {
     cachedSource = null
   }
   cachedResampled = null
+  releaseResampleScratch()
 }
 
 function resolveSourceCanvas(
@@ -223,6 +225,14 @@ function paintRasterFallback(
   }
 }
 
+function canUseNativeDrawOps(
+  sc: JsonUiSceneView,
+  textures?: TextureProvider
+): textures is TextureProvider {
+  if (!textures || !sc.drawOps || sc.drawOps.length === 0) return false
+  return textures.hasAll(sc.drawOps) || sc.rgba.byteLength === 0
+}
+
 export function paintSceneToCanvas(
   canvas: HTMLCanvasElement,
   sc: JsonUiSceneView,
@@ -242,7 +252,8 @@ export function paintSceneToCanvas(
   if (canvas.height !== dstH) canvas.height = dstH
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  if (sc.drawOps && sc.drawOps.length > 0 && opts.textures?.hasAll(sc.drawOps)) {
+  if (canUseNativeDrawOps(sc, opts.textures) && sc.drawOps) {
+    if (cachedSource || cachedResampled) releaseCanvasPaintCache()
     ctx.fillStyle = '#14161A'
     ctx.fillRect(0, 0, dstW, dstH)
     paintDrawOpsList(

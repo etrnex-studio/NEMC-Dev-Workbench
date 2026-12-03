@@ -4,20 +4,28 @@
  */
 import { createI18n } from 'vue-i18n'
 import type { Locale } from '../../../shared/dto/settings'
-import enUS from './locales/en-US'
 import zhCN, { type MessageSchema } from './locales/zh-CN'
 
 export const i18n = createI18n<[MessageSchema], Locale, false>({
   legacy: false,
   locale: 'zh-CN',
   fallbackLocale: 'zh-CN',
-  messages: { 'zh-CN': zhCN, 'en-US': enUS }
+  messages: { 'zh-CN': zhCN } as Record<Locale, MessageSchema>
 })
 
 /** 机器翻译、尚未人工复审的语言。 */
 export const MACHINE_TRANSLATED: readonly Locale[] = ['en-US']
 
-export function applyLocale(locale: Locale): void {
+const loadedLocales = new Set<Locale>(['zh-CN'])
+
+export async function applyLocale(locale: Locale): Promise<void> {
+  if (!loadedLocales.has(locale)) {
+    if (locale === 'en-US') {
+      const mod = await import('./locales/en-US')
+      i18n.global.setLocaleMessage('en-US', mod.default)
+      loadedLocales.add('en-US')
+    }
+  }
   i18n.global.locale.value = locale
   document.documentElement.lang = locale
 }

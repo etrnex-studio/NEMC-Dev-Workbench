@@ -34,7 +34,12 @@ function useDevDocsCatalogs() {
     }
   }
 
-  return { docs, docsLoading, ensure }
+  function clear(): void {
+    docs.value = {}
+    loaded = false
+  }
+
+  return { docs, docsLoading, ensure, clear }
 }
 
 function useRemoteListingSearch(
@@ -107,7 +112,13 @@ export function usePaletteData(
   }
 
   watch(isOpen, (open) => {
-    if (!open) return remote.clear()
+    if (!open) {
+      remote.clear()
+      projects.value = []
+      projectsLoaded = false
+      catalogs.clear()
+      return
+    }
     void ensureProjects()
     void refreshMcp()
     if (prefix.value === '?') void catalogs.ensure()

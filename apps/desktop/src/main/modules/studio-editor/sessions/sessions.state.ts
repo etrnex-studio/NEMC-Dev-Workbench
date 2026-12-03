@@ -180,19 +180,23 @@ export function cleanupOrphanSessions(
       .filter((id): id is string => Boolean(id))
   )
   for (const s of ctx.sessions.all()) {
-    if (
-      !activeProjects.has(s.projectId) &&
-      !ctx.windows.windowOfTab(s.tabId) &&
-      s.currentText === s.savedText
-    ) {
+    if (!activeProjects.has(s.projectId) && !ctx.windows.windowOfTab(s.tabId)) {
       ctx.sessions.remove(s.tabId)
     }
+  }
+  for (const projectId of [...ctx.assetsCache.keys()]) {
+    if (!activeProjects.has(projectId)) ctx.assetsCache.delete(projectId)
   }
   for (const [projectId, stop] of ctx.unwatchByProject) {
     if (!activeProjects.has(projectId)) {
       stop()
       ctx.unwatchByProject.delete(projectId)
     }
+  }
+  if (ctx.windows.all().length === 0) {
+    ctx.assetsCache.clear()
+    ctx.controlRenderCache.clear()
+    ctx.deps.worker.scheduleIdleTerminate?.()
   }
 }
 

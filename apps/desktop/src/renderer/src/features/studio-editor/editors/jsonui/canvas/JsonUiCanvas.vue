@@ -162,6 +162,10 @@ watch(
   }
 )
 onBeforeUnmount(() => {
+  if (canvasRef.value) {
+    canvasRef.value.width = 0
+    canvasRef.value.height = 0
+  }
   releaseCanvasPaintCache()
   clearLabelBitmapCache()
 })

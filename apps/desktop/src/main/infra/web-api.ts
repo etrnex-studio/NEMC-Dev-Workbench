@@ -28,7 +28,7 @@ export function createWebApi(prefixes: readonly string[]): WebApi {
   const allowed = (url: string) => prefixes.some((p) => url.startsWith(p))
   return async (url, request = {}) => {
     if (!allowed(url)) throw new Error(`不允许的地址：${url}`)
-    const ses = session.fromPartition('nw-web-api')
+    const ses = session.fromPartition('nw-web-api', { cache: false })
     const res = await ses.fetch(url, {
       method: request.method ?? 'GET',
       headers: { ...request.headers },

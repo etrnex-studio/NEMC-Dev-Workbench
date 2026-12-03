@@ -22,6 +22,13 @@ export interface WrappedLine {
 const inkSpanCache = new Map<string, readonly [number, number]>()
 let inkCanvas: HTMLCanvasElement | null = null
 
+export function releaseLabelInkCanvas(): void {
+  if (!inkCanvas) return
+  inkCanvas.width = 0
+  inkCanvas.height = 0
+  inkCanvas = null
+}
+
 export function rgbaCss(color: RgbaTuple): string {
   return `rgba(${color[0]}, ${color[1]}, ${color[2]}, ${color[3] / 255})`
 }

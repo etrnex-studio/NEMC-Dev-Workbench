@@ -225,7 +225,7 @@ function projectAssetRoutes(service: StudioEditorService): AnyRoute[] {
     defineRoute({
       channel: 'studio-editor:project-fonts',
       schema: projectFontsSchema,
-      handle: ({ projectId }) => service.projectFonts(projectId)
+      handle: (input) => service.projectFonts(input)
     }),
     defineRoute({
       channel: 'studio-editor:glyph-sheets',

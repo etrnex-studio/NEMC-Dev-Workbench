@@ -20,7 +20,7 @@ class FakeUtilityProcess extends EventEmitter {
 
 const forked: Array<{
   proc: FakeUtilityProcess
-  opts: { serviceName?: string; env?: Record<string, string> }
+  opts: { serviceName?: string; env?: Record<string, string>; execArgv?: string[] }
 }> = []
 
 vi.mock('electron', () => ({
@@ -29,7 +29,7 @@ vi.mock('electron', () => ({
       (
         _path: string,
         _args: string[],
-        opts: { serviceName?: string; env?: Record<string, string> }
+        opts: { serviceName?: string; env?: Record<string, string>; execArgv?: string[] }
       ) => {
         const proc = new FakeUtilityProcess()
         forked.push({ proc, opts })
@@ -142,5 +142,25 @@ describe('createEditorWorkerHost', () => {
     await expect(host.renderScene(dummyRenderOpts)).rejects.toThrow('已关闭')
     await expect(host.invalidatePack()).resolves.toBeUndefined()
     expect(forked).toHaveLength(0)
+  })
+
+  it('为子进程配置旧生代堆上限并在空闲超时后自动回收、下次请求按需重建', async () => {
+    const host = createEditorWorkerHost(silent)
+    const p1 = host.renderScene(dummyRenderOpts)
+    expect(forked[0]?.opts.execArgv).toContain('--max-old-space-size=256')
+    const firstProc = forked[0]?.proc
+    firstProc?.emit('message', { id: firstProc.sent[0]?.id, ok: true, result: { width: 64 } })
+    expect(await p1).toEqual({ width: 64 })
+
+    host.scheduleIdleTerminate?.(5_000)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(firstProc?.killed).toBe(true)
+
+    const p2 = host.renderScene(dummyRenderOpts)
+    expect(forked).toHaveLength(2)
+    const secondProc = forked[1]?.proc
+    secondProc?.emit('message', { id: secondProc.sent[0]?.id, ok: true, result: { width: 128 } })
+    expect(await p2).toEqual({ width: 128 })
+    host.dispose()
   })
 })

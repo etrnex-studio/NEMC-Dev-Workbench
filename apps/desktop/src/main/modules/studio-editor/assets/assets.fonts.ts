@@ -66,6 +66,13 @@ function cssFamilyOf(projectId: string, filePath: string): string {
   return `nw-ui-font-${hash}`
 }
 
+function toOwnedBytes(buf: Buffer): Uint8Array {
+  if (buf.byteOffset === 0 && buf.byteLength === buf.buffer.byteLength) {
+    return new Uint8Array(buf.buffer, 0, buf.byteLength)
+  }
+  return new Uint8Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
+}
+
 async function readFontFile(
   projectId: string,
   name: string,
@@ -78,7 +85,7 @@ async function readFontFile(
     return {
       name,
       cssFamily: cssFamilyOf(projectId, filePath),
-      bytes: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
+      bytes: toOwnedBytes(buf)
     }
   } catch {
     // 字体文件缺失或不可读时跳过
@@ -121,10 +128,20 @@ function mergeMetadataAliases(
   }
 }
 
+interface FontScanTarget {
+  readonly faces: Map<string, StudioFontFaceAsset>
+  readonly aliases: Record<string, readonly string[]>
+  readonly filter: ReadonlySet<string> | null
+}
+
+function shouldLoadFace(filter: ReadonlySet<string> | null, name: string): boolean {
+  return filter === null || filter.has(name)
+}
+
 async function scanLooseFonts(
   projectId: string,
   fontDir: string,
-  faceMap: Map<string, StudioFontFaceAsset>
+  target: FontScanTarget
 ): Promise<void> {
   let entries
   try {
@@ -134,72 +151,72 @@ async function scanLooseFonts(
     return
   }
   for (const entry of entries) {
-    if (!entry.isFile() || faceMap.size >= MAX_FONT_FACES) continue
+    if (!entry.isFile() || target.faces.size >= MAX_FONT_FACES) continue
     const ext = extname(entry.name).toLowerCase()
     if (!FONT_EXTS.has(ext)) continue
     const name = basename(entry.name, ext)
-    if (faceMap.has(name)) continue
+    if (!target.aliases[name]) target.aliases[name] = [name]
+    if (target.faces.has(name) || !shouldLoadFace(target.filter, name)) continue
     const asset = await readFontFile(projectId, name, join(fontDir, entry.name))
-    if (asset) faceMap.set(name, asset)
+    if (asset) target.faces.set(name, asset)
   }
 }
 
 async function collectRootFonts(
   projectId: string,
   root: string,
-  target: {
-    readonly faces: Map<string, StudioFontFaceAsset>
-    readonly aliases: Record<string, readonly string[]>
-  }
+  target: FontScanTarget
 ): Promise<void> {
   const meta = await readMetadata(root)
   for (const item of meta?.fonts ?? []) {
     if (target.faces.size >= MAX_FONT_FACES) break
     if (!item.font_name || !item.font_file) continue
+    if (!target.aliases[item.font_name]) target.aliases[item.font_name] = [item.font_name]
+    if (!shouldLoadFace(target.filter, item.font_name)) continue
     const full = resolve(root, item.font_file)
     if (!(await isRealPathInsideDir(root, full))) continue
     const asset = await readFontFile(projectId, item.font_name, full)
     if (asset) target.faces.set(item.font_name, asset)
   }
   mergeMetadataAliases(meta, target.aliases)
-  await scanLooseFonts(projectId, join(root, 'font'), target.faces)
+  await scanLooseFonts(projectId, join(root, 'font'), target)
 }
 
 async function loadDevpackBuiltinFonts(
   projectId: string,
   fontsDir: string | null,
-  target: {
-    readonly faces: Map<string, StudioFontFaceAsset>
-    readonly aliases: Record<string, readonly string[]>
-  }
+  target: FontScanTarget
 ): Promise<void> {
   if (!fontsDir) return
   for (const [fileName, aliasNames] of DEVPACK_TTF_ALIASES) {
     if (target.faces.size >= MAX_FONT_FACES) break
     const primary = aliasNames[0]
     if (!primary) continue
-    const full = join(fontsDir, fileName)
-    const asset = await readFontFile(projectId, primary, full)
-    if (!asset) continue
-    target.faces.set(primary, asset)
     for (const alias of aliasNames) {
       if (!target.aliases[alias]) target.aliases[alias] = [primary]
     }
+    if (!shouldLoadFace(target.filter, primary)) continue
+    const asset = await readFontFile(projectId, primary, join(fontsDir, fileName))
+    if (asset) target.faces.set(primary, asset)
   }
 }
 
 export async function scanProjectFonts(
   project: ProjectEditorTarget,
-  devPackPath: string | null
+  devPackPath: string | null,
+  names?: readonly string[]
 ): Promise<StudioFontBundle> {
   const stack = buildFontStack(project, devPackPath)
-  const faces = new Map<string, StudioFontFaceAsset>()
-  const aliases: Record<string, readonly string[]> = {}
-  await loadDevpackBuiltinFonts(project.id, stack.builtinFontsDir, { faces, aliases })
-  for (const root of stack.fontPackRoots()) {
-    await collectRootFonts(project.id, root, { faces, aliases })
+  const target: FontScanTarget = {
+    faces: new Map<string, StudioFontFaceAsset>(),
+    aliases: {},
+    filter: names ? new Set(names) : null
   }
-  return { faces: [...faces.values()], aliases }
+  await loadDevpackBuiltinFonts(project.id, stack.builtinFontsDir, target)
+  for (const root of stack.fontPackRoots()) {
+    await collectRootFonts(project.id, root, target)
+  }
+  return { faces: [...target.faces.values()], aliases: target.aliases }
 }
 
 async function isInsideAnyRoot(roots: readonly string[], file: string): Promise<boolean> {
@@ -226,7 +243,7 @@ export async function readGlyphSheets(
       const st = await stat(file)
       if (!st.isFile() || st.size === 0 || st.size > MAX_GLYPH_SHEET_BYTES) continue
       const buf = await readFile(file)
-      out.push({ page, bytes: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength) })
+      out.push({ page, bytes: toOwnedBytes(buf) })
     } catch {
       // 单页图集读取失败时跳过
       continue
@@ -255,7 +272,7 @@ export async function readProjectTextures(
       const buf = await readFile(file)
       out.push({
         texture: rawTex,
-        bytes: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
+        bytes: toOwnedBytes(buf)
       })
     } catch {
       // 单张贴图读取失败时跳过

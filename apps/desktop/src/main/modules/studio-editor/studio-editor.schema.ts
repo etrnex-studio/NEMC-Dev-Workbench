@@ -25,13 +25,13 @@ const baseRenderOpts = {
   safezoneInsets: z
     .tuple([z.number().int().min(0).max(200), z.number().int().min(0).max(200)])
     .optional(),
-  scenario: z.string().max(128).optional()
+  scenario: z.string().max(128).optional(),
+  skipRaster: z.boolean().optional()
 }
 
 const renderOpts = {
   ...baseRenderOpts,
-  target: z.enum(['live', 'draft']).optional(),
-  skipRaster: z.boolean().optional()
+  target: z.enum(['live', 'draft']).optional()
 }
 
 const mutationSchema = z.discriminatedUnion('kind', [
@@ -227,7 +227,12 @@ export const historyStepSchema = z
   .strict()
 export const sessionSaveSchema = z.object({ tabId: idSchema }).strict()
 export const sessionReloadSchema = z.object({ tabId: idSchema, ...baseRenderOpts }).strict()
-export const projectFontsSchema = z.object({ projectId: idSchema }).strict()
+export const projectFontsSchema = z
+  .object({
+    projectId: idSchema,
+    names: z.array(z.string().trim().min(1).max(128)).max(24).optional()
+  })
+  .strict()
 export const glyphSheetsSchema = z
   .object({
     projectId: idSchema,

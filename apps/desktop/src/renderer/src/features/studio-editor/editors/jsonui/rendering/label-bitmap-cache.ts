@@ -4,6 +4,7 @@ import { drawTintedGlyph, type DecodedGlyphSheet, type FontProvider } from './gl
 import {
   computeBedrockInkOffsetY,
   measureFontInkSpan,
+  releaseLabelInkCanvas,
   rgbaCss,
   sameStyle,
   shadowColorOf,
@@ -18,13 +19,15 @@ export { computeBedrockInkOffsetY, TEXT_REF_SCALE, wrapFormattedLines }
 
 const DEFAULT_STACK = '"Microsoft YaHei UI", "Segoe UI", sans-serif'
 const MIN_NATIVE_HINT_PX = 6
-const MAX_LABEL_CACHE = 256
-const MAX_LABEL_CANVAS_DIM = 4096
+const MAX_LABEL_CACHE = 128
+const MAX_LABEL_BYTES = 16 * 1024 * 1024
+const MAX_LABEL_CANVAS_DIM = 2048
 
 interface LabelBitmapEntry {
   readonly canvas: HTMLCanvasElement
   readonly padX: number
   readonly padY: number
+  readonly bytes: number
 }
 
 interface LabelRenderEnv {
@@ -40,6 +43,7 @@ interface LabelRenderEnv {
 }
 
 const labelBitmapCache = new Map<string, LabelBitmapEntry>()
+let labelCacheBytes = 0
 let measureCanvas: HTMLCanvasElement | null = null
 
 function releaseCanvas(canvas: HTMLCanvasElement): void {
@@ -50,6 +54,8 @@ function releaseCanvas(canvas: HTMLCanvasElement): void {
 export function clearLabelBitmapCache(): void {
   for (const entry of labelBitmapCache.values()) releaseCanvas(entry.canvas)
   labelBitmapCache.clear()
+  labelCacheBytes = 0
+  releaseLabelInkCanvas()
 }
 
 function getMeasureCtx(): CanvasRenderingContext2D | null {
@@ -275,7 +281,7 @@ function buildLabelBitmap(
       env
     )
   }
-  return { canvas, padX: pad, padY: pad }
+  return { canvas, padX: pad, padY: pad, bytes: canvas.width * canvas.height * 4 }
 }
 
 function labelCacheKey(
@@ -321,11 +327,18 @@ export function drawCachedLabelBitmap(
     if (!built) return
     entry = built
     labelBitmapCache.set(key, entry)
-    while (labelBitmapCache.size > MAX_LABEL_CACHE) {
+    labelCacheBytes += entry.bytes
+    while (
+      (labelBitmapCache.size > MAX_LABEL_CACHE || labelCacheBytes > MAX_LABEL_BYTES) &&
+      labelBitmapCache.size > 1
+    ) {
       const oldest = labelBitmapCache.keys().next().value
-      if (oldest === undefined) break
+      if (oldest === undefined || oldest === key) break
       const evicted = labelBitmapCache.get(oldest)
-      if (evicted) releaseCanvas(evicted.canvas)
+      if (evicted) {
+        releaseCanvas(evicted.canvas)
+        labelCacheBytes = Math.max(0, labelCacheBytes - evicted.bytes)
+      }
       labelBitmapCache.delete(oldest)
     }
   }

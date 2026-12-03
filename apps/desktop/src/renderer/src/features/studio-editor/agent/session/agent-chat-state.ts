@@ -1,4 +1,5 @@
 /** Agent 对话状态机纯辅助函数：CLI 筛选、附件摘要、工具列表更新、断线收敛与同标签差异计算。 */
+import { markRaw } from 'vue'
 import type {
   AgentChatCliOption,
   AgentChatConfigOption,
@@ -127,12 +128,26 @@ export function extractImagePayloads(
     }))
 }
 
+const MAX_IN_MEMORY_SNAPSHOT_TURNS = 6
+
+export function pruneOldTurnSnapshots(messages: ChatTurnMessage[]): void {
+  let kept = 0
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i]
+    if (!m || (!m.beforeSnapshot && !m.afterSnapshot)) continue
+    kept += 1
+    if (kept <= MAX_IN_MEMORY_SNAPSHOT_TURNS) continue
+    m.beforeSnapshot = null
+    m.afterSnapshot = null
+  }
+}
+
 export function finalizeTurnDiff(msg: ChatTurnMessage, adapter: EditorAgentAdapter): void {
   if (!msg.beforeSnapshot || !adapter.captureSnapshot || !adapter.computeDiff) return
   if (msg.tabId && adapter.tabId() !== msg.tabId) return
   const after = adapter.captureSnapshot()
   if (!after) return
-  msg.afterSnapshot = after
+  msg.afterSnapshot = markRaw(after)
   msg.diffs = adapter.computeDiff(msg.beforeSnapshot, after)
 }
 
@@ -156,6 +171,7 @@ export function makeTurnMessage(input: {
 }): ChatTurnMessage {
   return {
     ...input,
+    beforeSnapshot: input.beforeSnapshot ? markRaw(input.beforeSnapshot) : null,
     thought: '',
     tools: [],
     plan: [],

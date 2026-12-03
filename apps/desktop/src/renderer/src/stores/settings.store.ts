@@ -26,14 +26,14 @@ export const useSettingsStore = defineStore('settings', () => {
   const activeTheme = computed<ThemeName>(() => resolveTheme(theme.value, prefersDark.value))
   let subscribed = false
 
-  function adopt(next: AppSettings): void {
+  async function adopt(next: AppSettings): Promise<void> {
     settings.value = next
-    applyLocale(next.locale)
+    await applyLocale(next.locale)
   }
 
-  function accept(result: Result<AppSettings>): void {
+  async function accept(result: Result<AppSettings>): Promise<void> {
     if (isOk(result)) {
-      adopt(result.value)
+      await adopt(result.value)
       failure.value = null
     } else {
       failure.value = result
@@ -44,13 +44,13 @@ export const useSettingsStore = defineStore('settings', () => {
     // 设置在任一窗口保存后，各窗口（含日志窗口）都收到并同步
     if (!subscribed) {
       subscribed = true
-      subscribe('settings:changed', adopt)
+      subscribe('settings:changed', (next) => void adopt(next))
     }
-    accept(await invoke('settings:get', null))
+    await accept(await invoke('settings:get', null))
   }
 
   async function update(patch: AppSettingsPatch): Promise<void> {
-    accept(await invoke('settings:update', patch))
+    await accept(await invoke('settings:update', patch))
   }
 
   return { settings, failure, locale, theme, activeTheme, load, update }

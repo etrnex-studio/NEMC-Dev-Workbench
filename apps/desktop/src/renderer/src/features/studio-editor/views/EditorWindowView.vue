@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 多编辑器独立窗口外壳：管理标签合页分页、编辑器域注册分发、未保存关闭弹窗与二级新建向导。 */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { editorChatId } from '../../../../../shared/dto/agent-chat'
@@ -15,6 +15,7 @@ import {
   AgentChatPanel,
   createWindowAgentAdapter,
   createWorkspaceAgentAdapter,
+  type AgentChatPanelHandle,
   type EditorAgentAdapter,
   type EditorAgentAttachment
 } from '../agent'
@@ -25,6 +26,12 @@ import StudioCloseConfirmDialog from '../components/StudioCloseConfirmDialog.vue
 import StudioCreateAssetDialog from '../components/StudioCreateAssetDialog.vue'
 import { DockSplitter } from '../dock'
 import { resolveEditorComponent } from '../editors'
+import {
+  STUDIO_PROJECT_FONTS_KEY,
+  STUDIO_PROJECT_TEXTURES_KEY,
+  useProjectFonts,
+  useProjectTextures
+} from '../editors/jsonui/rendering'
 import { studioEditorApi } from '../studio-editor-api'
 
 const AGENT_WIDTH_KEY = 'nw.studioEditor.agentWidth'
@@ -54,8 +61,11 @@ const showCreateModal = ref(false)
 const agentOpen = ref(false)
 const agentMounted = ref(false)
 const agentWidth = ref(loadAgentWidth())
-const agentPanelRef = ref<InstanceType<typeof AgentChatPanel> | null>(null)
+const agentPanelRef = ref<AgentChatPanelHandle | null>(null)
 const domainAdapter = shallowRef<EditorAgentAdapter | null>(null)
+const windowProjectId = computed(() => state.value?.projectId ?? null)
+provide(STUDIO_PROJECT_FONTS_KEY, useProjectFonts(windowProjectId))
+provide(STUDIO_PROJECT_TEXTURES_KEY, useProjectTextures(windowProjectId))
 
 function toggleAgent(): void {
   if (!agentOpen.value) agentMounted.value = true
@@ -112,13 +122,24 @@ const activeAgentAdapter = createWindowAgentAdapter({
 })
 const chatSessionId = computed(() => editorChatId(windowId.value))
 
-async function handleSendToAgent(attachment: EditorAgentAttachment, draft?: string): Promise<void> {
+let pendingAgentSend: { readonly att: EditorAgentAttachment; readonly draft?: string } | null = null
+watch(agentPanelRef, (panel) => {
+  if (!panel || !pendingAgentSend) return
+  const next = pendingAgentSend
+  pendingAgentSend = null
+  panel.receiveAttachment(next.att, next.draft)
+})
+
+function handleSendToAgent(attachment: EditorAgentAttachment, draft?: string): void {
   if (!agentOpen.value) {
     agentMounted.value = true
     agentOpen.value = true
-    await nextTick()
   }
-  agentPanelRef.value?.receiveAttachment(attachment, draft)
+  if (agentPanelRef.value) {
+    agentPanelRef.value.receiveAttachment(attachment, draft)
+  } else {
+    pendingAgentSend = { att: attachment, draft }
+  }
 }
 
 const closePrompt = ref<{
