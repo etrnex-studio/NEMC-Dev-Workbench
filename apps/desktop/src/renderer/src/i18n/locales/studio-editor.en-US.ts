@@ -257,7 +257,13 @@ const studioEditor: typeof zhCN = {
     uiUnitsMeta: 'UI units {w}×{h} ({scale}x)',
     emptyDocHint: 'No controls in this file yet; drag a screen or control here',
     dropControlHint: 'Drop to add control under {path}',
-    marqueeRegionLabel: '#{seq} Region ({w}×{h})'
+    marqueeRegionLabel: '#{seq} Region ({w}×{h})',
+    layerMenuTitle: 'Select control here ({n})',
+    layerMenuReadOnly: 'Read-only',
+    layerMenuTransparent: 'Transparent',
+    layerMenuPrev: 'Previous page',
+    layerMenuNext: 'Next page',
+    layerMenuPage: '{page} / {total}'
   },
   domains: {
     jsonui: 'JSON UI'
