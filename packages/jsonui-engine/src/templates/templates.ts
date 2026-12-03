@@ -18,6 +18,7 @@ import {
   collectScope,
   isUiFile,
   orderedUiFiles,
+  peekUiNamespace,
   readUiJsonFile,
   safeCopyInto,
   substituteValue,
@@ -58,6 +59,11 @@ function buildResolvedDef(ref: string, entry: DefEntry, parent: JsonUiRecord): J
 
 const MAX_DEF_CACHE = 512
 
+interface LazyNamespaceFile {
+  readonly file: string
+  readonly writable: boolean
+}
+
 export class UiIndex {
   readonly defs = new Map<string, DefEntry>()
   readonly globals: JsonUiRecord
@@ -65,6 +71,7 @@ export class UiIndex {
   private readonly parent: UiIndex | null
   private readonly replacedNamespaces = new Set<string>()
   private readonly defCache = new Map<string, readonly [JsonUiRecord, string]>()
+  private readonly lazyNamespaces = new Map<string, LazyNamespaceFile[]>()
 
   constructor(parent: UiIndex | null = null) {
     this.parent = parent
@@ -81,26 +88,61 @@ export class UiIndex {
   inheritsBaseScreen(ref: string): boolean {
     return inheritsBaseScreenFromLookup((r) => this.lookupDef(r), ref)
   }
+  private materializeNamespace(ns: string): void {
+    if (!ns) return
+    const files = this.lazyNamespaces.get(ns)
+    if (!files) return
+    this.lazyNamespaces.delete(ns)
+    for (const item of files) {
+      try {
+        const parsed = readUiJsonFile(item.file)
+        if (isRecord(parsed) && typeof parsed['namespace'] === 'string' && parsed['namespace']) {
+          this.addDocument(parsed, false, { filePath: item.file, writable: item.writable })
+        }
+      } catch {
+        this.problems.push(`跳过无法解析的 UI 文件：${basename(item.file)}`)
+      }
+    }
+  }
   private lookupDef(ref: string): DefEntry | undefined {
+    const dot = ref.indexOf('.')
+    const ns = dot > 0 ? ref.slice(0, dot) : ''
+    this.materializeNamespace(ns)
     const own = this.defs.get(ref)
     if (own) return own
     if (!this.parent) return undefined
-    const dot = ref.indexOf('.')
-    const ns = dot > 0 ? ref.slice(0, dot) : ''
     if (ns && this.replacedNamespaces.has(ns)) return undefined
     return this.parent.lookupDef(ref)
   }
 
-  loadDirectory(uiDir: string, sourceWritable = false): string[] {
+  private loadGlobalsFile(uiDir: string): void {
     const globalsFile = join(uiDir, '_global_variables.json')
-    if (isUiFile(globalsFile) && isRealPathInside(uiDir, globalsFile)) {
-      try {
-        const parsed = readUiJsonFile(globalsFile)
-        if (isRecord(parsed)) safeCopyInto(this.globals, parsed)
-      } catch {
-        this.problems.push(`无法解析全局变量文件：${globalsFile}`)
-      }
+    if (!isUiFile(globalsFile) || !isRealPathInside(uiDir, globalsFile)) return
+    try {
+      const parsed = readUiJsonFile(globalsFile)
+      if (isRecord(parsed)) safeCopyInto(this.globals, parsed)
+    } catch {
+      this.problems.push(`无法解析全局变量文件：${globalsFile}`)
     }
+  }
+
+  /** 仅为目录建立 namespace 到文件路径的轻量索引，真正引用到该命名空间时再解析。 */
+  indexDirectoryLazy(uiDir: string, sourceWritable = false): void {
+    this.loadGlobalsFile(uiDir)
+    for (const file of orderedUiFiles(uiDir)) {
+      const ns = peekUiNamespace(file)
+      if (!ns) continue
+      let list = this.lazyNamespaces.get(ns)
+      if (!list) {
+        list = []
+        this.lazyNamespaces.set(ns, list)
+      }
+      list.push({ file, writable: sourceWritable })
+    }
+  }
+
+  loadDirectory(uiDir: string, sourceWritable = false): string[] {
+    this.loadGlobalsFile(uiDir)
     const refs: string[] = []
     for (const file of orderedUiFiles(uiDir)) {
       try {
@@ -160,6 +202,7 @@ export class UiIndex {
 
   private clearNamespace(namespace: string): void {
     this.replacedNamespaces.add(namespace)
+    this.lazyNamespaces.delete(namespace)
     for (const [k, entry] of this.defs) {
       if (entry.namespace === namespace) this.defs.delete(k)
     }

@@ -6,6 +6,7 @@ import type { RgbaTuple } from './text-format'
 export interface FontProvider {
   readonly resolveFontStack: (fontType: string) => string
   readonly getGlyphSheet: (page: string) => DecodedGlyphSheet | null
+  readonly hasCustomFont?: (fontType: string) => boolean
 }
 
 export interface DecodedGlyphSheet {
@@ -129,11 +130,10 @@ export function measureGlyphAdvance(
   codePoint: number,
   heightPx: number
 ): number {
-  if (codePoint === 0x20) return heightPx * 0.45
+  if (codePoint === 0x20) return heightPx * 0.5
   const idx = codePoint & 0xff
   const [, trimW] = sheet.bounds[idx] ?? [0, Math.round(sheet.cellW * 0.5)]
-  if (sheet.cellH <= 8) return ((trimW + 1) / sheet.cellH) * heightPx
-  return Math.min(heightPx, (trimW / sheet.cellH) * heightPx + heightPx * 0.04)
+  return (trimW / sheet.cellH + 0.125) * heightPx
 }
 
 export function shouldSmoothGlyph(cellH: number, effectiveHeightPx: number): boolean {

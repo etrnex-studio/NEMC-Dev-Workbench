@@ -1,4 +1,5 @@
 /** JSON UI 文本标签采集、布局上下文类型与无头字库绘制衔接。 */
+import type { FontMetricsStore } from '../pack/font-metrics'
 import type { PreviewStateData } from '../pack/preview-state'
 import type { TextureStore } from '../pack/textures'
 import type {
@@ -37,6 +38,7 @@ export interface LayoutOp {
 
 export interface LayoutContext {
   readonly textures: TextureStore
+  readonly fonts: FontMetricsStore
   readonly state: PreviewStateData
   readonly lang: Record<string, string>
   readonly diagnostics: SceneDiagnostic[]
@@ -47,10 +49,10 @@ export interface LayoutContext {
 }
 
 const FONT_SIZE_MULTIPLIER: Readonly<Record<string, number>> = {
-  small: 0.85,
+  small: 0.5,
   normal: 1,
-  large: 1.5,
-  extra_large: 2
+  large: 2,
+  extra_large: 4
 }
 
 export function resolveControlText(
@@ -96,6 +98,7 @@ function buildLabelDraw(op: LayoutOp, ctx: LayoutContext): SceneLabelDraw | null
   const align = rawAlign === 'center' || rawAlign === 'right' ? rawAlign : 'left'
   const fontScale = resolveLabelFontScale(op.control)
   const fontType = String(op.control['font_type'] || 'default')
+  const resolvedFontType = ctx.fonts.resolveEffectiveFontType(text, fontType)
   return {
     nodePath: op.path,
     text,
@@ -108,6 +111,7 @@ function buildLabelDraw(op: LayoutOp, ctx: LayoutContext): SceneLabelDraw | null
     shadow: Boolean(op.control['shadow']),
     fontScale,
     fontType,
+    resolvedFontType,
     linePadding: Number(op.control['line_padding'] ?? 0) || 0,
     clip: op.clip,
     layer: op.layer

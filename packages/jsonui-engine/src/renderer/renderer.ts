@@ -1,5 +1,6 @@
 /** Bedrock JSON UI 离线布局求解器：按锚点与容器规则排布控件，输出 2x RGBA 像素与节点框。 */
 import { isRecord } from '../document/jsonc'
+import type { FontMetricsStore } from '../pack/font-metrics'
 import type { PreviewStateData } from '../pack/preview-state'
 import type { TextureStore } from '../pack/textures'
 import type { UiIndex } from '../templates'
@@ -275,6 +276,7 @@ function appendMissingTextureDiagnostics(
 interface RenderResolvedOptions {
   readonly index: UiIndex
   readonly textures: TextureStore
+  readonly fonts: FontMetricsStore
   readonly state: PreviewStateData
   readonly lang: Record<string, string>
   readonly namespace: string
@@ -319,6 +321,7 @@ export function renderResolvedScene(options: RenderResolvedOptions): RenderScene
   })
   const ctx: LayoutContext = {
     textures: options.textures,
+    fonts: options.fonts,
     state: options.state,
     lang: options.lang,
     diagnostics,

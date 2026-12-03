@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { parseDocumentTree } from '../document/document-tree'
 import { isRecord, parseJsonc } from '../document/jsonc'
+import { FontMetricsStore } from '../pack/font-metrics'
 import { clearPreviewStateCache, loadLangTable, loadPreviewState } from '../pack/preview-state'
 import { createResourcePackStack, type ResourcePackStack } from '../pack/resource-pack-stack'
 import { TextureStore } from '../pack/textures'
@@ -40,6 +41,7 @@ interface HostState {
   readonly stackCaches: Map<string, ResourcePackStack>
   readonly packIndexCaches: Map<string, UiIndex>
   readonly textureCaches: Map<string, TextureStore>
+  readonly fontCaches: Map<string, FontMetricsStore>
   readonly langCaches: Map<string, Record<string, string>>
 }
 
@@ -101,7 +103,7 @@ function getBaseCache(state: HostState, stack: ResourcePackStack): BaseCache {
   if (state.baseCache && state.baseCache.key === stack.baseCacheKey) return state.baseCache
   const index = new UiIndex()
   for (const uiDir of stack.uiDirectories(stack.baseOrderedRoots)) {
-    index.loadDirectory(uiDir)
+    index.indexDirectoryLazy(uiDir)
   }
   state.baseCache = { key: stack.baseCacheKey, index }
   state.packIndexCaches.clear()
@@ -131,6 +133,14 @@ function getTextures(state: HostState, stack: ResourcePackStack): TextureStore {
   }
   const store = new TextureStore(stack)
   putBounded(state.textureCaches, stack.cacheKey, store)
+  return store
+}
+
+function getFonts(state: HostState, stack: ResourcePackStack): FontMetricsStore {
+  const cached = state.fontCaches.get(stack.cacheKey)
+  if (cached) return cached
+  const store = new FontMetricsStore(stack)
+  putBounded(state.fontCaches, stack.cacheKey, store)
   return store
 }
 
@@ -316,6 +326,7 @@ function renderWithHost(state: HostState, options: RenderSceneOptions): RenderSc
   const scene = renderResolvedScene({
     index: doc.index,
     textures: getTextures(state, stack),
+    fonts: getFonts(state, stack),
     state: preview,
     lang: getLang(state, stack),
     namespace: doc.namespace,
@@ -342,6 +353,7 @@ function clearPackCache(state: HostState, packRoot?: string): void {
     state.stackCaches.clear()
     state.packIndexCaches.clear()
     state.textureCaches.clear()
+    state.fontCaches.clear()
     state.langCaches.clear()
     return
   }
@@ -354,7 +366,12 @@ function clearPackCache(state: HostState, packRoot?: string): void {
       state.stackCaches.delete(k)
     }
   }
-  for (const map of [state.packIndexCaches, state.textureCaches, state.langCaches]) {
+  for (const map of [
+    state.packIndexCaches,
+    state.textureCaches,
+    state.fontCaches,
+    state.langCaches
+  ]) {
     for (const k of [...map.keys()]) {
       if (cacheKeyMatchesRoot(k, target)) map.delete(k)
     }
@@ -368,6 +385,7 @@ export function createJsonUiEngineHost(): JsonUiEngineHost {
     stackCaches: new Map(),
     packIndexCaches: new Map(),
     textureCaches: new Map(),
+    fontCaches: new Map(),
     langCaches: new Map()
   }
   return {

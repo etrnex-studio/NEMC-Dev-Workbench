@@ -5,7 +5,7 @@
 ## 目录结构
 
 - `src/document/`：JSONC 解析与 Span 改写（`jsonc.ts`）、控件预设（`control-presets.ts`）、节点定位与树操作（`tree-ops.ts`、`document-tree.ts`）。
-- `src/pack/`：资源包叠层查找（`resource-pack-stack.ts`）、纹理与九宫格切片缓存（`texture-layout.ts`、`textures.ts`）、预览状态与 `.lang` 本地化（`preview-state.ts`）。
+- `src/pack/`：资源包叠层查找（`resource-pack-stack.ts`）、统一字库度量与 TTF 水平字宽表（`font-metrics.ts`、`ttf-metrics.ts`）、纹理与九宫格切片缓存（`texture-layout.ts`、`textures.ts`）、预览状态与 `.lang` 本地化（`preview-state.ts`）。
 - `src/templates/`：静态条件/算术表达式求值（`expression.ts`）、模板来源合并与数组 `modifications`（`template-origin.ts`）、模板索引与展开（`templates.ts`）。
 - `src/renderer/`：纯 RGBA 光栅缓冲（`raster.ts`）、无头字库光栅化（`font-raster.ts`）、布局轴与颜色计算（`layout-math.ts`）、两趟绑定求值（`renderer-bindings.ts`）、尺寸度量（`renderer-measure.ts`）、渐变与绘制管线（`renderer-widgets.ts`、`renderer-paint.ts`、`renderer.ts`）、常驻宿主（`host.ts`）。
 

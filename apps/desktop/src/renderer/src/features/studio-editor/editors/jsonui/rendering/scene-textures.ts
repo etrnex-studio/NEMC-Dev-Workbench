@@ -6,8 +6,6 @@ import type {
   StudioTextureAsset
 } from '../../../../../../../shared/dto/studio-editor'
 import { studioEditorApi } from '../../../studio-editor-api'
-import { resamplePatchRgba } from './pixel-resample'
-import type { RgbaTuple } from './text-format'
 
 export interface DecodedTexture {
   readonly id: number
@@ -248,105 +246,4 @@ export function useProjectTextures(projectId: Ref<string | null>) {
   }
 
   return { textureVersion, provider, ensureTexturesForDrawOps }
-}
-
-function hasActiveTint(tint: RgbaTuple | null): boolean {
-  return Boolean(tint && (tint[0] !== 255 || tint[1] !== 255 || tint[2] !== 255))
-}
-
-function buildCachedPatch(
-  tex: DecodedTexture,
-  spec: {
-    readonly src: readonly [number, number, number, number]
-    readonly dw: number
-    readonly dh: number
-    readonly flipX: boolean
-    readonly flipY: boolean
-    readonly tint: RgbaTuple | null
-    readonly cache?: Pick<TextureProvider, 'getPatch' | 'storePatch'>
-  }
-): HTMLCanvasElement | null {
-  const [sx, sy, sw, sh] = spec.src
-  const tintKey = spec.tint ? `${spec.tint[0]},${spec.tint[1]},${spec.tint[2]}` : 'w'
-  const key = `${tex.id}|${sx},${sy},${sw},${sh}|${spec.dw}x${spec.dh}|${spec.flipX ? 1 : 0}${spec.flipY ? 1 : 0}|${tintKey}`
-  const hit = spec.cache?.getPatch?.(key)
-  if (hit) return hit
-  const rgba = tex.getRgba()
-  if (!rgba) return null
-  const c = document.createElement('canvas')
-  c.width = spec.dw
-  c.height = spec.dh
-  const pctx = c.getContext('2d')
-  if (!pctx) return null
-  const img = pctx.createImageData(spec.dw, spec.dh)
-  resamplePatchRgba({
-    src: rgba,
-    stride: tex.width,
-    srcRect: spec.src,
-    dstSize: [spec.dw, spec.dh],
-    flipX: spec.flipX,
-    flipY: spec.flipY,
-    tint: spec.tint,
-    out: img.data
-  })
-  pctx.putImageData(img, 0, 0)
-  spec.cache?.storePatch?.(key, c)
-  return c
-}
-
-function canDirectBlit(
-  dw: number,
-  dh: number,
-  spec: {
-    readonly sw: number
-    readonly sh: number
-    readonly tint: RgbaTuple | null
-    readonly flipX: boolean
-    readonly flipY: boolean
-  }
-): boolean {
-  return dw >= spec.sw && dh >= spec.sh && !hasActiveTint(spec.tint) && !spec.flipX && !spec.flipY
-}
-
-export function drawNativeImagePatch(
-  ctx: CanvasRenderingContext2D,
-  tex: DecodedTexture,
-  spec: {
-    readonly src: readonly [number, number, number, number]
-    readonly dst: readonly [number, number, number, number]
-    readonly flipX: boolean
-    readonly flipY: boolean
-    readonly tint: RgbaTuple | null
-    readonly alpha: number
-    readonly pixelScale: number
-    readonly cache?: Pick<TextureProvider, 'getPatch' | 'storePatch'>
-  }
-): void {
-  const x0 = Math.round(spec.dst[0] * spec.pixelScale)
-  const y0 = Math.round(spec.dst[1] * spec.pixelScale)
-  const x1 = Math.round((spec.dst[0] + spec.dst[2]) * spec.pixelScale)
-  const y1 = Math.round((spec.dst[1] + spec.dst[3]) * spec.pixelScale)
-  const dw = x1 - x0
-  const dh = y1 - y0
-  const [sx, sy, sw, sh] = spec.src
-  if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0) return
-  const tintAlpha = spec.tint ? spec.tint[3] / 255 : 1
-  const prevAlpha = ctx.globalAlpha
-  ctx.globalAlpha = Math.max(0, Math.min(1, spec.alpha * tintAlpha))
-  ctx.imageSmoothingEnabled = false
-  if (canDirectBlit(dw, dh, { sw, sh, tint: spec.tint, flipX: spec.flipX, flipY: spec.flipY })) {
-    ctx.drawImage(tex.canvas, sx, sy, sw, sh, x0, y0, dw, dh)
-  } else {
-    const patch = buildCachedPatch(tex, {
-      src: spec.src,
-      dw,
-      dh,
-      flipX: spec.flipX,
-      flipY: spec.flipY,
-      tint: hasActiveTint(spec.tint) ? spec.tint : null,
-      cache: spec.cache
-    })
-    if (patch) ctx.drawImage(patch, x0, y0)
-  }
-  ctx.globalAlpha = prevAlpha
 }

@@ -151,7 +151,8 @@ function createFontProvider(
       glyphSheets.delete(page)
       glyphSheets.set(page, hit)
       return hit
-    }
+    },
+    hasCustomFont: (fontType) => Boolean(getAliases()[fontType]?.length)
   }
 }
 
@@ -293,7 +294,8 @@ export function useProjectFonts(projectId: Ref<string | null>) {
     const pid = projectId.value
     if (!pid || labels.length === 0 || state.disposed) return
     void ensureFaces(pid, labels)
-    const missing = collectNeededGlyphPages(labels).filter(
+    const hasCustomFont = (ft: string): boolean => Boolean(state.aliases[ft]?.length)
+    const missing = collectNeededGlyphPages(labels, hasCustomFont).filter(
       (p) => !state.glyphSheets.has(p) && !state.inflightPages.has(p)
     )
     if (missing.length > 0 && (await ensureMissingGlyphPages(pid, missing, state))) {

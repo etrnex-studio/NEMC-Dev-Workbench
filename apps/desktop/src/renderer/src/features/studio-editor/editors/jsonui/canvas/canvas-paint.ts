@@ -11,6 +11,7 @@ import {
   drawNativeImagePatch,
   isExactIntegerUpscale,
   releaseResampleScratch,
+  snapPixelEdge,
   TEXT_REF_SCALE,
   wrapFormattedLines,
   type FontProvider,
@@ -85,10 +86,10 @@ function applyLogicalClip(
   pixelScale: number
 ): void {
   if (!clip) return
-  const x0 = Math.round(clip[0] * pixelScale)
-  const y0 = Math.round(clip[1] * pixelScale)
-  const x1 = Math.round(clip[2] * pixelScale)
-  const y1 = Math.round(clip[3] * pixelScale)
+  const x0 = snapPixelEdge(clip[0] * pixelScale)
+  const y0 = snapPixelEdge(clip[1] * pixelScale)
+  const x1 = snapPixelEdge(clip[2] * pixelScale)
+  const y1 = snapPixelEdge(clip[3] * pixelScale)
   ctx.beginPath()
   ctx.rect(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0))
   ctx.clip()
@@ -99,10 +100,10 @@ function paintGradientOp(
   op: Extract<JsonUiSceneDrawOp, { readonly kind: 'gradient' }>,
   pixelScale: number
 ): void {
-  const x0 = Math.round(op.dst[0] * pixelScale)
-  const y0 = Math.round(op.dst[1] * pixelScale)
-  const x1 = Math.round((op.dst[0] + op.dst[2]) * pixelScale)
-  const y1 = Math.round((op.dst[1] + op.dst[3]) * pixelScale)
+  const x0 = snapPixelEdge(op.dst[0] * pixelScale)
+  const y0 = snapPixelEdge(op.dst[1] * pixelScale)
+  const x1 = snapPixelEdge((op.dst[0] + op.dst[2]) * pixelScale)
+  const y1 = snapPixelEdge((op.dst[1] + op.dst[3]) * pixelScale)
   if (x1 <= x0 || y1 <= y0) return
   ctx.save()
   applyLogicalClip(ctx, op.clip, pixelScale)

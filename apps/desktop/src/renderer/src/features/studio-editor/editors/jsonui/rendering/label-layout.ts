@@ -55,7 +55,7 @@ export function sheetForChar(
 ): DecodedGlyphSheet | null {
   if (!fonts) return null
   const cp = ch.codePointAt(0) ?? 0
-  const useAtlas = isGlyphFontType(fontType)
+  const useAtlas = isGlyphFontType(fontType) && !fonts.hasCustomFont?.(fontType)
   if (!useAtlas && !isPuaChar(cp)) return null
   const key = pageKeyForChar(cp, useAtlas ? fontType : 'unicode')
   return key ? fonts.getGlyphSheet(key) : null
@@ -72,7 +72,11 @@ function measureCharPx(
   }
 ): number {
   const sheet = sheetForChar(fc.ch, spec.fontType, spec.fonts)
-  if (sheet) return measureGlyphAdvance(sheet, fc.ch.codePointAt(0) ?? 0, spec.fontPx)
+  if (sheet) {
+    const cp = fc.ch.codePointAt(0) ?? 0
+    const base = measureGlyphAdvance(sheet, cp, spec.fontPx)
+    return fc.bold && cp !== 0x20 ? base + spec.fontPx * 0.125 : base
+  }
   ctx.font = `${fc.italic ? 'italic ' : ''}${fc.bold ? 'bold ' : ''}${spec.fontPx}px ${spec.stack}`
   return ctx.measureText(fc.ch).width
 }

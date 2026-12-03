@@ -25,6 +25,10 @@ export function releaseResampleScratch(): void {
   if (scratchRowBuf.length > 0) scratchRowBuf = new Float32Array(0)
 }
 
+export function snapPixelEdge(v: number): number {
+  return Math.ceil(v - 0.5)
+}
+
 export function isExactIntegerUpscale(
   src: readonly [number, number],
   dst: readonly [number, number]
@@ -34,16 +38,22 @@ export function isExactIntegerUpscale(
   return dw >= sw && dh >= sh && dw % sw === 0 && dh % sh === 0
 }
 
-function buildAxisTaps(srcLen: number, dstLen: number): AxisTap[] {
+function buildAxisTaps(
+  srcLen: number,
+  dstLen: number,
+  phase?: readonly [number, number]
+): AxisTap[] {
   const taps: AxisTap[] = new Array(dstLen)
-  const scale = srcLen / dstLen
+  const off = phase ? phase[0] : 0
+  const span = phase && phase[1] > 0 ? phase[1] : dstLen
+  const scale = srcLen / span
   for (let i = 0; i < dstLen; i += 1) {
-    const x0 = i * scale
-    const x1 = Math.min(srcLen, (i + 1) * scale)
+    const x0 = Math.max(0, Math.min(srcLen, (i - off) * scale))
+    const x1 = Math.max(x0, Math.min(srcLen, (i + 1 - off) * scale))
     const start = Math.floor(x0)
-    const end = Math.min(srcLen, Math.ceil(x1))
-    const span = x1 - x0
-    taps[i] = { start, end, invLen: span > 0 ? 1 / span : 1, x0, x1 }
+    const end = Math.min(srcLen, Math.max(start + 1, Math.ceil(x1)))
+    const len = x1 - x0
+    taps[i] = { start, end, invLen: len > 0 ? 1 / len : 1, x0, x1 }
   }
   return taps
 }
@@ -182,8 +192,8 @@ export function resampleGlyphAlphaMask(opts: {
   const xTaps = buildAxisTaps(sw, dw)
   const yTaps = buildAxisTaps(sh, dh)
   const downRatio = dh < sh ? dh / sh : 1
-  const boost = dh < sh ? Math.min(1.45, 1 + 0.55 * (1 - downRatio)) : 1
-  const gamma = dh < sh ? 0.78 : 1
+  const boost = dh < sh ? Math.min(1.4, 1 + 0.52 * (1 - downRatio)) : 1
+  const gamma = dh < sh ? 0.8 : 1
   const [cr, cg, cb, ca] = opts.color
   const colorA = ca / 255
   for (let dy = 0; dy < dh; dy += 1) {
@@ -194,8 +204,11 @@ export function resampleGlyphAlphaMask(opts: {
       const tx = xTaps[dx]
       if (!tx) continue
       const rawA = sampleGlyphBoxAlpha(opts.alpha, opts.stride, { ox, oy, tx, ty })
-      const norm = Math.max(0, Math.min(1, (rawA / 255) * boost))
-      const shaped = gamma < 1 && norm > 0 ? Math.pow(norm, gamma) : norm
+      const baseNorm = rawA / 255
+      const shaped =
+        gamma < 1 && rawA >= 48
+          ? Math.pow(Math.min(1, baseNorm * boost), gamma)
+          : Math.max(0, Math.min(1, baseNorm))
       const di = (rowOut + dx) * 4
       opts.out[di] = cr
       opts.out[di + 1] = cg
@@ -249,26 +262,61 @@ function writeTintedPixel(
   out[di + 3] = a
 }
 
-/** 贴图子区域精确盒覆盖重采样（保透明通道、可选翻转与乘法着色），用于原生高分贴图缩小与着色缓存。 */
-export function resamplePatchRgba(opts: {
+function sampleNearestUpscaledPatch(opts: {
   readonly src: Uint8Array
   readonly stride: number
   readonly srcRect: readonly [number, number, number, number]
   readonly dstSize: readonly [number, number]
-  readonly flipX?: boolean
-  readonly flipY?: boolean
-  readonly tint?: RgbaTuple | null
+  readonly phase: readonly [number, number, number, number]
+  readonly flipX: boolean
+  readonly flipY: boolean
+  readonly activeTint: readonly [number, number, number] | null
   readonly out: Uint8ClampedArray
 }): void {
   const [ox, oy, sw, sh] = opts.srcRect
   const [dw, dh] = opts.dstSize
-  const xTaps = buildAxisTaps(sw, dw)
-  const yTaps = buildAxisTaps(sh, dh)
-  const rawTint = opts.tint
-  const activeTint: readonly [number, number, number] | null =
-    rawTint && (rawTint[0] !== 255 || rawTint[1] !== 255 || rawTint[2] !== 255)
-      ? [rawTint[0], rawTint[1], rawTint[2]]
-      : null
+  const [px, py, spanW, spanH] = opts.phase
+  for (let dy = 0; dy < dh; dy += 1) {
+    const rawY = Math.min(sh - 1, Math.max(0, Math.floor(((dy + 0.5 - py) / spanH) * sh)))
+    const sy = opts.flipY ? sh - 1 - rawY : rawY
+    const srcRow = (oy + sy) * opts.stride + ox
+    const outRow = dy * dw
+    for (let dx = 0; dx < dw; dx += 1) {
+      const rawX = Math.min(sw - 1, Math.max(0, Math.floor(((dx + 0.5 - px) / spanW) * sw)))
+      const sx = opts.flipX ? sw - 1 - rawX : rawX
+      const si = (srcRow + sx) * 4
+      const rgba: readonly [number, number, number, number] = [
+        opts.src[si] ?? 0,
+        opts.src[si + 1] ?? 0,
+        opts.src[si + 2] ?? 0,
+        opts.src[si + 3] ?? 0
+      ]
+      writeTintedPixel(opts.out, (outRow + dx) * 4, { rgba, tint: opts.activeTint })
+    }
+  }
+}
+
+function resolveActiveTint(rawTint?: RgbaTuple | null): readonly [number, number, number] | null {
+  if (!rawTint) return null
+  if (rawTint[0] === 255 && rawTint[1] === 255 && rawTint[2] === 255) return null
+  return [rawTint[0], rawTint[1], rawTint[2]]
+}
+
+function sampleBoxFilteredPatch(opts: {
+  readonly src: Uint8Array
+  readonly stride: number
+  readonly srcRect: readonly [number, number, number, number]
+  readonly dstSize: readonly [number, number]
+  readonly phase?: readonly [number, number, number, number]
+  readonly flipX: boolean
+  readonly flipY: boolean
+  readonly activeTint: readonly [number, number, number] | null
+  readonly out: Uint8ClampedArray
+}): void {
+  const [ox, oy, sw, sh] = opts.srcRect
+  const [dw, dh] = opts.dstSize
+  const xTaps = buildAxisTaps(sw, dw, opts.phase ? [opts.phase[0], opts.phase[2]] : undefined)
+  const yTaps = buildAxisTaps(sh, dh, opts.phase ? [opts.phase[1], opts.phase[3]] : undefined)
   for (let dy = 0; dy < dh; dy += 1) {
     const ty = yTaps[opts.flipY ? dh - dy - 1 : dy]
     if (!ty) continue
@@ -277,7 +325,38 @@ export function resamplePatchRgba(opts: {
       const tx = xTaps[opts.flipX ? dw - dx - 1 : dx]
       if (!tx) continue
       const rgba = sampleRectPixel(opts.src, opts.stride, { ox, oy, tx, ty })
-      writeTintedPixel(opts.out, (rowOut + dx) * 4, { rgba, tint: activeTint })
+      writeTintedPixel(opts.out, (rowOut + dx) * 4, { rgba, tint: opts.activeTint })
     }
   }
+}
+
+/** 贴图子区域精确盒覆盖重采样（保透明通道、可选翻转、乘法着色与全局亚像素相位对齐），用于原生高分贴图缩小与着色缓存。 */
+export function resamplePatchRgba(opts: {
+  readonly src: Uint8Array
+  readonly stride: number
+  readonly srcRect: readonly [number, number, number, number]
+  readonly dstSize: readonly [number, number]
+  readonly phase?: readonly [number, number, number, number]
+  readonly flipX?: boolean
+  readonly flipY?: boolean
+  readonly tint?: RgbaTuple | null
+  readonly out: Uint8ClampedArray
+}): void {
+  const [, , sw, sh] = opts.srcRect
+  const activeTint = resolveActiveTint(opts.tint)
+  const common = {
+    src: opts.src,
+    stride: opts.stride,
+    srcRect: opts.srcRect,
+    dstSize: opts.dstSize,
+    flipX: Boolean(opts.flipX),
+    flipY: Boolean(opts.flipY),
+    activeTint,
+    out: opts.out
+  }
+  if (opts.phase && opts.phase[2] >= sw && opts.phase[3] >= sh) {
+    sampleNearestUpscaledPatch({ ...common, phase: opts.phase })
+    return
+  }
+  sampleBoxFilteredPatch({ ...common, phase: opts.phase })
 }

@@ -126,14 +126,6 @@ function unitPixels(amount: number, unit: string, i: AxisInput): number {
   return amount
 }
 
-export function estimateTextWidth(text: string, scale = 1): number {
-  let width = 0
-  for (const ch of text) {
-    width += (ch.codePointAt(0) ?? 0) > 0x7f ? 8 : 6
-  }
-  return Math.max(0, width * scale)
-}
-
 export function stripFormattingCodes(text: string): string {
   return text.replace(/§./gu, '')
 }

@@ -1,5 +1,5 @@
 /** UI 目录文件安全扫描与作用域变量采集：校验路径 containment、深度与单文件上限。 */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { isForbiddenKey, isRecord, parseJsonc } from '../document/jsonc'
 import { isRealPathInside } from '../pack/resource-pack-stack'
@@ -33,10 +33,36 @@ function isSafePathInside(root: string, candidate: string): boolean {
   return isRealPathInside(root, candidate)
 }
 
+const PEEK_BUF = Buffer.alloc(4096)
+const NAMESPACE_RE = /"namespace"\s*:\s*"([^"\\]+)"/
+
 export function readUiJsonFile(file: string): unknown | null {
   const st = statSync(file)
   if (!st.isFile() || st.size > MAX_UI_FILE_BYTES) return null
   return parseJsonc(readFileSync(file, 'utf8'))
+}
+
+/** 仅读取文件头 4 KB 探测 namespace，供基座目录按需懒加载索引；未命中时回退完整解析。 */
+export function peekUiNamespace(file: string): string | null {
+  try {
+    const st = statSync(file)
+    if (!st.isFile() || st.size === 0 || st.size > MAX_UI_FILE_BYTES) return null
+    const fd = openSync(file, 'r')
+    try {
+      const read = readSync(fd, PEEK_BUF, 0, Math.min(PEEK_BUF.length, st.size), 0)
+      const head = PEEK_BUF.toString('utf8', 0, read)
+      const match = NAMESPACE_RE.exec(head)
+      if (match?.[1]) return match[1]
+    } finally {
+      closeSync(fd)
+    }
+    const parsed = parseJsonc(readFileSync(file, 'utf8'))
+    return isRecord(parsed) && typeof parsed['namespace'] === 'string' && parsed['namespace']
+      ? parsed['namespace']
+      : null
+  } catch {
+    return null
+  }
 }
 
 function collectJsonFiles(

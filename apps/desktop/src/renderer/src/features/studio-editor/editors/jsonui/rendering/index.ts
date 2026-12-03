@@ -19,6 +19,12 @@ export {
   TEXT_REF_SCALE,
   wrapFormattedLines
 } from './label-bitmap-cache'
-export { blitSharpPixelArt, isExactIntegerUpscale, releaseResampleScratch } from './pixel-resample'
-export { drawNativeImagePatch, useProjectTextures, type TextureProvider } from './scene-textures'
+export {
+  blitSharpPixelArt,
+  isExactIntegerUpscale,
+  releaseResampleScratch,
+  snapPixelEdge
+} from './pixel-resample'
+export { drawNativeImagePatch } from './patch-blit'
+export { useProjectTextures, type TextureProvider } from './scene-textures'
 export type { RgbaTuple } from './text-format'

@@ -55,6 +55,29 @@ export function isGlyphFontType(fontType: string): boolean {
   return fontType === 'default' || fontType === 'unicode' || fontType === 'rune'
 }
 
+/** 基岩版整段回退判定：default 文本含任意非 Mojangles 字符（排除 § 格式码与 PUA 图标）时整段切换 unicode。 */
+export function resolveEffectiveFontType(
+  text: string,
+  fontType: string,
+  hasCustomFont?: (ft: string) => boolean
+): string {
+  if (fontType !== 'default') return fontType
+  if (hasCustomFont?.('default')) return 'default'
+  const chars = [...text]
+  for (let i = 0; i < chars.length; i += 1) {
+    const ch = chars[i]
+    if (ch === undefined) continue
+    if (ch === '§' && i + 1 < chars.length) {
+      i += 1
+      continue
+    }
+    const cp = ch.codePointAt(0) ?? 0
+    if (cp <= 0x20 || isPuaChar(cp)) continue
+    if (cp > 0x7e) return 'unicode'
+  }
+  return 'default'
+}
+
 export function parseFormattedLines(text: string, baseColor: RgbaTuple): FormattedChar[][] {
   const lines: FormattedChar[][] = [[]]
   let color: RgbaTuple = baseColor
@@ -89,17 +112,41 @@ export function parseFormattedLines(text: string, baseColor: RgbaTuple): Formatt
   return lines
 }
 
-export function collectNeededGlyphPages(labels: readonly JsonUiSceneLabel[]): string[] {
-  const pages = new Set<string>()
-  for (const label of labels) {
-    const useAtlas = isGlyphFontType(label.fontType)
-    for (const ch of label.text) {
-      if (ch === '§' || ch === '\n' || ch === '\r') continue
-      const cp = ch.codePointAt(0) ?? 0
-      if (!useAtlas && !isPuaChar(cp)) continue
-      const key = pageKeyForChar(cp, useAtlas ? label.fontType : 'unicode')
-      if (key) pages.add(key)
+function stripFormatAndControl(text: string): number[] {
+  const cps: number[] = []
+  const chars = [...text]
+  for (let i = 0; i < chars.length; i += 1) {
+    const ch = chars[i]
+    if (ch === undefined || ch === '\n' || ch === '\r') continue
+    if (ch === '§' && i + 1 < chars.length) {
+      i += 1
+      continue
     }
+    cps.push(ch.codePointAt(0) ?? 0)
   }
+  return cps
+}
+
+function collectLabelPages(
+  label: JsonUiSceneLabel,
+  pages: Set<string>,
+  hasCustomFont?: (ft: string) => boolean
+): void {
+  const effective =
+    label.resolvedFontType ?? resolveEffectiveFontType(label.text, label.fontType, hasCustomFont)
+  const useAtlas = isGlyphFontType(effective) && !hasCustomFont?.(effective)
+  for (const cp of stripFormatAndControl(label.text)) {
+    if (!useAtlas && !isPuaChar(cp)) continue
+    const key = pageKeyForChar(cp, useAtlas ? effective : 'unicode')
+    if (key) pages.add(key)
+  }
+}
+
+export function collectNeededGlyphPages(
+  labels: readonly JsonUiSceneLabel[],
+  hasCustomFont?: (ft: string) => boolean
+): string[] {
+  const pages = new Set<string>()
+  for (const label of labels) collectLabelPages(label, pages, hasCustomFont)
   return [...pages].sort()
 }

@@ -150,6 +150,7 @@ export interface JsonUiSceneLabel {
   readonly shadow: boolean
   readonly fontScale: number
   readonly fontType: string
+  readonly resolvedFontType?: string
   readonly linePadding: number
   readonly clip: readonly [number, number, number, number] | null
   readonly layer: number

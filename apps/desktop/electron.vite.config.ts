@@ -15,6 +15,7 @@ export default defineConfig({
     // electron 由运行时提供、不在模块图中，单独计入许可清单。
     plugins: [licenseCollector({ include: ['electron'] })],
     build: {
+      minify: true,
       rollupOptions: {
         input: {
           index: 'src/main/index.ts',

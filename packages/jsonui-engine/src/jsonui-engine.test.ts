@@ -315,7 +315,7 @@ describe('renderScene with fill parity & diagnostics', () => {
     expect(byPath.get('/main/hidden_tip')).toBeUndefined()
     expect(byPath.get('/main/shown_badge')).toBeDefined()
     expect(res.labels[0]?.fontType).toBe('MinecraftTen')
-    expect(res.labels[0]?.fontScale).toBe(1.5)
+    expect(res.labels[0]?.fontScale).toBe(2)
   })
 
   it('inserts expanded native controls (base_screen, paper_doll, progress_bar) and preserves § text & linePadding', () => {
@@ -808,11 +808,11 @@ describe('renderScene with fill parity & diagnostics', () => {
     })
     const normal = res.labels.find((l) => l.nodePath.endsWith('normal_lbl'))!
     const large = res.labels.find((l) => l.nodePath.endsWith('large_lbl'))!
-    expect(large.fontScale).toBeCloseTo(1.5, 4)
+    expect(large.fontScale).toBeCloseTo(2, 4)
     expect(normal.w).toBeCloseTo(32, 2)
     expect(normal.h).toBeCloseTo(10, 2)
-    expect(large.w).toBeCloseTo(normal.w * 1.5, 2)
-    expect(large.h).toBeCloseTo(normal.h * 1.5, 2)
+    expect(large.w).toBeCloseTo(normal.w * 2, 2)
+    expect(large.h).toBeCloseTo(normal.h * 2, 2)
     expect(res.drawOps?.filter((o) => o.kind === 'label')).toHaveLength(2)
   })
 

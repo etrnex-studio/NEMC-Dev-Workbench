@@ -1,4 +1,5 @@
 /** 离线无头文字光栅化：复用 ResourcePackStack 图集在 2x RGBA 缓冲中直接绘制真实可读文字。 */
+import { GLYPH_GAP_RATIO, pageKeyForCodePoint, SPACE_ADVANCE_RATIO } from '../pack/font-metrics'
 import type { ResourcePackStack } from '../pack/resource-pack-stack'
 import type { SceneLabelDraw } from '../types'
 import { Raster as RasterClass, type Raster, type RectBox, type RgbaColor } from './raster'
@@ -100,18 +101,10 @@ function getNodeGlyphSheet(stack: ResourcePackStack, page: string): NodeGlyphShe
   }
 }
 
-function pageKeyForCp(cp: number, fontType: string): string | null {
-  if (cp < 0x20 || cp > 0xffff) return null
-  if (fontType === 'rune' && cp <= 0xff) return 'ascii_sga'
-  if (cp <= 0x7e) return 'default8'
-  return (cp >> 8).toString(16).toUpperCase().padStart(2, '0')
-}
-
 function advanceOfCp(sheet: NodeGlyphSheet, cp: number, glyphH: number): number {
-  if (cp === 0x20) return glyphH * 0.45
+  if (cp === 0x20) return glyphH * SPACE_ADVANCE_RATIO
   const [, trimW] = sheet.bounds[cp & 0xff] ?? [0, Math.round(sheet.cellW * 0.5)]
-  if (sheet.cellH <= 8) return ((trimW + 1) / sheet.cellH) * glyphH
-  return Math.min(glyphH, (trimW / sheet.cellH) * glyphH + glyphH * 0.04)
+  return (trimW / sheet.cellH + GLYPH_GAP_RATIO) * glyphH
 }
 
 function stripCodes(text: string): string {
@@ -123,22 +116,29 @@ function clampFontScale(raw: number): number {
   return Math.max(MIN_FONT_SCALE, Math.min(MAX_FONT_SCALE, raw))
 }
 
+function effectiveLabelFontType(l: SceneLabelDraw): string {
+  return l.resolvedFontType ?? l.fontType
+}
+
 function wrapLabelLines(
   stack: ResourcePackStack,
   l: SceneLabelDraw,
   spec: { readonly fontScale: number; readonly glyphH: number }
 ): Array<{ readonly chars: string[]; readonly width: number }> {
   const maxW = l.w
+  const fontType = effectiveLabelFontType(l)
   const out: Array<{ readonly chars: string[]; readonly width: number }> = []
   for (const rawLine of stripCodes(l.text).split('\n')) {
     let cur: string[] = []
     let curW = 0
     for (const ch of rawLine) {
       const cp = ch.codePointAt(0) ?? 0
-      const page = pageKeyForCp(cp, l.fontType)
+      const page = pageKeyForCodePoint(cp, fontType)
       const sheet = page ? getNodeGlyphSheet(stack, page) : null
-      const cw = sheet ? advanceOfCp(sheet, cp, spec.glyphH) : (cp > 0x7f ? 8 : 6) * spec.fontScale
-      if (maxW > 0 && cur.length > 0 && curW + cw > maxW + 0.25) {
+      const cw = sheet
+        ? advanceOfCp(sheet, cp, spec.glyphH)
+        : (cp > 0x7f ? 8 : fontType === 'unicode' ? 4 : 6) * spec.fontScale
+      if (maxW > 0 && cur.length > 0 && curW + cw > maxW + 0.125) {
         out.push({ chars: cur, width: curW })
         cur = [ch]
         curW = cw
@@ -208,13 +208,14 @@ export function paintHeadlessLabel(
         : l.align === 'right'
           ? l.x + l.w - line.width
           : l.x
+    const fontType = effectiveLabelFontType(l)
     const y = Math.round((l.y + 1 * fontScale + row * lineStep) * scale)
     for (const ch of line.chars) {
       const cp = ch.codePointAt(0) ?? 0
-      const page = pageKeyForCp(cp, l.fontType)
+      const page = pageKeyForCodePoint(cp, fontType)
       const sheet = page ? getNodeGlyphSheet(stack, page) : null
       if (!sheet) {
-        cursorX += (cp > 0x7f ? 8 : 6) * fontScale
+        cursorX += (cp > 0x7f ? 8 : fontType === 'unicode' ? 4 : 6) * fontScale
         continue
       }
       stampNodeGlyph(canvas, sheet, {

@@ -119,11 +119,14 @@ function extractAliasFontNames(
 
 function mergeMetadataAliases(
   meta: RawFontMeta | null,
-  aliases: Record<string, readonly string[]>
+  aliases: Record<string, readonly string[]>,
+  knownTtfNames: ReadonlySet<string>
 ): void {
   for (const item of meta?.font_aliases ?? []) {
     if (!item.alias || !Array.isArray(item.fonts) || item.fonts.length === 0) continue
-    const names = extractAliasFontNames(item.fonts)
+    const names = extractAliasFontNames(item.fonts).filter(
+      (n) => knownTtfNames.has(n) || Boolean(aliases[n]?.length)
+    )
     if (names.length > 0) aliases[item.alias] = names
   }
 }
@@ -162,23 +165,40 @@ async function scanLooseFonts(
   }
 }
 
+async function loadMetaFontItem(
+  projectId: string,
+  root: string,
+  spec: {
+    readonly item: NonNullable<RawFontMeta['fonts']>[number]
+    readonly target: FontScanTarget
+    readonly knownTtfNames: Set<string>
+  }
+): Promise<void> {
+  const { item, target, knownTtfNames } = spec
+  if (!item.font_name || !item.font_file) return
+  if (item.font_format && item.font_format.toLowerCase() === 'bitmap') return
+  const full = resolve(root, item.font_file)
+  if (!FONT_EXTS.has(extname(full).toLowerCase())) return
+  if (!(await isRealPathInsideDir(root, full))) return
+  knownTtfNames.add(item.font_name)
+  if (!target.aliases[item.font_name]) target.aliases[item.font_name] = [item.font_name]
+  if (!shouldLoadFace(target.filter, item.font_name)) return
+  const asset = await readFontFile(projectId, item.font_name, full)
+  if (asset) target.faces.set(item.font_name, asset)
+}
+
 async function collectRootFonts(
   projectId: string,
   root: string,
   target: FontScanTarget
 ): Promise<void> {
   const meta = await readMetadata(root)
+  const knownTtfNames = new Set<string>()
   for (const item of meta?.fonts ?? []) {
     if (target.faces.size >= MAX_FONT_FACES) break
-    if (!item.font_name || !item.font_file) continue
-    if (!target.aliases[item.font_name]) target.aliases[item.font_name] = [item.font_name]
-    if (!shouldLoadFace(target.filter, item.font_name)) continue
-    const full = resolve(root, item.font_file)
-    if (!(await isRealPathInsideDir(root, full))) continue
-    const asset = await readFontFile(projectId, item.font_name, full)
-    if (asset) target.faces.set(item.font_name, asset)
+    await loadMetaFontItem(projectId, root, { item, target, knownTtfNames })
   }
-  mergeMetadataAliases(meta, target.aliases)
+  mergeMetadataAliases(meta, target.aliases, knownTtfNames)
   await scanLooseFonts(projectId, join(root, 'font'), target)
 }
 

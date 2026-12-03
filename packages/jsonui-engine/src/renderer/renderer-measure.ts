@@ -1,11 +1,10 @@
 /** Bedrock JSON UI 控件尺寸度量：支持 %sm 兄弟最大、%x/%y 自轴依赖与网格/栈面板内容度量。 */
 import { isRecord } from '../document/jsonc'
 import type { JsonUiRecord } from '../types'
-import { estimateTextWidth, evalAxis, toControlKind, type AxisInput } from './layout-math'
+import { evalAxis, toControlKind, type AxisInput } from './layout-math'
 import { evalControlBindings, isControlHidden } from './renderer-bindings'
 import { resolveControlText, resolveLabelFontScale, type LayoutContext } from './renderer-labels'
 
-const LABEL_HEIGHT = 10
 const MAX_GRID_ITEMS = 200
 const AXIS_ZERO = { content: 0, contentMax: 0, selfW: 0, selfH: 0, siblingMax: 0, defaultValue: 0 }
 
@@ -151,20 +150,30 @@ function measureContent(
   return [cw, ch, maxW, maxH]
 }
 
+function measureLabelDefault(
+  control: JsonUiRecord,
+  maxWidth: number,
+  ctx: LayoutContext
+): readonly [number, number] {
+  const text = resolveControlText(control, ctx, true)
+  if (text === null) return [0, 0]
+  const measured = ctx.fonts.measureLabel({
+    text,
+    fontType: String(control['font_type'] || 'default'),
+    fontScale: resolveLabelFontScale(control),
+    maxWidth,
+    linePadding: Number(control['line_padding'] ?? 0) || 0
+  })
+  return [measured.width, measured.height]
+}
+
 function defaultSizeOf(
   control: JsonUiRecord,
   dims: { readonly parent: readonly [number, number]; readonly content: readonly [number, number] },
   ctx: LayoutContext
 ): readonly [number, number] {
   const kind = toControlKind(control['type'])
-  if (kind === 'label') {
-    const scale = resolveLabelFontScale(control)
-    const text = resolveControlText(control, ctx)
-    return [
-      text !== null ? estimateTextWidth(text, scale) : 0,
-      text !== null ? LABEL_HEIGHT * scale : 0
-    ]
-  }
+  if (kind === 'label') return measureLabelDefault(control, 0, ctx)
   if (kind === 'grid') return dims.content
   if (kind === 'stack_panel') {
     const vertical = control['orientation'] === 'vertical'
@@ -215,6 +224,44 @@ function clampMinMax(
   return [w, h]
 }
 
+function cacheMeasure(
+  ctx: LayoutContext,
+  control: JsonUiRecord,
+  entry: { readonly key: string; readonly value: readonly [number, number] }
+): readonly [number, number] {
+  let perControl = ctx.measureCache.get(control)
+  if (!perControl) {
+    perControl = new Map()
+    ctx.measureCache.set(control, perControl)
+  }
+  perControl.set(entry.key, entry.value)
+  return entry.value
+}
+
+function finalizeMeasuredSize(
+  control: JsonUiRecord,
+  dims: {
+    readonly raw: readonly [number, number]
+    readonly pair: readonly [unknown, unknown]
+    readonly parentSize: readonly [number, number]
+  },
+  ctx: LayoutContext
+): readonly [number, number] {
+  const [w, rawH] = dims.raw
+  let h = rawH
+  const [sx, sy] = dims.pair
+  const isLabel = toControlKind(control['type']) === 'label'
+  if (isLabel && sy === 'default' && sx !== 'default' && w > 0) {
+    h = measureLabelDefault(control, w, ctx)[1]
+  }
+  const clamped = clampMinMax(control, [w, h], dims.parentSize)
+  if (isLabel && sy === 'default' && sx === 'default' && clamped[0] > 0 && clamped[0] < w - 0.1) {
+    const wrappedH = measureLabelDefault(control, clamped[0], ctx)[1]
+    return clampMinMax(control, [clamped[0], wrappedH], dims.parentSize)
+  }
+  return clamped
+}
+
 export function measureControl(
   control: JsonUiRecord,
   spec: MeasureSpec,
@@ -253,14 +300,10 @@ export function measureControl(
   let h = evalH(w, 0)
   if (hasUnit(sx, '%y')) w = evalW(w, h)
   if (hasUnit(sy, '%x')) h = evalH(w, h)
-  const result = clampMinMax(control, [w, h], spec.parentSize)
-  if (cacheable) {
-    let perControl = ctx.measureCache.get(control)
-    if (!perControl) {
-      perControl = new Map()
-      ctx.measureCache.set(control, perControl)
-    }
-    perControl.set(key, result)
-  }
-  return result
+  const result = finalizeMeasuredSize(
+    control,
+    { raw: [w, h], pair: [sx, sy], parentSize: spec.parentSize },
+    ctx
+  )
+  return cacheable ? cacheMeasure(ctx, control, { key, value: result }) : result
 }

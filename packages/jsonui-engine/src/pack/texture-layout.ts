@@ -94,6 +94,15 @@ function buildTiledPatches(
   return patches
 }
 
+function shrinkNineSliceAxis(a: number, b: number, target: number): readonly [number, number] {
+  const sum = a + b
+  if (sum <= target || sum <= 0) return [a, b]
+  const ratio = target / sum
+  const sa = Math.max(0, Math.floor(a * ratio))
+  const sb = Math.max(0, Math.min(target - sa, Math.floor(b * ratio)))
+  return [sa, sb]
+}
+
 function nineSlicePairs(
   base: readonly [number, number],
   border: readonly [number, number, number, number],
@@ -101,10 +110,16 @@ function nineSlicePairs(
 ): Array<readonly [RectBox, RectBox]> {
   const [bw, bh] = base
   const [left, top, right, bottom] = border
-  const dl = roundEven(left * dst.scale)
-  const dt = roundEven(top * dst.scale)
-  const dr = roundEven(right * dst.scale)
-  const db = roundEven(bottom * dst.scale)
+  const [dl, dr] = shrinkNineSliceAxis(
+    roundEven(left * dst.scale),
+    roundEven(right * dst.scale),
+    dst.targetW
+  )
+  const [dt, db] = shrinkNineSliceAxis(
+    roundEven(top * dst.scale),
+    roundEven(bottom * dst.scale),
+    dst.targetH
+  )
   const mw = Math.max(0, dst.targetW - dl - dr)
   const mh = Math.max(0, dst.targetH - dt - db)
   const { targetW, targetH } = dst
