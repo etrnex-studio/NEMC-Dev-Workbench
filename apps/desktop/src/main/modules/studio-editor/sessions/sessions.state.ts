@@ -1,7 +1,7 @@
 /** studio-editor 共享上下文、窗口快照组装、外部文件监听与场景渲染编排。 */
 import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
-import { parseDocumentTree, type DocumentTreeResult } from '@workbench/jsonui-engine'
+import { parseDocumentTree, type DocumentTreeResult } from '@etrnex-studio/jsonui-engine'
 import { fail, isOk, ok, type Result } from '@workbench/shared'
 import { isPackageSkipped } from '@workbench/workspace-core'
 import type {

@@ -129,7 +129,6 @@ pnpm --filter @workbench/desktop dist:win
 apps/desktop/             Electron 桌面端（main / preload / renderer）
 packages/nemc-api/        开发者平台网页端接口客户端与内置演示数据
 packages/workspace-core/  本地项目模型：manifest、目录标记、导入与打包
-packages/jsonui-engine/   离线 JSON UI 引擎：JSONC 改写、资源包叠层、布局与光栅渲染
 packages/mcp-server/      MCP 协议层（由桌面端主进程宿主）
 packages/shared/          跨包 Result 类型、脱敏与公共工具
 tools/                    端点代码生成、注释体检、图标与发版脚本

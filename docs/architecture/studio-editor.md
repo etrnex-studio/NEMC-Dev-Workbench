@@ -21,7 +21,7 @@
 
 ## 2. 进程隔离与离线引擎
 
-- `packages/jsonui-engine`：纯 Node/TypeScript 引擎，不依赖 Electron 与原生 `.node` 模块。提供：
+- `@etrnex-studio/jsonui-engine`（独立维护的外部 npm 包）：纯 Node/TypeScript 引擎，不依赖 Electron 与原生 `.node` 模块。提供：
   - **统一模拟资源包加载器（`ResourcePackStack`）**：按真实基岩版/MODPC 叠层优先级（`vanilla_base` → `vanilla` → `vanilla_1.x` → 辅助包 → `vanilla_netease` → `vanilla_netease_editor` → 项目其余资源包 → 当前资源包）统一解析 UI 模板、贴图与独立九宫格 sidecar、字体、Unicode 图集与 `.lang` 本地化；
   - JSONC 解析与 Span 保留式局部改写；
   - `@` 继承展开（深度合并 `property_bag`、串联 `variables[]` 与 `modifications[]`、支持 `"child@$var"` 变量动态引用子控件及 `ns:ctrl` / `ns.ctrl` 两种命名空间分隔写法）、分层 `$variables` 条件求值（含四则运算、比较与字符串减法）、两趟跨控件 `view` 绑定求解（支持 `source_control_name` 与 `resolve_sibling_scope`）、桌面端默认绑定状态表与 `.lang` 注释清洗、Bedrock 布局（含 `%x`/`%y`/`%sm`/`%c`/`%cm`/`fill`）与 `image` `fill`/`keep_ratio` 真实模拟；

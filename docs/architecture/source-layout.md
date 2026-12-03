@@ -24,7 +24,6 @@ NEMC_Dev_Workbench/
 │  ├─ shared/               结果模型、脱敏与版本比较。零运行时依赖
 │  ├─ nemc-api/             开发者平台客户端。不依赖 Electron、Node 文件系统与界面库
 │  ├─ workspace-core/       本地模组工程的纯逻辑：manifest、.mcwb、识别、模板、导入、打包
-│  ├─ jsonui-engine/        离线 JSON UI 引擎：JSONC 树与 Span 改写、资源包叠层、模板求解、布局、2x 光栅与 DrawList 场景快照
 │  └─ mcp-server/           MCP 协议层：方法分派、本机 Streamable HTTP 传输与 stdio 桥（只依赖 Node 内置模块）
 ├─ tools/
 │  ├─ codegen/              端点目录 → endpoints.gen.ts；端点覆盖统计
@@ -86,7 +85,7 @@ main/
 ├─ bootstrap-agent-chat.ts 组合根的编辑器 Agent 对话部分：把 ACP 子进程、MCP 凭据、项目目录与编辑器检查点注入 agent-chat 模块
 ├─ bootstrap-stdio.ts      以 --mcp-stdio 启动时的组合根：不开窗口、不占单实例锁，标准输入输出转发给正在运行的工作台
 ├─ workers/                独立 UtilityProcess 工作进程入口（与主进程分离，不阻塞事件循环）
-│  └─ editor-worker.ts         离线 JSON UI 渲染工作进程（调用 @workbench/jsonui-engine）
+│  └─ editor-worker.ts         离线 JSON UI 渲染工作进程（调用 @etrnex-studio/jsonui-engine）
 ├─ late-bound.ts           组合根里两个互相需要的模块（项目 ↔ 网页端）：先交出引用，创建完再填上
 ├─ infra/                  外部系统适配器，不含业务规则
 │  ├─ paths.ts                 userData 下的路径
@@ -362,20 +361,6 @@ src/
 
 约束（详见[平台安全规则](../conventions/platform-safety.md)）：不提供任意 HTTP 请求工具；游戏内执行代码与 MCDK 工具调用仅作用于本机测试实例；工具输出不含 Cookie、令牌、文件签名；平台写入与受限高风险工具默认每次由主窗口确认，仅在用户主动经冷静期开启“强制解禁权限”后才允许放开。
 
-### 4.5 `packages/jsonui-engine`
-
-```text
-src/
-├─ index.ts       唯一公开出口：文档树编辑、ResourcePackStack、引擎宿主与类型
-├─ types.ts       公共数据结构（SceneSnapshot、SceneDrawOp、NodeMutation 等）
-├─ document/      JSONC 解析与原型净化、Span 保留式节点树增删改移与控件预设
-├─ pack/          ResourcePackStack 叠层解析（带 realpath 越界防护）、纹理与九宫格/平铺排版、预览绑定状态与 .lang
-├─ templates/     @ 继承与模板溯源、$variables 条件表达式求值与展开预算限制
-└─ renderer/      Bedrock 布局与记忆化度量、2x 光栅与 PNG IHDR 防护、离线字库光栅化、DrawList 渲染与引擎缓存宿主
-```
-
-只依赖 `@workbench/shared`、`pngjs` 与 Node 内置模块，不依赖 Electron、界面库、`nemc-api`、`workspace-core`、`mcp-server` 与应用代码。
-
 ## 5. `tools/`
 
 ```text
@@ -419,7 +404,6 @@ tools/
 | `packages/shared`（测试除外）      | 只有类型与同目录源码                                                               | Node 内置模块、任何工作区包、任何第三方运行时包                                                                         |
 | `packages/nemc-api`                | `shared`                                                                           | `electron`、`node:fs`、`vue`、`naive-ui`、`pinia`、`workspace-core`、`apps/*`                                           |
 | `packages/workspace-core`          | `shared`                                                                           | `electron`、`vue`、`naive-ui`、`pinia`、`nemc-api`、`apps/*`                                                            |
-| `packages/jsonui-engine`           | `shared`、`pngjs`、Node 内置                                                       | `electron`、`vue`、`naive-ui`、`pinia`、`nemc-api`、`workspace-core`、`mcp-server`、`apps/*`                            |
 | `packages/mcp-server`（测试除外）  | 只有 Node 内置模块与类型                                                           | 任何工作区包、任何第三方运行时包                                                                                        |
 | `nemc-api/src/testing`             | —                                                                                  | 只能被 `*.test.ts` 引用                                                                                                 |
 | `desktop/src/shared`               | `@workbench/shared`；`dto/` 可 `import type` `@workbench/nemc-api`                 | `electron`、`vue`、`naive-ui`、`node:*`、其他工作区包、`main`/`preload`/`renderer`；`shared/ipc/` 不直接导入 `nemc-api` |

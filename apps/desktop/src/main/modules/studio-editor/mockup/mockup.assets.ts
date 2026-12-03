@@ -1,7 +1,7 @@
 /** 视觉设计稿可用资产扫描：异步遍历 ResourcePackStack 枚举 pack://textures/... 与可引用控件 ref。 */
 import { readdir, readFile } from 'node:fs/promises'
 import { extname, join, relative } from 'node:path'
-import { createResourcePackStack, parseJsonc } from '@workbench/jsonui-engine'
+import { createResourcePackStack, parseJsonc } from '@etrnex-studio/jsonui-engine'
 import { ok, type Result } from '@workbench/shared'
 import type { EditorDesignAssetsResult } from '../../../../shared/dto/studio-editor'
 import { resolveRgbaDimensions } from '../assets'

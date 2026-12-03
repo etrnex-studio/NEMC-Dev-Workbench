@@ -1,7 +1,7 @@
 /** editor-worker-host 单元测试：环境过滤、旧进程退出隔离、超时熔断重启、队列上限与 dispose 保护。 */
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RenderSceneOptions } from '@workbench/jsonui-engine'
+import type { RenderSceneOptions } from '@etrnex-studio/jsonui-engine'
 import type { Logger } from './logger'
 
 class FakeUtilityProcess extends EventEmitter {

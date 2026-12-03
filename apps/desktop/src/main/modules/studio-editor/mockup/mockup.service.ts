@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
-import type { ResourcePackStack } from '@workbench/jsonui-engine'
+import type { ResourcePackStack } from '@etrnex-studio/jsonui-engine'
 import { fail, ok, type Result } from '@workbench/shared'
 import type {
   EditorDesignMockup,

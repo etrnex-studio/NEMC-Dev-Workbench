@@ -227,6 +227,9 @@ importers:
       '@agentclientprotocol/sdk':
         specifier: ^2.12.0
         version: 2.12.0(zod@4.6.7)
+      '@etrnex-studio/jsonui-engine':
+        specifier: 0.2.0-beta
+        version: 0.2.0-beta
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
@@ -236,9 +239,6 @@ importers:
       '@vitejs/plugin-vue':
         specifier: ^6.0.11
         version: 6.0.11(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3))
-      '@workbench/jsonui-engine':
-        specifier: workspace:*
-        version: link:../../packages/jsonui-engine
       '@workbench/mcp-server':
         specifier: workspace:*
         version: link:../../packages/mcp-server
@@ -305,16 +305,6 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
-
-  packages/jsonui-engine:
-    dependencies:
-      pngjs:
-        specifier: ^7.0.0
-        version: 7.0.0
-    devDependencies:
-      '@types/pngjs':
-        specifier: ^6.0.5
-        version: 6.0.5
 
   packages/mcp-server: {}
 
@@ -556,6 +546,10 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@etrnex-studio/jsonui-engine@0.2.0-beta':
+    resolution: {integrity: sha512-WIdf1OF4Hl11tOcE7ZmaOgxIF/PiLA/iQKXlH5Elh4xY/2EPalqwgZqVXUJPg/xP48+Q0spy9WLpVsNVo/a0Bg==}
+    engines: {node: '>=20.0.0'}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1070,9 +1064,6 @@ packages:
 
   '@types/node@26.6.6':
     resolution: {integrity: sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog==}
-
-  '@types/pngjs@6.0.5':
-    resolution: {integrity: sha512-0k5eKfrA83JOZPppLtS2C7OUtyNAl2wKNxfyYl9Q5g9lPkgBl/9hNyAu6HuEH2J4XmIv2znEpkDd0SaZVxW6iQ==}
 
   '@types/responselike@1.0.3':
     resolution: {integrity: sha512-H/+L+UkTV33uf49PH5pCAUBVPNj2nDBXTN+qS1dOwyyg24l3CcicicCA7ca+HMvJBZcFgl5r8e+RR6elsb4Lyw==}
@@ -3535,6 +3526,10 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
+  '@etrnex-studio/jsonui-engine@0.2.0-beta':
+    dependencies:
+      pngjs: 7.0.0
+
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -3909,10 +3904,6 @@ snapshots:
   '@types/node@26.6.6':
     dependencies:
       undici-types: 8.9.0
-
-  '@types/pngjs@6.0.5':
-    dependencies:
-      '@types/node': 26.6.6
 
   '@types/responselike@1.0.3':
     dependencies:
