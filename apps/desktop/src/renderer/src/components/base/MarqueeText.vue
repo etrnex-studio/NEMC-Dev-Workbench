@@ -14,16 +14,17 @@ const props = withDefaults(defineProps<{ text?: string; title?: string }>(), {
 const SPEED = 26
 const GAP = 40
 const HOLD_MS = 1800
+const reducedQuery =
+  typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
 
 const box = ref<HTMLElement | null>(null)
 const copy = ref<HTMLElement | null>(null)
 const track = ref<HTMLElement | null>(null)
 const distance = ref(0)
-const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 let observer: ResizeObserver | null = null
 let animation: Animation | null = null
 
-const moving = computed(() => distance.value > 0 && !reduced.matches)
+const moving = computed(() => distance.value > 0 && !(reducedQuery?.matches ?? false))
 
 function measure(): void {
   const width = copy.value?.scrollWidth ?? 0
@@ -57,13 +58,13 @@ onMounted(() => {
   observer = new ResizeObserver(measure)
   if (box.value) observer.observe(box.value)
   if (copy.value) observer.observe(copy.value)
-  reduced.addEventListener('change', restart)
+  reducedQuery?.addEventListener('change', restart)
   measure()
 })
 
 onBeforeUnmount(() => {
   observer?.disconnect()
-  reduced.removeEventListener('change', restart)
+  reducedQuery?.removeEventListener('change', restart)
   animation?.cancel()
 })
 </script>

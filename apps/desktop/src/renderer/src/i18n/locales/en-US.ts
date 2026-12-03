@@ -26,6 +26,7 @@ import developer from './webapp/developer.en-US'
 import incentive from './webapp/incentive.en-US'
 import errorCodes from './errors.en-US'
 import palette from './palette.en-US'
+import studioEditor from './studio-editor.en-US'
 import type { MessageSchema } from './zh-CN'
 
 const enUS: MessageSchema = {
@@ -52,7 +53,7 @@ const enUS: MessageSchema = {
     rank: 'Rankings',
     devdocs: 'Developer Docs',
     devpacks: 'Dev packs',
-    mcp: 'MCP Server',
+    mcp: 'Agent Tools',
     messages: 'Messages',
     settings: 'Settings',
     accounts: 'Accounts',
@@ -353,11 +354,14 @@ const enUS: MessageSchema = {
     codes: errorCodes
   },
   palette,
+  studioEditor,
   common: {
     close: 'Close',
     cancel: 'Cancel',
     confirm: 'OK',
-    notice: 'Notice'
+    notice: 'Notice',
+    maximize: 'Maximize preview',
+    restore: 'Restore window size'
   }
 }
 

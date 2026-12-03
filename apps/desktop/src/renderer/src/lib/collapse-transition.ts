@@ -1,8 +1,15 @@
 /**
- * 高度折叠过渡钩子：配合 Vue 原生 <Transition name="nw-collapse"> 与 v-if 使用，
- * 避免 Naive UI NCollapseTransition 的静态槽标记阻塞展开期间的内容响应更新。
+ * 高度折叠过渡钩子：仅限高度固定、无内部滚动条（overflow-y: auto）且不递归嵌套的纯展示折叠块。
+ * 严禁用于停靠面板、可滚动检查器/编辑器面板或递归树节点（会测量到被压缩后的 scrollHeight 造成内容截断）。
  */
+const pendingTimers = new WeakMap<Element, ReturnType<typeof setTimeout>>()
+
 const reset = (el: Element): void => {
+  const timer = pendingTimers.get(el)
+  if (timer) {
+    clearTimeout(timer)
+    pendingTimers.delete(el)
+  }
   const box = el as HTMLElement
   box.style.maxHeight = ''
   box.style.overflow = ''
@@ -18,6 +25,10 @@ export const collapseTransition = {
     const box = el as HTMLElement
     void box.offsetHeight
     box.style.maxHeight = `${box.scrollHeight}px`
+    pendingTimers.set(
+      el,
+      setTimeout(() => reset(el), 360)
+    )
   },
   onAfterEnter: reset,
   onEnterCancelled: reset,

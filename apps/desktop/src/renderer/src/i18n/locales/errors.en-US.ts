@@ -241,10 +241,38 @@ export default {
   listen_failed: 'Could not start the server on port {port}; see the log for details',
   save_not_running: 'Test save {saveId} is not running',
   unknown_agent: 'This agent is not supported',
+  agent_cli_unsupported: 'This agent only supports MCP configuration and has no local CLI mode',
+  agent_acp_not_found:
+    'Could not find an ACP executable or Node/npx runtime; check paths in Agent Tools',
+  agent_acp_connect_failed:
+    'Failed to connect to the ACP agent; verify the CLI is signed in and supports ACP',
+  agent_acp_disconnected: 'No active ACP agent session; reconnect and try again',
+  agent_acp_config_failed: 'Failed to update agent model or config option',
+  agent_chat_busy: 'This conversation is still generating; wait or click Stop first',
+  agent_chat_connecting: 'CLI is still connecting; wait until connected before sending',
   agent_config_write_failed: 'Could not write {file}',
   agent_config_comments:
     '{file} contains comments that an automatic write would remove; copy the connection config and add it by hand',
   agent_config_invalid: '{file} is not valid JSON; check it and try again',
   mcp_permission_invalid: 'This tool does not support that permission',
-  approval_expired: 'This call has already ended (timed out or handled)'
+  approval_expired: 'This call has already ended (timed out or handled)',
+  // Studio Editor
+  editor_render_failed: 'Offline render failed; check JSON UI syntax and references',
+  editor_file_outside_project: 'The target file is outside the current project folder',
+  editor_file_unreadable: 'Could not read the target UI file',
+  editor_window_not_found: 'The editor window does not exist or has closed',
+  editor_tab_dirty: 'This tab still has unsaved changes',
+  editor_tab_not_found: 'The editor tab was not found',
+  editor_mutation_failed: 'Could not apply the control edit; check the control structure',
+  editor_mutation_invalid: 'The control edit payload is missing required fields',
+  editor_draft_not_found: 'There is no pending draft proposal in this editor session',
+  editor_mockup_not_found: 'The requested design mockup was not found',
+  blocked_external_url: 'Blocked external URL or disallowed asset path in design mockup',
+  missing_pack_asset: 'Referenced texture asset was not found in the resource pack stack',
+  missing_control_ref: 'Referenced JSON UI control definition was not found',
+  sanitized_tag: 'Stripped disallowed script, tag, or event handler from design mockup',
+  quota_exceeded: 'Design mockup exceeded control count or inline asset size quota',
+  editor_checkpoint_not_found: 'The requested editor checkpoint was not found',
+  editor_source_node_not_found:
+    'Could not locate the matching control definition in the source file'
 }
