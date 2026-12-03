@@ -25,6 +25,7 @@ export interface Workspace {
   fix(project: ProjectCard, kind: HealthFix): void
   bind(project: ProjectCard): void
   publish(componentId: string): void
+  openStudioEditor(project: ProjectCard): void
   showGraph(): void
   enter(save: TestSaveView): Promise<void>
   /** 修改了项目（例如封面）之后重新读取列表。 */

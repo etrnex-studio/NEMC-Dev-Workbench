@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { NButton, NDropdown, NTab, NTabs, NTooltip } from 'naive-ui'
-import { ArrowLeft, Code2, Ellipsis, FolderOpen, Play } from 'lucide-vue-next'
+import { ArrowLeft, Code2, Ellipsis, PencilRuler, Play } from 'lucide-vue-next'
 import type { ProjectDetail } from '../../../../../shared/dto/projects'
 import EmptyState from '../../../components/base/EmptyState.vue'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
@@ -57,6 +57,8 @@ const looks = useAppearanceMenu(project, setProject)
 const moreMenu = computed(() => [
   ...(healthy.value
     ? [
+        { key: 'openFolder', label: t('projects.actions.openFolder') },
+        { type: 'divider', key: 'd0' },
         ...looks.options.value,
         { type: 'divider', key: 'd1' },
         ...exportOptions(t, project.value?.type ?? null),
@@ -77,6 +79,7 @@ function onMore(key: string | number): void {
   const name = String(key)
   const format = exportFormatOf(name)
   if (format) void actions.exportProject(id.value, format)
+  else if (name === 'openFolder') actions.openFolder(id.value)
   else if (name === 'delete') dialog.value = 'delete'
   else if (name === 'remove') void remove()
   else void looks.select(name)
@@ -142,9 +145,9 @@ onBeforeUnmount(
           </template>
           {{ t('projects.actions.editorMissing') }}
         </NTooltip>
-        <NButton v-if="healthy" @click="actions.openFolder(id)">
-          <template #icon><FolderOpen :size="14" /></template>
-          {{ t('projects.actions.openFolder') }}
+        <NButton v-if="healthy" @click="actions.openStudioEditor(id)">
+          <template #icon><PencilRuler :size="14" /></template>
+          {{ t('projects.actions.openStudioEditor') }}
         </NButton>
         <NButton v-if="healthy" type="primary" @click="go('testing')">
           <template #icon><Play :size="14" /></template>

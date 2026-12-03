@@ -103,6 +103,7 @@ export function useProjectsWorkspace(input: WorkspaceInput) {
     bindTo,
     publish: (componentId) =>
       void router.push({ name: 'listingEdit', params: { id: componentId } }),
+    openStudioEditor: (p) => actions.openStudioEditor(p.id),
     showGraph: input.showGraph,
     enter,
     reload: () => void input.reload()

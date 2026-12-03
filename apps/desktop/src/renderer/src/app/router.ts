@@ -21,6 +21,7 @@ import { marketingRoutes } from '../features/marketing'
 import { mcpRoutes } from '../features/mcp'
 import { projectsRoutes } from '../features/projects'
 import { settingsRoutes } from '../features/settings'
+import { studioEditorRoutes } from '../features/studio-editor'
 
 export const router = createRouter({
   history: createWebHashHistory(),
@@ -44,6 +45,7 @@ export const router = createRouter({
     ...mcpRoutes,
     ...projectsRoutes,
     ...logsRoutes,
+    ...studioEditorRoutes,
     { path: '/:pathMatch(.*)*', redirect: '/home' }
   ]
 })

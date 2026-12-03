@@ -6,6 +6,7 @@ import type { Component } from 'vue'
 import {
   Award,
   BookOpen,
+  Bot,
   Box,
   ChartColumn,
   Coins,
@@ -15,7 +16,6 @@ import {
   MessageSquare,
   Package,
   Play,
-  Plug,
   Trophy
 } from 'lucide-vue-next'
 
@@ -68,7 +68,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { name: 'devdocs', label: 'nav.devdocs', icon: BookOpen },
       { name: 'devpacks', label: 'nav.devpacks', icon: Package },
-      { name: 'mcp', label: 'nav.mcp', icon: Plug }
+      { name: 'mcp', label: 'nav.mcp', icon: Bot }
     ]
   }
 ]

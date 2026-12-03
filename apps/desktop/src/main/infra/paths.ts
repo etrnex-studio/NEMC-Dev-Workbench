@@ -16,6 +16,8 @@ export interface AppPaths {
   mcdkOptionsFile: string
   /** MCP 服务的开关、端口与工具权限（令牌在 secretsFile）。 */
   mcpFile: string
+  /** 编辑器 Agent 对话历史记录（不含机密与大图二进制）。 */
+  agentChatHistoryFile: string
 }
 
 export function resolvePaths(userDataDir: string): AppPaths {
@@ -28,6 +30,7 @@ export function resolvePaths(userDataDir: string): AppPaths {
     docsFavoritesFile: join(userDataDir, 'devdocs-favorites.json'),
     secretsFile: join(userDataDir, 'secrets.json'),
     mcdkOptionsFile: join(userDataDir, 'mcdk-options.json'),
-    mcpFile: join(userDataDir, 'mcp.json')
+    mcpFile: join(userDataDir, 'mcp.json'),
+    agentChatHistoryFile: join(userDataDir, 'agent-chat-history.json')
   }
 }

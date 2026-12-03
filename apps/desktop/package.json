@@ -18,9 +18,11 @@
     "dist:release": "electron-vite build && electron-builder --win --publish always"
   },
   "devDependencies": {
+    "@agentclientprotocol/sdk": "^2.12.0",
     "@types/node": "^24.19.2",
     "@types/turndown": "5.0.6",
     "@vitejs/plugin-vue": "^6.0.11",
+    "@workbench/jsonui-engine": "workspace:*",
     "@workbench/mcp-server": "workspace:*",
     "@workbench/nemc-api": "workspace:*",
     "@workbench/shared": "workspace:*",

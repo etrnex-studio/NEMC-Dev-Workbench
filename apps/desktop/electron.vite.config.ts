@@ -14,6 +14,14 @@ export default defineConfig({
   main: {
     // electron 由运行时提供、不在模块图中，单独计入许可清单。
     plugins: [licenseCollector({ include: ['electron'] })],
+    build: {
+      rollupOptions: {
+        input: {
+          index: 'src/main/index.ts',
+          'editor-worker': 'src/main/workers/editor-worker.ts'
+        }
+      }
+    },
     define: {
       __NW_GITHUB_CLIENT_ID__: JSON.stringify(githubClientId)
     },

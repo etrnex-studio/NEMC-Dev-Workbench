@@ -39,6 +39,7 @@ export default {
     openProject: '打开项目',
     test: '开发测试',
     openEditor: '在 VS Code 中打开',
+    openStudioEditor: '启动编辑',
     editorMissing: '没有检测到 VS Code'
   },
   toast: {
