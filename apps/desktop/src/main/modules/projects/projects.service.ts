@@ -118,44 +118,52 @@ async function overviewOf({ deps, withIndex, all }: Core): Promise<Result<Projec
 }
 
 function listOps(core: Core): Pick<ProjectsService, ListOps> {
-  const { deps, fs, withIndex, cardOf, loaded, detail } = core
+  const { deps, fs, withIndex, cardOf, loaded, detail, serial } = core
   return {
     overview: () => overviewOf(core),
     get: (id) => withIndex((index) => detail(index, id)),
     peek: (id) => withIndex((index) => detail(index, id, false)),
     remove: (id) =>
-      withIndex(async (index) => {
-        const removed = await removeEntry(index, id)
-        if (isOk(removed)) deps.publishChanged?.({ projectId: id })
-        return removed
-      }),
-    delete: (id, confirmName, stopRunning) =>
-      withIndex(async (index) => {
-        const project = await loaded(index, id)
-        if (!isOk(project)) return project
-        const deleted = await deleteProject(deps, index, {
-          id,
-          confirmName,
-          name: project.value.card.name,
-          ...(stopRunning ? { stopRunning } : {})
+      serial(id, () =>
+        withIndex(async (index) => {
+          const removed = await removeEntry(index, id)
+          if (isOk(removed)) deps.publishChanged?.({ projectId: id })
+          return removed
         })
-        if (isOk(deleted)) deps.publishChanged?.({ projectId: id })
-        return deleted
-      }),
+      ),
+    delete: (id, confirmName, stopRunning) =>
+      serial(id, () =>
+        withIndex(async (index) => {
+          const project = await loaded(index, id)
+          if (!isOk(project)) return project
+          const deleted = await deleteProject(deps, index, {
+            id,
+            confirmName,
+            name: project.value.card.name,
+            ...(stopRunning ? { stopRunning } : {})
+          })
+          if (isOk(deleted)) deps.publishChanged?.({ projectId: id })
+          return deleted
+        })
+      ),
     relocate: (id) =>
-      withIndex(async (index) => {
-        const moved = await relocate(deps, index, { id, fs })
-        if (!isOk(moved)) return moved
-        deps.publishChanged?.({ projectId: id })
-        return ok(await cardOf(index, moved.value))
-      }),
+      serial(id, () =>
+        withIndex(async (index) => {
+          const moved = await relocate(deps, index, { id, fs })
+          if (!isOk(moved)) return moved
+          deps.publishChanged?.({ projectId: id })
+          return ok(await cardOf(index, moved.value))
+        })
+      ),
     repair: (id) =>
-      withIndex(async (index) => {
-        const fixed = await repair(deps, index, { id, fs })
-        if (!isOk(fixed)) return fixed
-        deps.publishChanged?.({ projectId: id })
-        return ok(await cardOf(index, fixed.value))
-      }),
+      serial(id, () =>
+        withIndex(async (index) => {
+          const fixed = await repair(deps, index, { id, fs })
+          if (!isOk(fixed)) return fixed
+          deps.publishChanged?.({ projectId: id })
+          return ok(await cardOf(index, fixed.value))
+        })
+      ),
     openFolder: (id) =>
       withIndex(async (index) => {
         const project = await loaded(index, id)

@@ -8,7 +8,11 @@ import { projectId } from '../testing.schema'
 
 const jobId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
 const screen = z.string().regex(/^[^\s#"'\\-][^\s#"'\\]{0,255}$/)
-const nodePath = z.string().regex(/^\/[^\s#"'\\]{0,1023}$/)
+const nodePath = z
+  .string()
+  .min(1)
+  .max(1024)
+  .regex(/^\/[^\s#"'\\]*$/)
 
 export const sourceSchema = z.object({ sourceId }).strict()
 export const executeSchema = z

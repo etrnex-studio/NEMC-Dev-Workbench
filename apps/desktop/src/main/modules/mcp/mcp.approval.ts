@@ -17,6 +17,8 @@ export interface Approvals {
   /** 返回是否找到了这次调用（可能已经超时）。 */
   answer(id: string, allow: boolean): boolean
   pending(): readonly McpApprovalView[]
+  /** 停用工具时立即拒绝该工具所有等待中的确认请求。 */
+  cancelForTool(tool: string): void
   clear(): void
 }
 
@@ -55,14 +57,20 @@ export function createApprovals(options: ApprovalOptions): Approvals {
       const createdAt = Date.now()
       const view = { ...input, id, createdAt, expiresAt: createdAt + options.timeoutMs }
       return new Promise((resolve) => {
+        const wasEmpty = waiting.size === 0
         const timer = setTimeout(() => settle(id, 'timeout'), options.timeoutMs)
         waiting.set(id, { view, resolve, timer })
         options.changed(pending())
-        options.focus()
+        if (wasEmpty) options.focus()
       })
     },
     answer: (id, allow) => settle(id, allow ? 'allow' : 'deny'),
     pending,
+    cancelForTool(tool) {
+      for (const [id, entry] of [...waiting.entries()]) {
+        if (entry.view.tool === tool) settle(id, 'deny')
+      }
+    },
     clear() {
       for (const id of [...waiting.keys()]) settle(id, 'deny')
     }

@@ -108,6 +108,15 @@ body {
   overflow-y: auto;
 }
 
+.nw-dialog--maximized.n-modal.n-card {
+  height: calc(100vh - 2 * var(--nw-titlebar-h) - 24px);
+}
+
+.nw-dialog--maximized.n-modal.n-card > .n-card-content {
+  display: flex;
+  flex-direction: column;
+}
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -230,6 +239,91 @@ body {
 .nw-collapse-enter-from,
 .nw-collapse-leave-to {
   opacity: 0;
+}
+
+/* 无 max-height 截断的 Grid 折叠过渡：适配递归节点树、控件分组与内含定高滚动区的手风琴。 */
+.nw-grid-collapse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  min-width: 0;
+}
+
+.nw-grid-collapse > .nw-grid-collapse__inner {
+  min-width: 0;
+  min-height: 0;
+}
+
+.nw-grid-collapse-enter-active,
+.nw-grid-collapse-leave-active {
+  transition:
+    grid-template-rows var(--nw-dur) var(--nw-ease-out),
+    opacity var(--nw-dur-fast) var(--nw-ease);
+}
+
+.nw-grid-collapse-enter-active > .nw-grid-collapse__inner,
+.nw-grid-collapse-leave-active > .nw-grid-collapse__inner {
+  overflow: hidden;
+}
+
+.nw-grid-collapse-enter-from,
+.nw-grid-collapse-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+/* 停靠面板主体展开/收起：轻量位移淡入，避免触碰 flex 滚动区高度。 */
+.nw-dock-body-enter-active {
+  transition:
+    opacity var(--nw-dur) var(--nw-ease-out),
+    transform var(--nw-dur) var(--nw-ease-out);
+}
+
+.nw-dock-body-leave-active {
+  transition:
+    opacity var(--nw-dur-fast) var(--nw-ease-in),
+    transform var(--nw-dur-fast) var(--nw-ease-in);
+}
+
+.nw-dock-body-enter-from,
+.nw-dock-body-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* 向导步进：前进向左推入，返回向右推入 */
+.nw-step-next-enter-active,
+.nw-step-prev-enter-active {
+  transition:
+    opacity var(--nw-dur) var(--nw-ease-out),
+    transform var(--nw-dur) var(--nw-ease-out);
+}
+
+.nw-step-next-leave-active,
+.nw-step-prev-leave-active {
+  transition:
+    opacity var(--nw-dur-fast) var(--nw-ease-in),
+    transform var(--nw-dur-fast) var(--nw-ease-in);
+}
+
+.nw-step-next-enter-from {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+.nw-step-next-leave-to {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+
+.nw-step-prev-enter-from {
+  opacity: 0;
+  transform: translateX(-16px);
+}
+
+.nw-step-prev-leave-to {
+  opacity: 0;
+  transform: translateX(10px);
 }
 
 /* 侧栏收起态的侧边功能浮层：从左向右轻推淡入 */

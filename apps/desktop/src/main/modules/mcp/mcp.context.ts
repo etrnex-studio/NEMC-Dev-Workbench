@@ -3,8 +3,9 @@ import { randomBytes } from 'node:crypto'
 import { createMcpServer, MCP_PATH } from '@workbench/mcp-server'
 import type { McpCallView, McpOverview } from '../../../shared/dto/mcp'
 import { createApprovals, type Approvals } from './mcp.approval'
+import { parseSessionExposure } from './mcp.exposure'
 import { createToolHost } from './mcp.host'
-import { MCP_INSTRUCTIONS, mcpServerInfo } from './mcp.instructions'
+import { instructionsForSession, mcpServerInfo } from './mcp.instructions'
 import { permissionOf } from './mcp.permissions'
 import type { McpDeps } from './mcp.ports'
 import { createRuntime, type McpRuntime } from './mcp.runtime'
@@ -34,6 +35,7 @@ export interface McpCtx {
   readonly runtime: McpRuntime
   readonly stopPublish: () => void
   tokenPromise: Promise<string> | null
+  settingsQueue: Promise<void>
 }
 
 function coalesce(ms: number, run: () => void): { trigger: () => void; cancel: () => void } {
@@ -67,6 +69,7 @@ export function createMcpContext(deps: McpDeps): McpCtx {
     tools: MCP_TOOLS,
     permission: (tool) =>
       permissionOf(tool, state.settings.permissions, state.settings.unrestricted),
+    exposureMode: () => state.settings.exposureMode,
     unrestricted: () => state.settings.unrestricted,
     approvals,
     identity: deps.identity,
@@ -80,7 +83,8 @@ export function createMcpContext(deps: McpDeps): McpCtx {
   const runtime = createRuntime({
     server: createMcpServer({
       info: mcpServerInfo(deps.appVersion),
-      instructions: MCP_INSTRUCTIONS,
+      instructions: (session) =>
+        instructionsForSession(parseSessionExposure(session.query, state.settings.exposureMode)),
       tools: host.list,
       callTool: host.call
     }),
@@ -95,7 +99,8 @@ export function createMcpContext(deps: McpDeps): McpCtx {
     approvals,
     runtime,
     stopPublish: publisher.cancel,
-    tokenPromise: null
+    tokenPromise: null,
+    settingsQueue: Promise.resolve()
   }
   return ctx
 }
@@ -106,6 +111,7 @@ export const urlOf = (ctx: McpCtx): string =>
 export const overviewOf = (ctx: McpCtx): McpOverview => ({
   enabled: ctx.state.settings.enabled,
   unrestricted: ctx.state.settings.unrestricted,
+  exposureMode: ctx.state.settings.exposureMode,
   port: ctx.state.settings.port,
   url: urlOf(ctx),
   ...ctx.runtime.status(),
@@ -135,9 +141,13 @@ export async function renewToken(ctx: McpCtx): Promise<void> {
 }
 
 export async function saveSettings(ctx: McpCtx, change: (file: McpFile) => McpFile): Promise<void> {
-  const next = change(ctx.state.settings)
-  await ctx.deps.store.write(next)
-  ctx.state.settings = next
+  const run = ctx.settingsQueue.then(async () => {
+    const next = change(ctx.state.settings)
+    await ctx.deps.store.write(next)
+    ctx.state.settings = next
+  })
+  ctx.settingsQueue = run.catch(() => undefined)
+  return run
 }
 
 /** 按设置启停监听；关闭时回绝全部等待确认的调用。 */

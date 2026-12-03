@@ -113,7 +113,9 @@ export const testingJsonUi = defineTool({
       .describe('界面全名（界面列表中的名称）'),
     path: z
       .string()
-      .regex(/^\/[^\s#"'\\]{0,1023}$/)
+      .min(1)
+      .max(1024)
+      .regex(/^\/[^\s#"'\\]*$/)
       .optional()
       .describe('控件路径，取自根控件或子控件列表的 path'),
     node: z.boolean().default(false).describe('返回控件本身的详情，而不是子控件')

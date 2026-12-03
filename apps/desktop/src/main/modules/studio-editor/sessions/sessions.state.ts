@@ -1,0 +1,394 @@
+/** studio-editor 共享上下文、窗口快照组装、外部文件监听与场景渲染编排。 */
+import { readFile } from 'node:fs/promises'
+import { relative, resolve } from 'node:path'
+import { parseDocumentTree, type DocumentTreeResult } from '@workbench/jsonui-engine'
+import { fail, isOk, ok, type Result } from '@workbench/shared'
+import { isPackageSkipped } from '@workbench/workspace-core'
+import type {
+  EditorWindowPeer,
+  EditorWindowState,
+  JsonUiControlKind,
+  JsonUiEditableNode,
+  JsonUiRenderQuery,
+  JsonUiSceneView,
+  ProjectAssetEntry,
+  ProjectUiAsset
+} from '../../../../shared/dto/studio-editor'
+import {
+  defaultResourcePackRoot,
+  isRealPathInsideDir,
+  resolvePackRootForFile,
+  scanProjectFiles,
+  scanProjectUiAssets
+} from '../assets'
+import type { StudioEditorDeps } from '../studio-editor.ports'
+import type { WindowRecord, WindowRegistry } from '../windows/windows.registry'
+import type { EditorSession, SessionRegistry } from './sessions.registry'
+
+export type RenderQuery = JsonUiRenderQuery
+
+interface CachedProjectAssets {
+  readonly assets: ProjectUiAsset[]
+  readonly projectFiles: ProjectAssetEntry[]
+  readonly defaultPackRoot: string
+  readonly projectPackRoots: readonly string[]
+}
+
+export interface EditorRuntimeContext {
+  readonly deps: StudioEditorDeps
+  readonly windows: WindowRegistry
+  readonly sessions: SessionRegistry
+  readonly unwatchByProject: Map<string, () => void>
+  readonly assetsCache: Map<string, CachedProjectAssets>
+  readonly controlRenderCache: Map<string, string>
+  devPackPathCache?: { readonly value: string | null; readonly at: number }
+}
+
+const DEVPACK_CACHE_TTL_MS = 30_000
+
+export async function getCachedDevPackPath(ctx: EditorRuntimeContext): Promise<string | null> {
+  const now = Date.now()
+  if (ctx.devPackPathCache && now - ctx.devPackPathCache.at < DEVPACK_CACHE_TTL_MS) {
+    return ctx.devPackPathCache.value
+  }
+  const value = await ctx.deps.currentDevPackPath()
+  ctx.devPackPathCache = { value, at: now }
+  return value
+}
+
+export async function getCachedProjectAssets(
+  ctx: EditorRuntimeContext,
+  projectId: string,
+  refresh = false
+): Promise<CachedProjectAssets | null> {
+  if (!refresh) {
+    const hit = ctx.assetsCache.get(projectId)
+    if (hit) return hit
+  }
+  const proj = await ctx.deps.projectOf(projectId)
+  if (!isOk(proj)) return null
+  const [assets, projectFiles] = await Promise.all([
+    scanProjectUiAssets(proj.value),
+    scanProjectFiles(proj.value)
+  ])
+  const entry: CachedProjectAssets = {
+    assets,
+    projectFiles,
+    defaultPackRoot: defaultResourcePackRoot(proj.value),
+    projectPackRoots: proj.value.packs.filter((p) => p.kind === 'resource').map((p) => p.path)
+  }
+  ctx.assetsCache.set(projectId, entry)
+  return entry
+}
+
+export async function invalidatePackRuntime(
+  ctx: EditorRuntimeContext,
+  packRoot?: string
+): Promise<void> {
+  ctx.controlRenderCache.clear()
+  await ctx.deps.worker.invalidatePack(packRoot)
+}
+
+export async function buildWindowState(
+  ctx: EditorRuntimeContext,
+  rec: WindowRecord
+): Promise<EditorWindowState> {
+  const tabs = rec.tabs
+    .map((id) => ctx.sessions.get(id))
+    .filter((s): s is EditorSession => Boolean(s))
+    .map((s) => ctx.sessions.summaryOf(s))
+  const cached = rec.projectId ? await getCachedProjectAssets(ctx, rec.projectId) : null
+  const peers: EditorWindowPeer[] = ctx.windows
+    .all()
+    .filter((w) => w.windowId !== rec.windowId && w.projectId === rec.projectId)
+    .map((w) => ({
+      windowId: w.windowId,
+      tabCount: w.tabs.length,
+      activeTitle: w.activeTabId ? (ctx.sessions.get(w.activeTabId)?.title ?? null) : null
+    }))
+  return {
+    windowId: rec.windowId,
+    projectId: rec.projectId,
+    projectName: rec.projectName,
+    defaultPackRoot: cached?.defaultPackRoot ?? null,
+    tabs,
+    activeTabId: rec.activeTabId,
+    assets: cached?.assets ?? [],
+    projectFiles: cached?.projectFiles ?? [],
+    peers
+  }
+}
+
+export async function broadcastAllWindows(ctx: EditorRuntimeContext): Promise<void> {
+  for (const rec of ctx.windows.all()) {
+    const state = await buildWindowState(ctx, rec)
+    ctx.deps.windows.send(rec.windowId, 'studio-editor:window-changed', {
+      windowId: rec.windowId,
+      state
+    })
+  }
+}
+
+async function notifyIfContentChanged(
+  ctx: EditorRuntimeContext,
+  changedFile: string
+): Promise<void> {
+  const existing = ctx.sessions.findByFile(changedFile)
+  if (!existing) return
+  const diskText = await readFile(existing.filePath, 'utf8').catch(() => null)
+  if (diskText === null || diskText === existing.savedText || diskText === existing.currentText) {
+    return
+  }
+  const session = ctx.sessions.markExternalChange(changedFile)
+  if (!session) return
+  void invalidatePackRuntime(ctx, session.packRoot)
+  const win = ctx.windows.windowOfTab(session.tabId)
+  if (!win) return
+  ctx.deps.windows.send(win.windowId, 'studio-editor:external-change', {
+    tabId: session.tabId,
+    filePath: session.filePath
+  })
+  void broadcastAllWindows(ctx)
+}
+
+export function ensureProjectWatch(
+  ctx: EditorRuntimeContext,
+  projectId: string,
+  dir: string
+): void {
+  if (ctx.unwatchByProject.has(projectId)) return
+  const stop = ctx.deps.watcher.watchDir(dir, (changedFile) => {
+    const rel = relative(dir, changedFile)
+    if (!rel || rel.startsWith('..') || isPackageSkipped(rel)) return
+    ctx.assetsCache.delete(projectId)
+    void notifyIfContentChanged(ctx, changedFile)
+  })
+  ctx.unwatchByProject.set(projectId, stop)
+}
+
+export function cleanupOrphanSessions(
+  ctx: EditorRuntimeContext,
+  closedTabIds: readonly string[]
+): void {
+  for (const tabId of closedTabIds) {
+    if (!ctx.windows.windowOfTab(tabId)) ctx.sessions.remove(tabId)
+  }
+  const activeProjects = new Set(
+    ctx.windows
+      .all()
+      .map((w) => w.projectId)
+      .filter((id): id is string => Boolean(id))
+  )
+  for (const s of ctx.sessions.all()) {
+    if (!activeProjects.has(s.projectId) && !ctx.windows.windowOfTab(s.tabId)) {
+      ctx.sessions.remove(s.tabId)
+    }
+  }
+  for (const projectId of [...ctx.assetsCache.keys()]) {
+    if (!activeProjects.has(projectId)) ctx.assetsCache.delete(projectId)
+  }
+  for (const [projectId, stop] of ctx.unwatchByProject) {
+    if (!activeProjects.has(projectId)) {
+      stop()
+      ctx.unwatchByProject.delete(projectId)
+    }
+  }
+  if (ctx.windows.all().length === 0) {
+    ctx.assetsCache.clear()
+    ctx.controlRenderCache.clear()
+    ctx.deps.worker.scheduleIdleTerminate?.()
+  }
+}
+
+const parsedTreeCache = new WeakMap<
+  EditorSession,
+  { readonly text: string; readonly result: DocumentTreeResult }
+>()
+
+function getSessionTree(session: EditorSession): DocumentTreeResult {
+  const hit = parsedTreeCache.get(session)
+  if (hit && hit.text === session.currentText) return hit.result
+  const result = parseDocumentTree(session.currentText)
+  parsedTreeCache.set(session, { text: session.currentText, result })
+  return result
+}
+
+export function collectDirtyDocs(ctx: EditorRuntimeContext, session: EditorSession) {
+  return ctx.sessions
+    .all()
+    .filter(
+      (s) =>
+        s.projectId === session.projectId &&
+        s.tabId !== session.tabId &&
+        s.currentText !== s.savedText
+    )
+    .map((s) => ({ filePath: s.filePath, text: s.currentText }))
+}
+
+function enrichNodeTree(
+  nodes: readonly JsonUiEditableNode[],
+  resolved?: Readonly<Record<string, JsonUiControlKind>>,
+  baseSet?: ReadonlySet<string> | null
+): readonly JsonUiEditableNode[] {
+  return nodes.map((n) => {
+    const inferred = n.props['type'] === undefined ? resolved?.[n.path] : undefined
+    const nextType = inferred ?? n.type
+    const isBase = Boolean(baseSet?.has(n.path))
+    const children =
+      n.children.length > 0 ? enrichNodeTree(n.children, resolved, baseSet) : n.children
+    if (nextType === n.type && !isBase && children === n.children) return n
+    return { ...n, type: nextType, ...(isBase ? { inheritsBaseScreen: true } : {}), children }
+  })
+}
+
+function enrichTreeTypes(
+  nodes: readonly JsonUiEditableNode[],
+  resolved?: Readonly<Record<string, JsonUiControlKind>>,
+  baseScreenPaths?: readonly string[]
+): readonly JsonUiEditableNode[] {
+  const baseSet = baseScreenPaths?.length ? new Set(baseScreenPaths) : null
+  if (!resolved && !baseSet) return nodes
+  return enrichNodeTree(nodes, resolved, baseSet)
+}
+
+function resolveRenderSource(session: EditorSession, query: RenderQuery) {
+  const draft = query.target === 'draft' ? session.draft : null
+  if (draft) {
+    return {
+      target: 'draft' as const,
+      sourceText: draft.text,
+      selectedPath: draft.selectedPath,
+      tree: parseDocumentTree(draft.text)
+    }
+  }
+  return {
+    target: 'live' as const,
+    sourceText: session.currentText,
+    selectedPath: session.selectedPath,
+    tree: getSessionTree(session)
+  }
+}
+
+function toSceneViewPayload(
+  ctx: EditorRuntimeContext,
+  session: EditorSession,
+  opts: {
+    readonly src: ReturnType<typeof resolveRenderSource>
+    readonly rendered: Awaited<ReturnType<EditorRuntimeContext['deps']['worker']['renderScene']>>
+  }
+): JsonUiSceneView {
+  const { src, rendered } = opts
+  const summary = ctx.sessions.summaryOf(session)
+  return {
+    tabId: session.tabId,
+    rgba: rendered.rgba,
+    width: rendered.width,
+    height: rendered.height,
+    scale: rendered.scale,
+    namespace: rendered.namespace,
+    ref: rendered.ref,
+    refs: rendered.refs,
+    scenarios: rendered.scenarios,
+    tree: enrichTreeTypes(src.tree.nodes, rendered.resolvedTypes, rendered.baseScreenPaths),
+    nodes: rendered.nodes,
+    labels: rendered.labels,
+    drawOps: rendered.drawOps,
+    diagnostics: rendered.diagnostics,
+    renderMs: rendered.renderMs,
+    selectedPath: src.selectedPath,
+    dirty: summary.dirty,
+    externalChanged: summary.externalChanged,
+    canUndo: summary.canUndo,
+    canRedo: summary.canRedo,
+    undoCount: summary.undoCount,
+    hasDraft: summary.hasDraft,
+    draftLabel: summary.draftLabel,
+    target: src.target
+  }
+}
+
+export async function renderSessionView(
+  ctx: EditorRuntimeContext,
+  session: EditorSession,
+  query: RenderQuery & { readonly includeHeadlessLabels?: boolean }
+): Promise<Result<JsonUiSceneView>> {
+  try {
+    const src = resolveRenderSource(session, query)
+    const [devPackPath, cachedAssets] = await Promise.all([
+      getCachedDevPackPath(ctx),
+      getCachedProjectAssets(ctx, session.projectId)
+    ])
+    const dirtyDocs = collectDirtyDocs(ctx, session)
+    const rendered = await ctx.deps.worker.renderScene({
+      sourceText: src.sourceText,
+      filePath: session.filePath,
+      packRoot: session.packRoot,
+      projectPackRoots: cachedAssets?.projectPackRoots ?? [],
+      devPackPath,
+      ref: query.ref,
+      width: query.width ?? 640,
+      height: query.height ?? 360,
+      preset: query.preset ?? 'desktop',
+      safezoneInsets: query.safezoneInsets,
+      scenario: query.scenario,
+      includeHeadlessLabels: query.includeHeadlessLabels,
+      ...(query.skipRaster ? { skipRaster: true } : {}),
+      ...(dirtyDocs.length > 0 ? { dirtyDocs } : {})
+    })
+    session.lastViewport = { width: rendered.width, height: rendered.height }
+    return ok(toSceneViewPayload(ctx, session, { src, rendered }))
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return fail('invalid', message, { code: 'editor_render_failed' })
+  }
+}
+
+export async function openSessionForFile(
+  ctx: EditorRuntimeContext,
+  input: {
+    readonly windowId: string
+    readonly projectId: string
+    readonly filePath: string
+    readonly initialSelectedPath?: string
+  }
+): Promise<Result<{ readonly windowId: string; readonly tabId: string }>> {
+  const projRes = await ctx.deps.projectOf(input.projectId)
+  if (!isOk(projRes)) return projRes
+  const proj = projRes.value
+  const absFile = resolve(input.filePath)
+  if (!(await isRealPathInsideDir(proj.dir, absFile))) {
+    return fail('invalid', '文件不在当前项目目录内', { code: 'editor_file_outside_project' })
+  }
+  const existing = ctx.sessions.findByFile(absFile)
+  if (existing) {
+    if (input.initialSelectedPath) existing.selectedPath = input.initialSelectedPath
+    const owner = ctx.windows.windowOfTab(existing.tabId)
+    const targetWinId = owner ? owner.windowId : input.windowId
+    if (owner) ctx.windows.activate(owner.windowId, existing.tabId)
+    else ctx.windows.attachTab(input.windowId, existing.tabId, true)
+    ctx.deps.windows.open(targetWinId)
+    await broadcastAllWindows(ctx)
+    return ok({ windowId: targetWinId, tabId: existing.tabId })
+  }
+  let text: string
+  try {
+    text = await readFile(absFile, 'utf8')
+  } catch {
+    return fail('invalid', '无法读取目标 UI 文件', { code: 'editor_file_unreadable' })
+  }
+  const session = ctx.sessions.openOrGet({
+    kind: 'jsonui',
+    projectId: proj.id,
+    projectName: proj.name,
+    packRoot: resolvePackRootForFile(proj, absFile),
+    filePath: absFile,
+    relativePath: relative(proj.dir, absFile).replaceAll('\\', '/'),
+    text
+  })
+  if (input.initialSelectedPath) session.selectedPath = input.initialSelectedPath
+  ensureProjectWatch(ctx, proj.id, proj.dir)
+  ctx.windows.attachTab(input.windowId, session.tabId, true)
+  ctx.deps.windows.open(input.windowId)
+  await broadcastAllWindows(ctx)
+  return ok({ windowId: input.windowId, tabId: session.tabId })
+}

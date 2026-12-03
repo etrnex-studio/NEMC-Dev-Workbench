@@ -38,8 +38,12 @@ export async function createSnapshot(paths: TestingPaths, save: TestSave): Promi
   const world = worldDirOf(paths, save)
   if (!world || !(await pathExists(world))) return WORLD_MISSING()
   const dir = paths.snapshots(save.projectId, save.id)
-  const target = join(dir, stampOf(Date.now()))
-  await removeTree(target)
+  let ts = Date.now()
+  let target = join(dir, stampOf(ts))
+  while (await pathExists(target)) {
+    ts += 1000
+    target = join(dir, stampOf(ts))
+  }
   await copyTree(world, target)
   for (const old of (await listSnapshots(paths, save)).slice(KEEP)) {
     await removeTree(join(dir, old.id))

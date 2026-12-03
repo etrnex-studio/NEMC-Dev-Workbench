@@ -9,7 +9,7 @@ import type {
 } from '../../../shared/dto/devpacks'
 import type { McStudioLocator } from '../../infra/mcstudio-locator'
 import { isFile } from '../../infra/fs-probe'
-import { countMissing, EXECUTABLE, MANIFEST, readManifest } from './devpacks.manifest'
+import { EXECUTABLE, inspectManifest, MANIFEST } from './devpacks.manifest'
 import { INSTALLED, updateIncomplete } from './devpacks.updates'
 import { isVersionName, newestFirst } from './devpacks.version'
 import { isDirectory } from '../../infra/fs-probe'
@@ -73,17 +73,16 @@ function statusOf(exe: boolean, manifest: boolean, missing: number): DevPackStat
 }
 
 async function inspectVersion(dir: string, source: DevPackSourceKind): Promise<ScannedVersion> {
-  const [exe, entries] = await Promise.all([isFile(join(dir, EXECUTABLE)), readManifest(dir)])
-  const [missing, updating] = await Promise.all([
-    entries ? countMissing(entries) : 0,
-    source === 'mcstudio' ? updateIncomplete(dir) : false
-  ])
+  const [exe, inspected] = await Promise.all([isFile(join(dir, EXECUTABLE)), inspectManifest(dir)])
+  const updating =
+    source === 'mcstudio' ? await updateIncomplete(dir, inspected?.fingerprint ?? null) : false
+  const missing = inspected ? inspected.missing : 0
   return {
     version: basename(dir),
     path: dir,
     source,
-    status: statusOf(exe, entries !== null, missing),
-    fileCount: entries ? entries.length : null,
+    status: statusOf(exe, inspected !== null, missing),
+    fileCount: inspected ? inspected.fileCount : null,
     missing,
     updating
   }
@@ -120,24 +119,21 @@ async function inspectCached(
   return version
 }
 
-/** 扫描各来源的版本：按规范化路径去重（先出现的来源优先），新版本在前。 */
+/** 扫描各来源的版本：串行检查各版本目录以压低峰值内存，按规范化路径去重（先出现的来源优先），新版本在前。 */
 export async function scanVersions(
   sources: readonly DevPackSource[],
   options: { platform: NodeJS.Platform; cache: ScanCache }
 ): Promise<ScannedVersion[]> {
   const { platform, cache } = options
-  const perSource = await Promise.all(
-    sources
-      .filter((s) => s.present)
-      .map(async (s) => {
-        const dirs = await versionDirs(s.path)
-        return Promise.all(dirs.map((dir) => inspectCached(dir, s.kind, cache)))
-      })
-  )
   const unique = new Map<string, ScannedVersion>()
-  for (const version of perSource.flat()) {
-    const key = normalizePath(version.path, platform)
-    if (!unique.has(key)) unique.set(key, version)
+  for (const s of sources) {
+    if (!s.present) continue
+    const dirs = await versionDirs(s.path)
+    for (const dir of dirs) {
+      const version = await inspectCached(dir, s.kind, cache)
+      const key = normalizePath(version.path, platform)
+      if (!unique.has(key)) unique.set(key, version)
+    }
   }
   return [...unique.values()].sort((a, b) => newestFirst(a.version, b.version))
 }

@@ -56,6 +56,26 @@ module.exports = {
       to: { pathNot: '^packages/mcp-server/src', dependencyTypesNot: ['core', 'type-only'] }
     },
     {
+      name: 'jsonui-engine-boundary',
+      severity: 'error',
+      comment:
+        'jsonui-engine 不依赖 Electron、界面库、nemc-api、workspace-core、mcp-server 与应用代码',
+      from: { path: '^packages/jsonui-engine/src' },
+      to: {
+        path: '(^|/)node_modules/(electron|vue|naive-ui|pinia)/|^(electron|vue|naive-ui|pinia)$|^packages/(nemc-api|mcp-server|workspace-core)|^apps/'
+      }
+    },
+    {
+      name: 'main-workers-boundary',
+      severity: 'error',
+      comment:
+        '主进程 UtilityProcess 入口不依赖 electron，不反向依赖 modules、windows、ipc 与组合根',
+      from: { path: `${DESKTOP}/main/workers/` },
+      to: {
+        path: `(^|/)node_modules/electron/|^electron$|${DESKTOP}/main/(modules|windows|ipc)/|${DESKTOP}/main/bootstrap`
+      }
+    },
+    {
       name: 'testing-helpers-only-in-tests',
       severity: 'error',
       comment: 'nemc-api 的 testing 子路径只供测试使用',

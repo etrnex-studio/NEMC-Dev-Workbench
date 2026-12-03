@@ -1,6 +1,17 @@
-/** 从包图标取主色：缩到 16×16 后对不透明、有一定饱和度的像素取平均；结果按地址缓存。 */
+/** 从包图标取主色：缩到 16×16 后对不透明、有一定饱和度的像素取平均；按短指纹做有界 LRU 缓存。 */
 const cache = new Map<string, Promise<string | null>>()
+const MAX_CACHE = 64
 const SIZE = 16
+
+function fingerprintOf(url: string): string {
+  let hash = 2166136261
+  const step = Math.max(1, Math.floor(url.length / 256))
+  for (let i = 0; i < url.length; i += step) {
+    hash ^= url.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return `${url.length}:${hash >>> 0}:${url.slice(-24)}`
+}
 
 function average(data: Uint8ClampedArray): string | null {
   let r = 0
@@ -39,9 +50,19 @@ function compute(url: string): Promise<string | null> {
 
 export function iconTone(url: string): Promise<string | null> {
   if (!url) return Promise.resolve(null)
-  const hit = cache.get(url)
-  if (hit) return hit
+  const key = fingerprintOf(url)
+  const hit = cache.get(key)
+  if (hit) {
+    cache.delete(key)
+    cache.set(key, hit)
+    return hit
+  }
   const next = compute(url)
-  cache.set(url, next)
+  cache.set(key, next)
+  while (cache.size > MAX_CACHE) {
+    const oldest = cache.keys().next().value
+    if (oldest === undefined) break
+    cache.delete(oldest)
+  }
   return next
 }

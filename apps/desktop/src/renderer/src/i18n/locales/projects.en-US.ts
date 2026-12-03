@@ -39,6 +39,7 @@ export default {
     openProject: 'Open project',
     test: 'Dev test',
     openEditor: 'Open in VS Code',
+    openStudioEditor: 'Launch editor',
     editorMissing: 'VS Code not found'
   },
   toast: {

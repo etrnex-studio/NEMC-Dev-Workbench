@@ -1,7 +1,9 @@
-/** mcp 模块的 IPC 契约：服务开关与端口、工具权限、写入 Agent 配置、调用确认；访问令牌只在主进程。 */
+/** mcp 模块的 IPC 契约：服务开关与端口、工具权限、Agent 与 CLI 接入、调用确认；访问令牌只在主进程。 */
 import type {
+  AgentCliPatch,
   McpAgentView,
   McpApprovalView,
+  McpExposureMode,
   McpOverview,
   McpPermission,
   McpToolView,
@@ -12,6 +14,7 @@ export interface McpContract {
   'mcp:overview': { request: null; response: McpOverview }
   'mcp:set-enabled': { request: { enabled: boolean }; response: McpOverview }
   'mcp:set-unrestricted': { request: { unrestricted: boolean }; response: McpOverview }
+  'mcp:set-exposure-mode': { request: { mode: McpExposureMode }; response: McpOverview }
   'mcp:set-port': { request: { port: number }; response: McpOverview }
   /** 换一个新的访问令牌；已写入的 Agent 配置随之失效，需要重新写入。 */
   'mcp:rotate-token': { request: null; response: McpOverview }
@@ -25,7 +28,10 @@ export interface McpContract {
   'mcp:reset-permissions': { request: null; response: readonly McpToolView[] }
   'mcp:agents': { request: null; response: readonly McpAgentView[] }
   'mcp:agent-install': { request: { id: string }; response: readonly McpAgentView[] }
+  'mcp:agent-install-and-mark': { request: { id: string }; response: readonly McpAgentView[] }
   'mcp:agent-remove': { request: { id: string }; response: readonly McpAgentView[] }
+  'mcp:agent-set-cli': { request: AgentCliPatch; response: readonly McpAgentView[] }
+  'mcp:agent-probe-cli': { request: { id: string }; response: readonly McpAgentView[] }
   'mcp:approvals': { request: null; response: readonly McpApprovalView[] }
   'mcp:approval-answer': { request: { id: string; allow: boolean }; response: null }
 }
@@ -41,6 +47,7 @@ export const MCP_CHANNELS = [
   'mcp:overview',
   'mcp:set-enabled',
   'mcp:set-unrestricted',
+  'mcp:set-exposure-mode',
   'mcp:set-port',
   'mcp:rotate-token',
   'mcp:copy-config',
@@ -49,7 +56,10 @@ export const MCP_CHANNELS = [
   'mcp:reset-permissions',
   'mcp:agents',
   'mcp:agent-install',
+  'mcp:agent-install-and-mark',
   'mcp:agent-remove',
+  'mcp:agent-set-cli',
+  'mcp:agent-probe-cli',
   'mcp:approvals',
   'mcp:approval-answer'
 ] as const satisfies readonly (keyof McpContract)[]

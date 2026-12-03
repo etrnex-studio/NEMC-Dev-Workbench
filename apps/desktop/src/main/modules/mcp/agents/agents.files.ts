@@ -24,7 +24,7 @@ export async function readConfig(file: string): Promise<string> {
 
 export async function writeConfig(file: string, text: string): Promise<Result<null>> {
   try {
-    await writeAtomically(file, text)
+    await writeAtomically(file, text, { mode: 0o600 })
     return ok(null)
   } catch (error) {
     const reason = (error as NodeJS.ErrnoException).code ?? String(error)
@@ -86,10 +86,13 @@ export function jsonWith(
   return ok(`${JSON.stringify({ ...root.value, [change.key]: servers }, null, 2)}\n`)
 }
 
+const TOML_KEY = `(?:[A-Za-z0-9_-]+|"[^"\\r\\n]*"|'[^'\\r\\n]*')`
 const TABLE = new RegExp(
-  `^\\s*\\[\\s*mcp_servers\\s*\\.\\s*(?:"${SERVER_NAME}"|${SERVER_NAME})\\s*(?:\\.[^\\]]*)?\\]\\s*(?:#.*)?$`
+  `^\\s*\\[\\s*mcp_servers\\s*\\.\\s*(?:"${SERVER_NAME}"|'${SERVER_NAME}'|${SERVER_NAME})\\s*(?:\\.\\s*${TOML_KEY}\\s*)*\\]\\s*(?:#.*)?$`
 )
-const ANY_TABLE = /^\s*\[/
+const ANY_TABLE = new RegExp(
+  `^\\s*(?:\\[\\s*${TOML_KEY}(?:\\s*\\.\\s*${TOML_KEY})*\\s*\\]|\\[\\[\\s*${TOML_KEY}(?:\\s*\\.\\s*${TOML_KEY})*\\s*\\]\\])\\s*(?:#.*)?$`
+)
 
 /** 把文本分成本服务的表（含它的子表）与其余的行。 */
 function splitToml(text: string): { rest: string[]; ours: string[]; eol: string } {

@@ -1,39 +1,50 @@
 <script setup lang="ts">
-import { computed, onMounted, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, shallowRef, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
-  dateEnUS,
   dateZhCN,
-  enUS,
   NConfigProvider,
   NDialogProvider,
   NGlobalStyle,
   NMessageProvider,
   NNotificationProvider,
-  zhCN
+  zhCN,
+  type NDateLocale,
+  type NLocale
 } from 'naive-ui'
-import AppShell from '../layouts/AppShell.vue'
-import { useSessionStore } from '../stores/session.store'
 import { useSettingsStore } from '../stores/settings.store'
 import { applyTheme, naiveTheme } from '../theme/tokens'
 
+const AppShell = defineAsyncComponent(() => import('../layouts/AppShell.vue'))
+
 const settings = useSettingsStore()
-const naiveLocale = computed(() =>
-  settings.locale === 'en-US' ? { ui: enUS, date: dateEnUS } : { ui: zhCN, date: dateZhCN }
+const naiveLocale = shallowRef<{ readonly ui: NLocale; readonly date: NDateLocale }>({
+  ui: zhCN,
+  date: dateZhCN
+})
+watch(
+  () => settings.locale,
+  async (loc) => {
+    if (loc === 'en-US') {
+      const [{ default: ui }, { default: date }] = await Promise.all([
+        import('naive-ui/es/locales/common/enUS'),
+        import('naive-ui/es/locales/date/enUS')
+      ])
+      if (settings.locale === 'en-US') naiveLocale.value = { ui, date }
+      return
+    }
+    naiveLocale.value = { ui: zhCN, date: dateZhCN }
+  },
+  { immediate: true }
 )
 // 设置已在挂载前读好（main.ts）；主题切换或系统深浅色变化时立即换肤
 const theme = computed(() => naiveTheme(settings.activeTheme))
 watchEffect(() => applyTheme(settings.activeTheme))
 
-const session = useSessionStore()
 const route = useRoute()
 /** 独立窗口的页面不需要外壳与账号会话；地址在窗口创建时就确定，首次渲染前即可判断。 */
 const bare = computed(() => route.meta.bare === true || location.hash.startsWith('#/tools/'))
-
-onMounted(() => {
-  if (!bare.value) void session.init()
-})
 
 /** 窗口标题：独立窗口显示它的页面名（随语言变化），主窗口为应用名。 */
 const { t } = useI18n()

@@ -2,14 +2,6 @@
  * 占位素材：白底黑字，标题为模组名，副标题提示发布前更换。图片按槽位尺寸生成 PNG；
  * 视频为 1280×720 的 H.264 mp4，默认 20 秒、底部进度条随时间走动，能编码 AAC 时附静音音轨。
  */
-import {
-  AudioBufferSource,
-  BufferTarget,
-  CanvasSource,
-  canEncodeAudio,
-  Mp4OutputFormat,
-  Output
-} from 'mediabunny'
 import { PLACEHOLDER_COLORS } from '../../theme/tokens'
 
 export interface PlaceholderText {
@@ -115,6 +107,8 @@ export async function placeholderVideo(
   text: PlaceholderText,
   seconds = PLACEHOLDER_VIDEO_SECONDS
 ): Promise<Uint8Array> {
+  const { AudioBufferSource, BufferTarget, CanvasSource, canEncodeAudio, Mp4OutputFormat, Output } =
+    await import('mediabunny')
   const base = canvasOf(VIDEO, text)
   const canvas = new OffscreenCanvas(VIDEO.width, VIDEO.height)
   const ctx = canvas.getContext('2d')

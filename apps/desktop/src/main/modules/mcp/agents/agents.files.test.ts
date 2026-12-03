@@ -82,4 +82,31 @@ describe('Codex 的 TOML', () => {
     expect(tomlWith(other, null)).toBeNull()
     expect(tomlStatus(other, server)).toBe('absent')
   })
+
+  it('支持单引号表头且不把多行数组里以 [ 开头的行误判为新表头', () => {
+    const singleQuoted = [
+      "[mcp_servers.'nemc-workbench']",
+      'url = "old"',
+      'args = [',
+      '  ["--foo", "bar"],',
+      '  [1, 2]',
+      ']',
+      "[mcp_servers.'nemc-workbench'.env]",
+      'X = "1"',
+      '',
+      '[mcp_servers.other]',
+      'command = "x"',
+      ''
+    ].join('\n')
+
+    expect(tomlStatus(singleQuoted, server)).toBe('outdated')
+    const replaced = tomlWith(singleQuoted, server) ?? ''
+    expect(replaced).not.toContain('--foo')
+    expect(replaced).not.toContain('X = "1"')
+    expect(replaced).toContain('[mcp_servers.other]\ncommand = "x"')
+    expect(tomlStatus(replaced, server)).toBe('installed')
+
+    const removed = tomlWith(singleQuoted, null) ?? ''
+    expect(removed).toBe('[mcp_servers.other]\ncommand = "x"\n')
+  })
 })

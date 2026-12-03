@@ -30,6 +30,14 @@ const PACKAGE_SKIP = new Set([
   'edit.log'
 ])
 
+/** 判断相对路径是否属于打包跳过的非项目内容（如 .git、.mcwb、编辑器残留等）。 */
+export function isPackageSkipped(relPath: string): boolean {
+  return relPath
+    .split(/[\\/]+/)
+    .filter(Boolean)
+    .some((seg) => PACKAGE_SKIP.has(seg))
+}
+
 export interface CollectOptions {
   readonly maxEntries: number
   readonly maxBytes: number

@@ -27,6 +27,8 @@ export interface McpHttpOptions {
   /** 实际监听的端口，用来校验 Host。 */
   readonly port: () => number
   readonly limits?: { readonly body?: number; readonly sessions?: number }
+  /** 允许在 initialize 时固化到会话中的查询参数白名单键；省略时仅过滤敏感键名。 */
+  readonly allowedQueryKeys?: readonly string[]
   /** 会话建立、结束或有调用时通知（界面刷新已连接的客户端）。 */
   readonly onActivity?: () => void
 }
@@ -121,7 +123,33 @@ const isInitialize = (incoming: Incoming): boolean =>
 
 type Http = readonly [IncomingMessage, ServerResponse]
 
-/** 消息所属的会话：initialize 新建，其余取已有的；不合规时已经回复了错误，返回 null。 */
+const MAX_QUERY_KEYS = 8
+const MAX_QUERY_LEN = 128
+const SENSITIVE_KEY_RE = /token|auth|secret|pass|cookie|key/i
+
+function parseSessionQuery(
+  rawUrl: string | undefined,
+  allowedKeys?: readonly string[]
+): Readonly<Record<string, string>> {
+  if (!rawUrl) return {}
+  const idx = rawUrl.indexOf('?')
+  if (idx < 0) return {}
+  const allow = allowedKeys ? new Set(allowedKeys) : null
+  const out: Record<string, string> = {}
+  let count = 0
+  for (const [k, v] of new URLSearchParams(rawUrl.slice(idx + 1))) {
+    if (count >= MAX_QUERY_KEYS) break
+    if (!k || k.length > MAX_QUERY_LEN || v.length > MAX_QUERY_LEN) continue
+    if (allow ? !allow.has(k) : SENSITIVE_KEY_RE.test(k)) continue
+    if (!(k in out)) {
+      out[k] = v
+      count += 1
+    }
+  }
+  return out
+}
+
+/** 消息所属的会话：initialize 新建并固化查询参数，其余取已有的；不合规时已经回复了错误，返回 null。 */
 function sessionOfMessages(ctx: Ctx, incoming: readonly Incoming[], http: Http): Session | null {
   const [req, res] = http
   const init = incoming.some(isInitialize)
@@ -129,7 +157,13 @@ function sessionOfMessages(ctx: Ctx, incoming: readonly Incoming[], http: Http):
     sendError(res, 400, { message: 'initialize 必须单独发送' })
     return null
   }
-  return init ? ctx.table.create() : sessionFor(ctx, req, res)
+  if (!init) return sessionFor(ctx, req, res)
+  const created = ctx.table.create(parseSessionQuery(req.url, ctx.options.allowedQueryKeys))
+  if (!created) {
+    sendError(res, 503, { message: '会话数已达上限，请稍后重试', code: RPC_ERRORS.internal })
+    return null
+  }
+  return created
 }
 
 async function replyAll(ctx: Ctx, incoming: readonly Incoming[], session: Session) {
@@ -167,7 +201,14 @@ async function processMessages(ctx: Ctx, parsed: unknown, http: Http): Promise<v
   const session = sessionOfMessages(ctx, incoming, http)
   if (!session) return
   session.lastSeen = Date.now()
-  const replies = await replyAll(ctx, incoming, session)
+  session.inFlight += 1
+  let replies: RpcResponse[]
+  try {
+    replies = await replyAll(ctx, incoming, session)
+  } finally {
+    session.inFlight = Math.max(0, session.inFlight - 1)
+    session.lastSeen = Date.now()
+  }
   ctx.options.onActivity?.()
   const headers: Record<string, string> = incoming.some(isInitialize)
     ? { 'Mcp-Session-Id': session.id }
@@ -271,7 +312,10 @@ export function createMcpHttp(options: McpHttpOptions): McpHttp {
     notify(method) {
       const frame = `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', method })}\n\n`
       for (const session of ctx.table.all()) {
-        if (session.stream && !writeSse(session.stream, frame)) session.stream = null
+        if (session.stream && !writeSse(session.stream, frame)) {
+          session.stream.destroy()
+          session.stream = null
+        }
       }
     },
     sessions: () => ctx.table.all().map(infoOf),

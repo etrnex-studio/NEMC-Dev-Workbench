@@ -9,6 +9,7 @@ interface CacheRule {
 }
 
 const MINUTE = 60_000
+const MAX_ENTRIES = 128
 
 /**
  * 平台常量与配置变化很少，账号信息短暂缓存；组件详情不缓存（保存时要以最新详情为底）。
@@ -40,6 +41,18 @@ function cacheKey({ path, query }: RequestOptions): string {
 const copy = (result: Result<unknown>): Result<unknown> =>
   isOk(result) ? { kind: 'ok', value: structuredClone(result.value) } : result
 
+function pruneCacheEntries(entries: Map<string, Entry>, at: number): void {
+  if (entries.size <= MAX_ENTRIES) return
+  for (const [k, entry] of entries) {
+    if (at - entry.at >= entry.ttlMs) entries.delete(k)
+  }
+  while (entries.size > MAX_ENTRIES) {
+    const oldest = entries.keys().next().value
+    if (oldest === undefined) break
+    entries.delete(oldest)
+  }
+}
+
 /**
  * 读请求的缓存与合并：同时发出的相同 GET 只请求一次；命中规则的成功结果按 TTL 缓存。
  * 写请求完成后清除 volatile 的条目。返回值是副本，调用方改动不会影响缓存。
@@ -55,14 +68,22 @@ export function withReadCache(
   function remember(key: string, path: string, result: Result<unknown>): boolean {
     const rule = rules.find((r) => path.startsWith(r.prefix))
     if (!rule || !isOk(result)) return false
-    entries.set(key, { at: now(), ttlMs: rule.ttlMs, volatile: rule.volatile ?? false, result })
+    const at = now()
+    entries.delete(key)
+    entries.set(key, { at, ttlMs: rule.ttlMs, volatile: rule.volatile ?? false, result })
+    pruneCacheEntries(entries, at)
     return true
   }
 
   async function read(request: RequestOptions): Promise<Result<unknown>> {
     const key = cacheKey(request)
     const hit = entries.get(key)
-    if (hit && now() - hit.at < hit.ttlMs) return copy(hit.result)
+    if (hit && now() - hit.at < hit.ttlMs) {
+      entries.delete(key)
+      entries.set(key, hit)
+      return copy(hit.result)
+    }
+    if (hit) entries.delete(key)
     // 调用方带独立取消信号时不与其他请求合并，避免互相中止
     if (request.signal) {
       const result = await inner.request(request)

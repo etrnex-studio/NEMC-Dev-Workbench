@@ -2,8 +2,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('electron', () => ({ net: {}, protocol: {} }))
-const { fileOf } = await import('./app-protocol')
+const registerSchemesAsPrivileged = vi.fn()
+vi.mock('electron', () => ({ net: {}, protocol: { registerSchemesAsPrivileged } }))
+const { fileOf, registerAppScheme } = await import('./app-protocol')
 
 describe('app 协议', () => {
   const dir = join(tmpdir(), 'app', 'out', 'renderer')
@@ -20,5 +21,15 @@ describe('app 协议', () => {
     expect(fileOf('app://renderer/..%5c..%5csecret.txt', dir)).toBeNull()
     expect(fileOf('app://renderer/%E0%A4%A', dir)).toBeNull()
     expect(fileOf('file:///C:/app/out/renderer/index.html', dir)).toBeNull()
+  })
+
+  it('registers app:// scheme with V8 codeCache enabled', () => {
+    registerAppScheme()
+    expect(registerSchemesAsPrivileged).toHaveBeenCalledWith([
+      {
+        scheme: 'app',
+        privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true }
+      }
+    ])
   })
 })

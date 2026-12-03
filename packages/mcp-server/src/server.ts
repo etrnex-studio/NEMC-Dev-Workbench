@@ -18,6 +18,9 @@ export interface McpClient {
 
 /** 一个会话的协议状态：initialize 之后才知道客户端与协议版本。 */
 export interface McpSessionState {
+  readonly id?: string
+  /** initialize 时从连接 URL 解析出的非敏感查询参数（如 mode、scope）。 */
+  readonly query?: Readonly<Record<string, string>>
   client: McpClient | null
   protocolVersion: ProtocolVersion | null
 }
@@ -26,14 +29,16 @@ export interface ToolCall {
   readonly name: string
   readonly args: unknown
   readonly client: McpClient | null
+  readonly sessionId?: string
+  readonly session?: McpSessionState
 }
 
 export interface McpServerOptions {
   readonly info: { readonly name: string; readonly title: string; readonly version: string }
-  /** 发给客户端的使用说明（initialize 的 instructions），通常会进入模型的系统提示。 */
-  readonly instructions: string
-  /** 当前开放的工具；每次 tools/list 都重新取，权限变化立即反映。 */
-  readonly tools: () => readonly ToolDescriptor[]
+  /** 发给客户端的使用说明（initialize 的 instructions），可按会话动态生成。 */
+  readonly instructions: string | ((session: McpSessionState) => string)
+  /** 当前开放的工具；每次 tools/list 都按会话重新取，权限与作用域变化立即反映。 */
+  readonly tools: (session: McpSessionState) => readonly ToolDescriptor[]
   /** 调用工具；不认识的工具返回 null（回复协议错误）。 */
   readonly callTool: (call: ToolCall) => Promise<ToolResult | null>
 }
@@ -61,11 +66,15 @@ function initialize(
 ): RpcResponse {
   session.client = clientOf(request.params)
   session.protocolVersion = negotiate(request.params['protocolVersion'])
+  const instructions =
+    typeof options.instructions === 'function'
+      ? options.instructions(session)
+      : options.instructions
   return resultOf(request.id, {
     protocolVersion: session.protocolVersion,
     capabilities: { tools: { listChanged: true } },
     serverInfo: options.info,
-    instructions: options.instructions
+    instructions
   })
 }
 
@@ -81,7 +90,13 @@ async function callTool(
   const args = request.params['arguments'] ?? {}
   let result: ToolResult | null
   try {
-    result = await options.callTool({ name, args, client: session.client })
+    result = await options.callTool({
+      name,
+      args,
+      client: session.client,
+      session,
+      ...(session.id ? { sessionId: session.id } : {})
+    })
   } catch {
     result = errorResult('工具执行时发生内部错误')
   }
@@ -100,7 +115,7 @@ async function dispatch(
     case 'ping':
       return resultOf(request.id, {})
     case 'tools/list':
-      return resultOf(request.id, { tools: options.tools() })
+      return resultOf(request.id, { tools: options.tools(session) })
     case 'tools/call':
       return callTool(options, request, session)
     default:

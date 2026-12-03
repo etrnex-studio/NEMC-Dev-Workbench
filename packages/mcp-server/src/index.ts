@@ -8,7 +8,13 @@ export {
   type ToolDescriptor,
   type ToolResult
 } from './tools'
-export { createMcpServer, type McpClient, type McpServer, type ToolCall } from './server'
+export {
+  createMcpServer,
+  type McpClient,
+  type McpServer,
+  type McpSessionState,
+  type ToolCall
+} from './server'
 export type { SessionInfo } from './sessions'
 export { createMcpHttp, MCP_PATH, type McpHttp } from './http'
 export {

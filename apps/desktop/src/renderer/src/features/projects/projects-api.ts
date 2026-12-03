@@ -57,6 +57,7 @@ export const projectsApi = {
   repair: (id: string) => invoke('projects:repair', { id }),
   openFolder: (id: string) => invoke('projects:open-folder', { id }),
   openEditor: (id: string) => invoke('projects:open-editor', { id }),
+  openStudioEditor: (projectId: string) => invoke('studio-editor:open-project', { projectId }),
   gitInit: (id: string) => invoke('projects:git-init', { id }),
   gitCommit: (id: string, message: string) => invoke('projects:git-commit', { id, message }),
   gitPush: (id: string) => invoke('projects:git-push', { id }),

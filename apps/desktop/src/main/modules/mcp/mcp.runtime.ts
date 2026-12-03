@@ -43,15 +43,23 @@ export function createRuntime(deps: RuntimeDeps): McpRuntime {
     server: deps.server,
     token: deps.token,
     port: () => listener?.port ?? 0,
+    allowedQueryKeys: ['mode', 'scope'],
     onActivity: deps.changed
   })
 
+  function enqueue(task: () => Promise<void>): Promise<void> {
+    const next = queue.then(task)
+    queue = next.catch(() => undefined)
+    return next
+  }
+
   async function stop(): Promise<void> {
     if (!listener) return
-    http.closeAll()
-    await listener.close()
-    deps.logger.info('mcp', `已停止监听 127.0.0.1:${listener.port}`)
+    const current = listener
     listener = null
+    http.closeAll()
+    await current.close()
+    deps.logger.info('mcp', `已停止监听 127.0.0.1:${current.port}`)
   }
 
   async function apply(target: { enabled: boolean; port: number }): Promise<void> {
@@ -71,14 +79,8 @@ export function createRuntime(deps: RuntimeDeps): McpRuntime {
   }
 
   return {
-    apply(target) {
-      queue = queue.then(() => apply(target))
-      return queue
-    },
-    stop() {
-      queue = queue.then(() => stop())
-      return queue
-    },
+    apply: (target) => enqueue(() => apply(target)),
+    stop: () => enqueue(() => stop()),
     status: () => ({
       state: listener ? 'running' : error ? 'error' : 'stopped',
       error: error && { code: error.code ?? error.kind, message: error.message, ...paramsOf(error) }

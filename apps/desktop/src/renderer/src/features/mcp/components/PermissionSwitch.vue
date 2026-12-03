@@ -2,6 +2,7 @@
 /** 工具权限的三段开关：选中块滑到新位置并换色；不可选的段锁定不隐藏；value 为 null 时（分组里各不相同）不显示选中块。 */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { NTooltip } from 'naive-ui'
 import { MCP_PERMISSIONS, type McpPermission } from '../../../../../shared/dto/mcp'
 
 const props = defineProps<{
@@ -29,20 +30,27 @@ function pick(permission: McpPermission): void {
       :class="[`is-${value ?? 'none'}`, { 'is-hidden': index < 0 }]"
       :style="{ transform: `translateX(${Math.max(index, 0) * 100}%)` }"
     />
-    <button
+    <NTooltip
       v-for="p in MCP_PERMISSIONS"
       :key="p"
-      type="button"
-      role="radio"
-      class="perm__option"
-      :class="{ 'is-on': p === value, 'is-locked': !choices.includes(p) }"
-      :aria-checked="p === value"
-      :disabled="disabled || !choices.includes(p)"
-      :title="!choices.includes(p) ? lockedHint : undefined"
-      @click="pick(p)"
+      :disabled="choices.includes(p) || !lockedHint"
+      placement="top"
     >
-      {{ t(`mcp.permissions.${p}`) }}
-    </button>
+      <template #trigger>
+        <button
+          type="button"
+          role="radio"
+          class="perm__option"
+          :class="{ 'is-on': p === value, 'is-locked': !choices.includes(p) }"
+          :aria-checked="p === value"
+          :disabled="disabled || !choices.includes(p)"
+          @click="pick(p)"
+        >
+          {{ t(`mcp.permissions.${p}`) }}
+        </button>
+      </template>
+      {{ lockedHint }}
+    </NTooltip>
   </div>
 </template>
 

@@ -2,8 +2,8 @@
 /** 工具与权限：按分组列出全部工具，每个工具一行三段开关；分组标题上的开关一次设置整组（不支持的工具跳过）。 */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronRight } from 'lucide-vue-next'
-import { NAlert, NButton, NCard, NSwitch, NTag } from 'naive-ui'
+import { ChevronRight, Search } from 'lucide-vue-next'
+import { NAlert, NButton, NCard, NInput, NSwitch, NTag } from 'naive-ui'
 import {
   MCP_TOOL_GROUPS,
   type McpPermission,
@@ -24,8 +24,9 @@ const emit = defineEmits<{ toggleUnrestricted: [value: boolean] }>()
 const { t } = useI18n()
 const mcp = useMcpTools()
 const showConfirm = ref(false)
-/** 收起的分组；默认全部收起，分组标题行已经显示数量与整组开关。 */
-const collapsed = reactive(new Set<McpToolGroup>(MCP_TOOL_GROUPS))
+const searchQuery = ref('')
+/** 收起的分组；默认展开编辑器 UI 设计分组，其余收起以保持紧凑。 */
+const collapsed = reactive(new Set<McpToolGroup>(MCP_TOOL_GROUPS.filter((g) => g !== 'studio_ui')))
 
 const RISK_TONES: Record<McpRisk, 'default' | 'info' | 'warning' | 'error'> = {
   read: 'default',
@@ -49,9 +50,25 @@ watch(
   () => void mcp.load()
 )
 
-const groups = computed(() =>
-  MCP_TOOL_GROUPS.map((group) => {
-    const tools = (mcp.tools.value ?? []).filter((tool) => tool.group === group)
+const isSearching = computed(() => searchQuery.value.trim().length > 0)
+
+function matchesQuery(tool: McpToolView, groupName: string, q: string): boolean {
+  const title = t(`mcp.toolNames.${tool.name}.title`).toLowerCase()
+  const desc = t(`mcp.toolNames.${tool.name}.desc`).toLowerCase()
+  return (
+    tool.name.toLowerCase().includes(q) ||
+    title.includes(q) ||
+    desc.includes(q) ||
+    groupName.includes(q)
+  )
+}
+
+const groups = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return MCP_TOOL_GROUPS.map((group) => {
+    const groupName = t(`mcp.groups.${group}`).toLowerCase()
+    const allInGroup = (mcp.tools.value ?? []).filter((tool) => tool.group === group)
+    const tools = q ? allInGroup.filter((tool) => matchesQuery(tool, groupName, q)) : allInGroup
     const count = (p: McpPermission) => tools.filter((tool) => tool.permission === p).length
     const first = tools[0]?.permission ?? null
     return {
@@ -63,10 +80,14 @@ const groups = computed(() =>
         ask: count('ask'),
         deny: count('deny')
       },
-      value: tools.every((tool) => tool.permission === first) ? first : null
+      value: tools.length > 0 && tools.every((tool) => tool.permission === first) ? first : null
     }
-  })
-)
+  }).filter((g) => !q || g.tools.length > 0)
+})
+
+function isExpanded(group: McpToolGroup): boolean {
+  return isSearching.value || !collapsed.has(group)
+}
 
 function setGroup(tools: readonly McpToolView[], permission: McpPermission): void {
   const names = tools.filter((tool) => tool.choices.includes(permission)).map((tool) => tool.name)
@@ -112,20 +133,31 @@ onMounted(mcp.load)
         <NAlert v-if="props.unrestricted" type="warning" :bordered="false">
           {{ t('mcp.unrestricted.banner') }}
         </NAlert>
+        <NInput
+          v-model:value="searchQuery"
+          size="small"
+          clearable
+          :placeholder="t('mcp.tools.searchPlaceholder')"
+        >
+          <template #prefix><Search :size="14" /></template>
+        </NInput>
+        <div v-if="groups.length === 0 && isSearching" class="empty-search">
+          {{ t('mcp.tools.searchEmpty') }}
+        </div>
         <div class="groups">
           <section v-for="g in groups" :key="g.group" class="group">
             <header class="group__head">
               <button
                 type="button"
                 class="group__toggle"
-                :aria-expanded="!collapsed.has(g.group)"
-                :aria-label="t(collapsed.has(g.group) ? 'mcp.tools.expand' : 'mcp.tools.collapse')"
+                :aria-expanded="isExpanded(g.group)"
+                :aria-label="t(isExpanded(g.group) ? 'mcp.tools.collapse' : 'mcp.tools.expand')"
                 @click="toggle(g.group)"
               >
                 <ChevronRight
                   :size="16"
                   class="group__chevron"
-                  :class="{ 'is-open': !collapsed.has(g.group) }"
+                  :class="{ 'is-open': isExpanded(g.group) }"
                 />
                 <span class="group__name">{{ t(`mcp.groups.${g.group}`) }}</span>
                 <span class="group__summary">{{ t('mcp.tools.summary', g.counts) }}</span>
@@ -137,7 +169,7 @@ onMounted(mcp.load)
               />
             </header>
             <Transition name="nw-collapse" v-bind="collapseTransition">
-              <ul v-if="!collapsed.has(g.group)" class="tools">
+              <ul v-if="isExpanded(g.group)" class="tools">
                 <li
                   v-for="(tool, i) in g.tools"
                   :key="tool.name"
@@ -220,6 +252,13 @@ onMounted(mcp.load)
 .groups {
   display: grid;
   gap: var(--nw-sp-2);
+}
+
+.empty-search {
+  padding: var(--nw-sp-3);
+  text-align: center;
+  color: var(--nw-text-3);
+  font-size: var(--nw-fs-xs);
 }
 
 .group {

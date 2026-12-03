@@ -3,7 +3,7 @@ import { fail, ok } from '@workbench/shared'
 import type { ListenLocal } from '../../infra/http-listener'
 import { createMemoryStore } from '../../infra/json-store'
 import type { Logger } from '../../infra/logger'
-import { emptyMcpFile } from './mcp.schema'
+import { agentCliPatchSchema, emptyMcpFile } from './mcp.schema'
 import { createMcpService } from './mcp.service'
 
 const silent: Logger = { debug() {}, info() {}, warn() {}, error() {} }
@@ -125,5 +125,37 @@ describe('createMcpService', () => {
       command: 'C:/wb.exe',
       args: ['--mcp-stdio', '--mcp-url=http://127.0.0.1:42619/mcp']
     })
+  })
+
+  it('支持切换默认暴露模式并按域生成作用域连接地址', async () => {
+    const { service } = setup()
+    await service.setEnabled(true)
+    expect(service.overview().exposureMode).toBe('compact')
+    expect(await service.setExposureMode('full')).toMatchObject({ exposureMode: 'full' })
+    expect(await service.mcpConnection({ mode: 'compact', scopes: ['studio_ui'] })).toMatchObject({
+      running: true,
+      url: 'http://127.0.0.1:42619/mcp?mode=compact&scope=studio_ui'
+    })
+    expect(await service.mcpConnection({ mode: 'compact', scopes: [] })).toMatchObject({
+      running: true,
+      url: 'http://127.0.0.1:42619/mcp?mode=compact'
+    })
+  })
+
+  it('agentCliPatchSchema 拒绝 Windows UNC 与设备路径，放行普通绝对路径', () => {
+    for (const bad of [
+      '//server/share/cli.exe',
+      '\\\\server\\share\\cli.exe',
+      '\\\\?\\C:\\bin\\cli.exe',
+      '\\\\.\\pipe\\cli'
+    ]) {
+      expect(agentCliPatchSchema.safeParse({ id: 'gemini', customPath: bad }).success).toBe(false)
+    }
+    expect(
+      agentCliPatchSchema.safeParse({ id: 'gemini', customPath: 'C:\\bin\\gemini.exe' }).success
+    ).toBe(true)
+    expect(
+      agentCliPatchSchema.safeParse({ id: 'gemini', customPath: '/usr/local/bin/gemini' }).success
+    ).toBe(true)
   })
 })

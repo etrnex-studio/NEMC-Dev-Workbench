@@ -1,6 +1,6 @@
 # 架构决策记录（ADR）
 
-> 状态：生效 · 更新：2026-11-27
+> 状态：生效 · 更新：2026-12-03
 
 重要且难以撤回的技术选择记录在这里。模板与写法见 [文档规范 §3](../../conventions/documentation.md#3-adr)。
 
@@ -33,3 +33,6 @@
 | [0025](0025-machine-review-simulation.md)      | 本地模拟机审：作为“不解释平台规则”的例外                      | 已接受                                                     | 2026-11-27 |
 | [0026](0026-world-projects-and-lobby.md)       | 世界类项目：地图与联机大厅                                    | 已接受                                                     | 2026-11-27 |
 | [0027](0027-renderer-domains.md)               | 渲染进程的共享业务层 domains/                                 | 已接受                                                     | 2026-11-27 |
+| [0028](0028-studio-editor-platform.md)         | 编辑器平台（多窗口合页分页）与首批 JSON UI Design             | 已接受                                                     | 2026-12-01 |
+| [0029](0029-agent-tools-and-editor-chat.md)    | Agent 工具页、本机 CLI 登记与编辑器动态设计工具               | 已接受                                                     | 2026-12-02 |
+| [0030](0030-mcp-scoped-routing.md)             | MCP 会话级分面暴露、双全局元工具与编辑域隔离                  | 已接受                                                     | 2026-12-03 |

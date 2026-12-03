@@ -27,7 +27,18 @@ const VIEW: Readonly<Record<'cover' | 'background', Encoding>> = {
 }
 const FILE_NAME = { cover: 'cover.png', background: 'background.jpg' } as const
 const MAX_SOURCE_BYTES = 20 * 1024 * 1024
+const MAX_VIEW_CACHE = 48
 const viewCache = new Map<string, { stamp: string; url: string }>()
+
+function putViewCache(file: string, entry: { stamp: string; url: string }): void {
+  viewCache.delete(file)
+  viewCache.set(file, entry)
+  while (viewCache.size > MAX_VIEW_CACHE) {
+    const oldest = viewCache.keys().next().value
+    if (oldest === undefined) break
+    viewCache.delete(oldest)
+  }
+}
 
 /** 没有设置封面时按项目 ID 选一套渐变：同一个项目在每台电脑上都一样。 */
 export function presetFor(id: string): number {
@@ -45,13 +56,16 @@ async function viewOf(file: string, kind: 'cover' | 'background', images: ImageP
     if (!info.isFile() || info.size > MAX_SOURCE_BYTES) return ''
     const stamp = `${info.size}:${info.mtimeMs}`
     const cached = viewCache.get(file)
-    if (cached?.stamp === stamp) return cached.url
+    if (cached?.stamp === stamp) {
+      putViewCache(file, cached)
+      return cached.url
+    }
     const encoded = images.encode(await readFile(file), VIEW[kind])
     const mime = VIEW[kind].format === 'png' ? 'image/png' : 'image/jpeg'
     const url = encoded
       ? `data:${mime};base64,${Buffer.from(encoded.bytes).toString('base64')}`
       : ''
-    viewCache.set(file, { stamp, url })
+    putViewCache(file, { stamp, url })
     return url
   } catch {
     // 图片被删掉或无法读取时按没有设置处理

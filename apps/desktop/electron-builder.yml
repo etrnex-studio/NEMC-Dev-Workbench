@@ -2,6 +2,12 @@
 # 打包时按 publish 写入 app-update.yml，应用内更新（electron-updater）据此读取 latest.yml。安装程序不做代码签名。
 appId: land.eternia.etrnex-studio.nemc-dev-workbench
 productName: NEMC Workbench
+compression: maximum
+electronLanguages:
+  - zh-CN
+  - zh_CN
+  - en-US
+  - en
 directories:
   buildResources: build
   output: release/${version}

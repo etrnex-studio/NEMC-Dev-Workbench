@@ -2,9 +2,10 @@
  * 设计 token：尺寸、动效、字体，以及各主题配色（themes/）的出口，对应关系见 docs/ui/design-system.md §3。
  * 渲染进程中只有 theme/ 目录允许出现色值；组件通过 Naive 主题或 CSS 变量取值。
  */
-import { darkTheme, type GlobalTheme, type GlobalThemeOverrides } from 'naive-ui'
+import type { GlobalTheme, GlobalThemeOverrides } from 'naive-ui'
 import type { ThemeName } from '../../../shared/theme'
 import { WINDOW_CHROME } from '../../../shared/window-chrome'
+import { slimDarkTheme } from './naive-dark'
 import type { ThemeColors } from './themes/dark'
 import { PALETTES, type Palette } from './themes/palettes'
 
@@ -234,7 +235,7 @@ export function naiveTheme(name: ThemeName): NaiveTheme {
   if (cached) return cached
   const palette = PALETTES[name]
   const theme = {
-    base: palette.scheme === 'dark' ? darkTheme : null,
+    base: palette.scheme === 'dark' ? slimDarkTheme : null,
     overrides: { ...componentOverrides(palette), common: commonOverrides(palette.colors) }
   }
   naiveThemes.set(name, theme)

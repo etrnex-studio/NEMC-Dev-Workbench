@@ -1,6 +1,13 @@
 /** MCP 服务的用例：开关与端口、访问令牌、工具权限、调用确认与 Agent 配置。 */
 import { fail, ok, type Result } from '@workbench/shared'
-import type { McpOverview, McpPermission, McpToolView, McpTransport } from '../../../shared/dto/mcp'
+import type {
+  McpExposureMode,
+  McpOverview,
+  McpPermission,
+  McpToolGroup,
+  McpToolView,
+  McpTransport
+} from '../../../shared/dto/mcp'
 import { createAgentsService, genericConfig, type AgentsService } from './agents'
 import type { Approvals } from './mcp.approval'
 import {
@@ -13,9 +20,15 @@ import {
   urlOf,
   type McpCtx
 } from './mcp.context'
+import { buildScopedMcpUrl } from './mcp.exposure'
 import { choicesOf, isRestricted, toolViewOf } from './mcp.permissions'
 import type { McpDeps } from './mcp.ports'
 import { MCP_TOOLS } from './tools'
+
+interface McpConnectionOptions {
+  readonly mode?: McpExposureMode
+  readonly scopes?: readonly McpToolGroup[]
+}
 
 export interface McpService {
   start(): Promise<void>
@@ -23,6 +36,7 @@ export interface McpService {
   overview(): McpOverview
   setEnabled(enabled: boolean): Promise<McpOverview>
   setUnrestricted(unrestricted: boolean): Promise<McpOverview>
+  setExposureMode(mode: McpExposureMode): Promise<McpOverview>
   setPort(port: number): Promise<McpOverview>
   rotateToken(): Promise<McpOverview>
   copyConfig(transport: McpTransport): Promise<null>
@@ -34,6 +48,12 @@ export interface McpService {
   resetPermissions(): Promise<readonly McpToolView[]>
   readonly agents: AgentsService
   readonly approvals: Pick<Approvals, 'pending' | 'answer'>
+  /** 供主进程 ACP 运行时在 session/new 中直接注入本机 MCP 连接信息（仅主进程内部使用）。 */
+  mcpConnection(opts?: McpConnectionOptions): Promise<{
+    readonly running: boolean
+    readonly url: string
+    readonly token: string
+  }>
 }
 
 const toolViews = (ctx: McpCtx) =>
@@ -64,8 +84,41 @@ async function setPermission(
   }
   const changes = Object.fromEntries(names.map((name) => [name, permission]))
   await saveSettings(ctx, (file) => ({ ...file, permissions: { ...file.permissions, ...changes } }))
+  if (permission === 'deny') {
+    for (const name of names) ctx.approvals.cancelForTool(name)
+  }
   ctx.runtime.toolsChanged()
   return ok(toolViews(ctx))
+}
+
+const createCliPrefsPort = (ctx: McpCtx) => ({
+  read: () => ctx.state.settings.cli,
+  update: (
+    change: (prev: McpCtx['state']['settings']['cli']) => McpCtx['state']['settings']['cli']
+  ) => saveSettings(ctx, (file) => ({ ...file, cli: change(file.cli) }))
+})
+
+async function setUnrestrictedOp(ctx: McpCtx, unrestricted: boolean): Promise<McpOverview> {
+  await saveSettings(ctx, (file) => ({
+    ...file,
+    unrestricted,
+    permissions: unrestricted ? file.permissions : clampPermissions(file.permissions)
+  }))
+  if (unrestricted) ctx.approvals.clear()
+  ctx.runtime.toolsChanged()
+  const next = overviewOf(ctx)
+  ctx.deps.publish('mcp:changed', next)
+  ctx.deps.logger.warn('mcp', unrestricted ? '已开启强制解禁权限' : '已关闭强制解禁权限')
+  return next
+}
+
+async function setExposureModeOp(ctx: McpCtx, exposureMode: McpExposureMode): Promise<McpOverview> {
+  await saveSettings(ctx, (file) => ({ ...file, exposureMode }))
+  ctx.runtime.toolsChanged()
+  const next = overviewOf(ctx)
+  ctx.deps.publish('mcp:changed', next)
+  ctx.deps.logger.info('mcp', `工具暴露模式已切换为 ${exposureMode}`)
+  return next
 }
 
 export function createMcpService(deps: McpDeps): McpService {
@@ -85,19 +138,8 @@ export function createMcpService(deps: McpDeps): McpService {
       await saveSettings(ctx, (file) => ({ ...file, enabled }))
       return applySettings(ctx)
     },
-    async setUnrestricted(unrestricted) {
-      await saveSettings(ctx, (file) => ({
-        ...file,
-        unrestricted,
-        permissions: unrestricted ? file.permissions : clampPermissions(file.permissions)
-      }))
-      if (unrestricted) ctx.approvals.clear()
-      ctx.runtime.toolsChanged()
-      const next = overviewOf(ctx)
-      deps.publish('mcp:changed', next)
-      deps.logger.warn('mcp', unrestricted ? '已开启强制解禁权限' : '已关闭强制解禁权限')
-      return next
-    },
+    setUnrestricted: (unrestricted) => setUnrestrictedOp(ctx, unrestricted),
+    setExposureMode: (mode) => setExposureModeOp(ctx, mode),
     async setPort(port) {
       await saveSettings(ctx, (file) => ({ ...file, port }))
       return applySettings(ctx)
@@ -123,8 +165,19 @@ export function createMcpService(deps: McpDeps): McpService {
     },
     agents: createAgentsService({
       dirs: deps.dirs,
-      server: async () => ({ url: urlOf(ctx), token: await ensureToken(ctx), bridge: deps.bridge })
+      server: async () => ({ url: urlOf(ctx), token: await ensureToken(ctx), bridge: deps.bridge }),
+      cliProber: deps.cliProber,
+      cliPrefs: createCliPrefsPort(ctx)
     }),
-    approvals: ctx.approvals
+    approvals: ctx.approvals,
+    async mcpConnection(opts) {
+      const status = ctx.runtime.status()
+      const token = status.state === 'running' ? await ensureToken(ctx) : ''
+      return {
+        running: status.state === 'running',
+        url: buildScopedMcpUrl(urlOf(ctx), opts),
+        token
+      }
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import type { ZodType } from 'zod'
 import type { Logger } from './logger'
 
@@ -25,15 +25,21 @@ export interface JsonStoreOptions<T> {
 const BUSY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY'])
 const RETRY_MS = [10, 20, 40, 80, 160, 320, 640]
 
-/** 按文件排队：同一文件的多个实例共用一条队列。 */
+/** 按规范化路径排队：Windows 上大小写不同写法共用同一条队列。 */
 const queues = new Map<string, Promise<unknown>>()
 let tempSerial = 0
 
+function queueKey(file: string): string {
+  const abs = resolve(file)
+  return process.platform === 'win32' ? abs.toLowerCase() : abs
+}
+
 function enqueue<R>(file: string, task: () => Promise<R>): Promise<R> {
-  const next = (queues.get(file) ?? Promise.resolve()).then(task)
+  const key = queueKey(file)
+  const next = (queues.get(key) ?? Promise.resolve()).then(task)
   const tail = next.catch(() => undefined)
-  queues.set(file, tail)
-  void tail.then(() => queues.get(file) === tail && queues.delete(file))
+  queues.set(key, tail)
+  void tail.then(() => queues.get(key) === tail && queues.delete(key))
   return next
 }
 
@@ -56,10 +62,18 @@ const renameRetrying = (from: string, to: string): Promise<void> =>
 const readRetrying = (file: string): Promise<string> => retryBusy(() => readFile(file, 'utf8'))
 
 /** 先写临时文件再改名，读者不会看到写了一半的内容；其他模块写别的程序的配置文件时也用它。 */
-export async function writeAtomically(file: string, text: string): Promise<void> {
+export async function writeAtomically(
+  file: string,
+  text: string,
+  opts?: { readonly mode?: number }
+): Promise<void> {
   await mkdir(dirname(file), { recursive: true })
   const temp = `${file}.${process.pid}-${++tempSerial}.tmp`
-  await writeFile(temp, text, 'utf8')
+  await writeFile(
+    temp,
+    text,
+    opts?.mode !== undefined ? { encoding: 'utf8', mode: opts.mode } : 'utf8'
+  )
   try {
     await renameRetrying(temp, file)
   } catch (error) {
@@ -75,28 +89,33 @@ export function createJsonStore<T>({
   logger
 }: JsonStoreOptions<T>): JsonStore<T> {
   const save = (value: T) => writeAtomically(file, `${JSON.stringify(value, null, 2)}\n`)
+  const readDirect = async (): Promise<T> => {
+    let raw: string
+    try {
+      raw = await readRetrying(file)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return defaults()
+      logger.error('json-store', `读取失败，中止操作以保留原文件：${file}（${String(error)}）`)
+      throw error
+    }
+    try {
+      const parsed = schema.safeParse(JSON.parse(raw))
+      if (parsed.success) return parsed.data
+    } catch {
+      // JSON 损坏时与校验失败同样处理：保留原文件备份，使用默认值。
+    }
+    logger.warn('json-store', `文件内容无效，已备份并使用默认值：${file}`)
+    await rename(file, `${file}.invalid-${Date.now()}`).catch(() => undefined)
+    return defaults()
+  }
   const store: JsonStore<T> = {
     async read() {
-      let raw: string
-      try {
-        raw = await readRetrying(file)
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return defaults()
-        logger.error('json-store', `读取失败，中止操作以保留原文件：${file}（${String(error)}）`)
-        throw error
-      }
-      try {
-        const parsed = schema.safeParse(JSON.parse(raw))
-        if (parsed.success) return parsed.data
-      } catch {
-        // JSON 损坏时与校验失败同样处理：保留原文件备份，使用默认值。
-      }
-      logger.warn('json-store', `文件内容无效，已备份并使用默认值：${file}`)
-      await rename(file, `${file}.invalid-${Date.now()}`).catch(() => undefined)
-      return defaults()
+      const pending = queues.get(queueKey(file))
+      if (pending) await pending
+      return readDirect()
     },
     write: (value) => enqueue(file, () => save(value)),
-    update: (change) => enqueue(file, async () => save(change(await store.read())))
+    update: (change) => enqueue(file, async () => save(change(await readDirect())))
   }
   return store
 }

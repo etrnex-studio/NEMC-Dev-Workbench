@@ -13,6 +13,7 @@ export { editDependencies, renameDependency } from './manifest/edit-dependencies
 export { editHeader, type HeaderChange } from './manifest/edit-header'
 export { editPackUuids, type PackUuidRewrite } from './manifest/edit-uuids'
 export { buildPackage, PACKAGE_LIMITS } from './packaging/package'
+export { collectTree, isPackageSkipped } from './packaging/collect'
 export {
   createLevelDat,
   editLevelDat,

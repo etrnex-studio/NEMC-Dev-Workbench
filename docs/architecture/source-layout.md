@@ -1,6 +1,6 @@
 # 工程目录编排与模块边界
 
-> 状态：生效 · 更新：2026-11-27
+> 状态：生效 · 更新：2026-12-03
 >
 > 配套规则见 [工程规范 §3–§7](../conventions/engineering.md#4-模块与边界)。进程模型与安全基线见 [架构总览](overview.md)。
 
@@ -24,6 +24,7 @@ NEMC_Dev_Workbench/
 │  ├─ shared/               结果模型、脱敏与版本比较。零运行时依赖
 │  ├─ nemc-api/             开发者平台客户端。不依赖 Electron、Node 文件系统与界面库
 │  ├─ workspace-core/       本地模组工程的纯逻辑：manifest、.mcwb、识别、模板、导入、打包
+│  ├─ jsonui-engine/        离线 JSON UI 引擎：JSONC 树与 Span 改写、资源包叠层、模板求解、布局、2x 光栅与 DrawList 场景快照
 │  └─ mcp-server/           MCP 协议层：方法分派、本机 Streamable HTTP 传输与 stdio 桥（只依赖 Node 内置模块）
 ├─ tools/
 │  ├─ codegen/              端点目录 → endpoints.gen.ts；端点覆盖统计
@@ -47,11 +48,11 @@ shared/
 │  ├─ channels.ts      preload 的通道与事件白名单：合并各区的列表，编译期保证与契约表一致
 │  └─ areas/           一个区对应一个主进程模块：app、settings、session、marketing、listing、editor、shell、resources、
 │                      analytics、income、community、developer、incentive、devdocs、vcs、devpacks、projects、testing、
-│                      tools（mcdk、tracy 与 python-env）、review、storage、mcp、updater；每个文件导出 XxxContract、XXX_CHANNELS（有事件时还有事件表）
+│                      tools（mcdk、tracy 与 python-env）、review、storage、mcp、updater、studio-editor、agent-chat；每个文件导出 XxxContract、XXX_CHANNELS（有事件时还有事件表）
 ├─ dto/                跨进程传输的视图模型，按领域分文件；download.ts 为通用的下载进度
 ├─ theme.ts            主题名（dark / light / moss）、跟随系统时的换算
 ├─ window-chrome.ts    标题栏高度与各主题的原生窗口配色，主进程与渲染进程共用
-├─ tool-routes.ts      独立工具窗口（日志、性能分析）的路由，主进程开窗口与渲染进程注册页面共用
+├─ tool-routes.ts      独立工具窗口（日志、性能分析、编辑器）的路由，主进程开窗口与渲染进程注册页面共用
 ├─ analytics-rules.ts  数据分析各页的指标与可选日期范围（与网页端一致），界面的日期选择与 MCP 数据工具的校验共用
 ├─ log-level.ts        日志行的级别判断（levelsOf 让 Traceback 的后续行随前一行算错误），主进程、日志窗口与 MCP 工具共用
 ├─ rich-link.ts        富文本链接允许的域名，主进程校验与界面编辑共用
@@ -81,7 +82,11 @@ main/
 ├─ bootstrap-toolkits.ts   组合根的开发套件部分：MCDK 与 Tracy Profiler 的查找、下载（<存储>/toolkits）与设置；
 │                          Python 环境的检测与模块安装
 ├─ bootstrap-mcp.ts        组合根的 MCP 部分：其他模块的路由（进程内调用）、本机监听、剪贴板与主窗口
+├─ bootstrap-editor.ts     组合根的编辑器平台部分：多编辑器窗口池、UtilityProcess 渲染工作进程、文件监听与 studio-editor 模块
+├─ bootstrap-agent-chat.ts 组合根的编辑器 Agent 对话部分：把 ACP 子进程、MCP 凭据、项目目录与编辑器检查点注入 agent-chat 模块
 ├─ bootstrap-stdio.ts      以 --mcp-stdio 启动时的组合根：不开窗口、不占单实例锁，标准输入输出转发给正在运行的工作台
+├─ workers/                独立 UtilityProcess 工作进程入口（与主进程分离，不阻塞事件循环）
+│  └─ editor-worker.ts         离线 JSON UI 渲染工作进程（调用 @workbench/jsonui-engine）
 ├─ late-bound.ts           组合根里两个互相需要的模块（项目 ↔ 网页端）：先交出引用，创建完再填上
 ├─ infra/                  外部系统适配器，不含业务规则
 │  ├─ paths.ts                 userData 下的路径
@@ -112,6 +117,10 @@ main/
 │  ├─ platform-session.ts      每账号的持久分区：session.fetch、Cookie 的写入、复制与清理
 │  ├─ mcstudio-locator.ts / vscode-locator.ts / vscode-launcher.ts  官方工作站下载目录；查找并启动 VS Code
 │  ├─ app-updater.ts           electron-updater 的适配：只在打包后的 Windows 版中创建，不自动下载，不校验安装程序签名
+│  ├─ acp-process.ts           ACP 子进程无 shell 启动器：环境变量过滤、PATH 绝对路径校验与 Windows 进程树清理
+│  ├─ editor-worker-host.ts    UtilityProcess 托管器：分派 JSON UI 离线渲染请求、超时重启、并发队列上限与崩溃自动拉起
+│  ├─ file-watcher.ts          按目录引用计数的文件变更监听：防抖、自写忽略窗口与异常兜底
+│  ├─ html-preview-capture.ts  零脚本离屏 HTML 设计稿截图工厂：串行队列、离线无权限分区与全流程超时控制
 │  └─ app-info.ts / license-report.ts  应用与运行时版本；构建生成的许可清单
 ├─ ipc/                    IPC 框架层，与业务无关
 │  ├─ router.ts                defineRoute / createIpcRouter：来源校验 → zod 校验 → 调用 → Result；createRouteCaller 在主进程内调用同一批路由（MCP 工具）
@@ -121,6 +130,7 @@ main/
 │  ├─ app-protocol.ts          渲染页的 app://renderer/ 协议：只读打包出的渲染目录
 │  ├─ main-window.ts           主窗口：自绘标题栏 + 原生窗口按钮覆盖层；渲染入口与可信页面判定
 │  ├─ tool-window.ts           独立工具窗口的共同部分；log-window.ts、perf-window.ts 由组合根各创建一次
+│  ├─ editor-windows.ts        多编辑器窗口池：按 windowId 建窗、定向推送事件、支持合页/分页与未保存关闭拦截
 │  ├─ window-theme.ts          原生窗口随主题换色；跟随系统时监听系统深浅色
 │  ├─ quit-guard.ts            退出应用前检查运行中的开发测试：主窗口可用时推送 app:quit-confirm 由应用内弹窗确认，不可用时退回系统对话框兜底
 │  ├─ security.ts              窗口共用的网页偏好、外链白名单、导航拦截、权限策略、打包后的菜单
@@ -147,8 +157,11 @@ main/
    ├─ python-env/              开发套件：模拟审查的 Python 环境（用户自己的 Python 2.7 与其中的模块）的检测、设置与模块安装
    ├─ review/                  模拟审查（[模拟审查](review.md)）：按推送的方式打包到临时目录、解压、调用 workspace-core 的检查、
    │                           运行随应用发布的 Python 启动脚本（resources/review/），保存上次结果；项目与 Python 环境经端口注入
-   ├─ mcp/                     MCP 服务（[MCP 服务](mcp.md)）：设置与令牌、权限、调用确认与记录、启停监听；tools/ 为工具定义（按分组分为 projects/、testing/、platform/、data/），
-   │                           经进程内的 IPC 路由完成工作；agents/ 把服务写进各 Agent 的用户级配置
+   ├─ mcp/                     MCP 服务（[MCP 服务](mcp.md)）：设置与令牌、权限、调用确认与记录、启停监听；tools/ 为工具定义（按分组分为 projects/、studio-ui/、testing/、platform/、data/），
+   │                           经进程内的 IPC 路由完成工作；agents/ 把服务写进各 Agent 的用户级配置并探测本机 CLI
+   ├─ agent-chat/              编辑器共用 ACP 对话：基于官方 SDK 管理每窗口热会话、只读鉴权策略、消息脱敏、多窗历史互斥与定向流式推送
+   ├─ studio-editor/           编辑器平台（[编辑器平台](studio-editor.md)）：windows/（多窗口合页分页与同项目约束）、sessions/（编辑会话、草稿提案、检查点与源控件穿透）、
+   │                           mockup/（零脚本 HTML 视觉设计稿净化与控件合成）、assets/（资产扫描、字库贴图与异步 PNG 编码）
    └─ testing/                 开发测试（[开发测试](dev-testing.md)）：根目录为共用的端口、上下文、路径、ID、存档记录与运行控制（testing.control）；
                                saves/（存档与启动；worlds/ 为快照与写回项目世界）、logs/（实例登记表与日志）、inspect/（调试工具与性能分析）、
                                storage/（项目的测试数据位置与给存储总览的端口）
@@ -207,7 +220,7 @@ renderer/src/
 ├─ theme/
 │  ├─ tokens.ts           设计 token → Naive 主题（naiveTheme）与 --nw-* CSS 变量（applyTheme）
 │  ├─ themes/             各主题配色：dark.ts（键名基准）、light.ts、moss.ts、palettes.ts；theme/ 是唯一允许出现色值的地方
-│  └─ global.css          基础重置、全局动效类与页内查找的高亮
+│  └─ global.css          基础重置、全局动效类与页内查找的高亮（`motion-guard.test.ts` 静态守卫折叠动效规则）
 ├─ i18n/
 │  ├─ index.ts            vue-i18n 实例；MACHINE_TRANSLATED 列表
 │  ├─ locales/            zh-CN（源语言）、en-US（机器翻译，未经人工复审），按功能分文件
@@ -216,13 +229,13 @@ renderer/src/
 │                         use-update-notice.ts 为更新日志弹窗触发与后台下载完成提醒
 ├─ components/            在组件规范中登记过的共享组件
 │  ├─ base/               与业务无关：AppDialog、AsyncReveal、CardTitle、CollapsibleCard、EmptyState、FilterChip、HelpTip、
-│  │                      InfoRows + InfoRow、LoadingSkeleton、MarqueeText、OptionCard、PageHeader、StatCard、TranslationNotice、
+│  │                      InfoRows + InfoRow、LoadingSkeleton、MarqueeText、OptionCard、PageHeader、StatCard、StatusDot、TranslationNotice、
 │  │                      TrendChart、icons/；chart-scale、format-bytes、table-width
 │  └─ domain/             业务组件：ImageField + ImageCropper、ItemThumb、McpApprovalDialog、PlaceholderButton + placeholder-media、
 │                         ProjectCover、SessionStateTag、UploadSlot、WeekCalendar、game-mockup/（游戏画面示意）、rich/（富文本）
 ├─ features/              功能域，一个页面族一个目录：home、projects、listing（含编辑页与资源页）、feedback、messages、
 │  │                      marketing、analytics、income、incentive、rank、developer、devdocs、devpacks、mcp、logs（独立窗口）、
-│  │                      settings、login、accounts
+│  │                      studio-editor（独立编辑器窗口）、settings、login、accounts
 │  └─ <feature>/
 │     ├─ index.ts             对外出口：routes
 │     ├─ routes.ts
@@ -236,7 +249,7 @@ renderer/src/
 │                         各动作的流程与弹窗（ListingDialogs、dialogs/）、行操作按钮 RowActions 与按 ID 读取上架行（use-component-rows）。
 │                         上架管理页与项目平台页共用
 ├─ composables/           跨功能复用的组合式函数：use-request（请求、加载状态与失败提示；失败码查本地化说明）、use-confirm（二次确认）、use-placeholders（一键生成占位素材）、use-height-tween
-├─ lib/                   无业务含义的纯函数：date-format（日期与时间的显示）
+├─ lib/                   无业务含义的纯函数：date-format（日期与时间的显示）、collapse-transition（折叠高度过渡钩子）
 ├─ stores/                跨功能的全局状态：settings、session（账号、会话、登录进度）、badges（侧栏提醒）、devpacks（侧栏的开发包提示）、item-briefs（组件图标、类别与状态）、mcp-approvals（等待确认的 Agent 调用）、updater（应用内更新的状态）
 ├─ ipc/
 │  ├─ invoke.ts           类型化的 invoke；只有各功能的 *-api.ts 与 stores 可以导入
@@ -349,6 +362,20 @@ src/
 
 约束（详见[平台安全规则](../conventions/platform-safety.md)）：不提供任意 HTTP 请求工具；游戏内执行代码与 MCDK 工具调用仅作用于本机测试实例；工具输出不含 Cookie、令牌、文件签名；平台写入与受限高风险工具默认每次由主窗口确认，仅在用户主动经冷静期开启“强制解禁权限”后才允许放开。
 
+### 4.5 `packages/jsonui-engine`
+
+```text
+src/
+├─ index.ts       唯一公开出口：文档树编辑、ResourcePackStack、引擎宿主与类型
+├─ types.ts       公共数据结构（SceneSnapshot、SceneDrawOp、NodeMutation 等）
+├─ document/      JSONC 解析与原型净化、Span 保留式节点树增删改移与控件预设
+├─ pack/          ResourcePackStack 叠层解析（带 realpath 越界防护）、纹理与九宫格/平铺排版、预览绑定状态与 .lang
+├─ templates/     @ 继承与模板溯源、$variables 条件表达式求值与展开预算限制
+└─ renderer/      Bedrock 布局与记忆化度量、2x 光栅与 PNG IHDR 防护、离线字库光栅化、DrawList 渲染与引擎缓存宿主
+```
+
+只依赖 `@workbench/shared`、`pngjs` 与 Node 内置模块，不依赖 Electron、界面库、`nemc-api`、`workspace-core`、`mcp-server` 与应用代码。
+
 ## 5. `tools/`
 
 ```text
@@ -392,11 +419,13 @@ tools/
 | `packages/shared`（测试除外）      | 只有类型与同目录源码                                                               | Node 内置模块、任何工作区包、任何第三方运行时包                                                                         |
 | `packages/nemc-api`                | `shared`                                                                           | `electron`、`node:fs`、`vue`、`naive-ui`、`pinia`、`workspace-core`、`apps/*`                                           |
 | `packages/workspace-core`          | `shared`                                                                           | `electron`、`vue`、`naive-ui`、`pinia`、`nemc-api`、`apps/*`                                                            |
+| `packages/jsonui-engine`           | `shared`、`pngjs`、Node 内置                                                       | `electron`、`vue`、`naive-ui`、`pinia`、`nemc-api`、`workspace-core`、`mcp-server`、`apps/*`                            |
 | `packages/mcp-server`（测试除外）  | 只有 Node 内置模块与类型                                                           | 任何工作区包、任何第三方运行时包                                                                                        |
 | `nemc-api/src/testing`             | —                                                                                  | 只能被 `*.test.ts` 引用                                                                                                 |
 | `desktop/src/shared`               | `@workbench/shared`；`dto/` 可 `import type` `@workbench/nemc-api`                 | `electron`、`vue`、`naive-ui`、`node:*`、其他工作区包、`main`/`preload`/`renderer`；`shared/ipc/` 不直接导入 `nemc-api` |
 | `desktop/src/main`                 | 包的公开出口、`src/shared`                                                         | `src/renderer`、`src/preload`                                                                                           |
 | `main/infra`                       | Node 内置、包、`src/shared`                                                        | `modules/`、`windows/`、`ipc/`、`bootstrap*`                                                                            |
+| `main/workers`                     | Node 内置、包、`src/shared`                                                        | `electron`、`modules/`、`windows/`、`ipc/`、`bootstrap*`                                                                |
 | `main/modules/A`                   | 自身、`ipc/`、包；`infra/` 与 `windows/` 的类型，以及允许的纯函数/文件读写 infra   | 其他模块；`electron`；`windows/`、`bootstrap*` 与有副作用 infra 的运行时导入                                            |
 | `desktop/src/preload`              | `electron`、`src/shared`、`@workbench/shared`                                      | `node:*`、其他工作区包、`main` / `renderer`                                                                             |
 | `desktop/src/renderer`             | `vue`、`naive-ui`、`pinia`、`vue-i18n` 等界面库、`src/shared`、`@workbench/shared` | `electron`、`node:*`、其他工作区包、`main` / `preload`                                                                  |

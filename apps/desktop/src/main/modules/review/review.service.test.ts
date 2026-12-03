@@ -58,21 +58,24 @@ describe('模拟审查的运行', () => {
     expect((await service.state(P2)).last).toBeNull()
   })
 
-  it('同一时间只运行一个；运行中的状态带进度；取消后失败码为 review_cancelled', async () => {
+  it('同项目同时只运行一个，不同项目可并行运行；取消仅影响目标项目', async () => {
     const gate = deferred()
     const deps = reviewDeps(root, { packageGate: gate.promise })
     const service = createReviewService(deps)
     const first = service.start(P1)
-    expect(codeOf(await service.start(P2))).toBe('review_busy')
-    const running = (await service.state(P1)).running
-    expect(running).toMatchObject<Partial<ReviewProgress>>({ projectId: P1, stage: 'package' })
-    expect((await service.state(P2)).running).toBeNull()
-    service.cancel(P2)
+    expect(codeOf(await service.start(P1))).toBe('review_busy')
+    const second = service.start(P2)
+    const runningP1 = (await service.state(P1)).running
+    const runningP2 = (await service.state(P2)).running
+    expect(runningP1).toMatchObject<Partial<ReviewProgress>>({ projectId: P1, stage: 'package' })
+    expect(runningP2).toMatchObject<Partial<ReviewProgress>>({ projectId: P2, stage: 'package' })
     service.cancel(P1)
     gate.resolve()
     expect(codeOf(await first)).toBe('review_cancelled')
+    expect(isOk(await second)).toBe(true)
     expect(await readdir(join(root, 'library', 'tmp'))).toEqual([])
     expect((await service.state(P1)).last).toBeNull()
+    expect((await service.state(P2)).last).not.toBeNull()
   })
 })
 

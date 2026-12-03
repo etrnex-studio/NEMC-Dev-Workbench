@@ -59,11 +59,34 @@ describe('createMcpServer', () => {
   })
 
   it('tools/list 与 tools/call', async () => {
-    const { send, callTool } = setup()
+    const { send, session, callTool } = setup()
     expect(await send(request(2, 'tools/list'))).toMatchObject({ result: { tools: [TOOL] } })
     const reply = await send(request(3, 'tools/call', { name: 'echo', arguments: { a: 1 } }))
     expect(reply).toMatchObject({ result: { content: [{ type: 'text', text: '{"a":1}' }] } })
-    expect(callTool).toHaveBeenCalledWith({ name: 'echo', args: { a: 1 }, client: null })
+    expect(callTool).toHaveBeenCalledWith({ name: 'echo', args: { a: 1 }, client: null, session })
+  })
+
+  it('按会话 query 动态返回独立的 instructions 与 tools/list', async () => {
+    const server = createMcpServer({
+      info: { name: 'scoped', title: 'Scoped', version: '1.0.0' },
+      instructions: (s) => `scope=${s.query?.['scope'] ?? 'none'}`,
+      tools: (s) => (s.query?.['scope'] === 'ui' ? [TOOL] : []),
+      callTool: async () => null
+    })
+    const sUi: McpSessionState = { client: null, protocolVersion: null, query: { scope: 'ui' } }
+    const sNone: McpSessionState = { client: null, protocolVersion: null }
+    expect(await server.handle(classify(request(1, 'initialize', {})), sUi)).toMatchObject({
+      result: { instructions: 'scope=ui' }
+    })
+    expect(await server.handle(classify(request(2, 'initialize', {})), sNone)).toMatchObject({
+      result: { instructions: 'scope=none' }
+    })
+    expect(await server.handle(classify(request(3, 'tools/list')), sUi)).toMatchObject({
+      result: { tools: [TOOL] }
+    })
+    expect(await server.handle(classify(request(4, 'tools/list')), sNone)).toMatchObject({
+      result: { tools: [] }
+    })
   })
 
   it('不认识的工具与方法回复协议错误', async () => {

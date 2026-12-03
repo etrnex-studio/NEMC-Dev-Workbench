@@ -1,6 +1,6 @@
 # 架构总览
 
-> 状态：生效 · 更新：2026-11-27
+> 状态：生效 · 更新：2026-12-03
 
 ## 1. 进程模型
 
@@ -15,7 +15,9 @@ flowchart LR
   M -- multipart --> FP[(pfp.ps.netease.com)]
   A["Agent"] -- "Streamable HTTP<br/>127.0.0.1 + 令牌" --> MCP["MCP 服务<br/>主进程 modules/mcp"]
   MCP -- "进程内调用 IPC 路由" --> M
-  M --> Core["nemc-api / workspace-core"]
+  M --> Core["nemc-api / workspace-core / jsonui-engine"]
+  M -- "UtilityProcess" --> W["离线 JSON UI 渲染工作进程<br/>main/workers/editor-worker.ts"]
+  M -- "ACP 子进程（无 shell）" --> ACP["本机 Agent CLI<br/>modules/agent-chat"]
 ```
 
 | 进程     | 职责                                                | 禁止                                          |
@@ -24,7 +26,7 @@ flowchart LR
 | preload  | 通过 `contextBridge` 暴露窄接口 `window.workbench`  | 暴露 `ipcRenderer` 本身或 Node 模块           |
 | 渲染进程 | 纯界面与交互状态                                    | 直接访问网络、文件或 Node；持有 Cookie 或令牌 |
 
-另有两个由主进程打开的独立工具窗口（日志与调试、性能分析，见[开发测试](dev-testing.md)），加载同一个渲染入口。以 `--mcp-stdio` 启动时，程序不开窗口，只作为 MCP 的 stdio 桥（[MCP 服务 §7](mcp.md#7-stdio-桥)）。
+另有三类由主进程打开的独立工具窗口（日志与调试、性能分析、多窗口编辑器 `#/tools/editor`，见[开发测试](dev-testing.md)与[编辑器平台](studio-editor.md)），加载同一个渲染入口。以 `--mcp-stdio` 启动时，程序不开窗口，只作为 MCP 的 stdio 桥（[MCP 服务 §7](mcp.md#7-stdio-桥)）。
 
 ## 2. 会话与平台请求
 
@@ -59,6 +61,7 @@ flowchart LR
 apps/desktop (main)  ──► packages/nemc-api ──► packages/shared
         │                       ▲
         ├──────────► packages/workspace-core ──► packages/shared
+        ├──────────► packages/jsonui-engine ──► packages/shared
         └──────────► packages/mcp-server（只有 Node 内置模块；工具在主进程的 modules/mcp）
 apps/desktop (renderer) ──► 只依赖 src/shared 中的契约类型与 @workbench/shared
 ```
@@ -78,7 +81,7 @@ apps/desktop (renderer) ──► 只依赖 src/shared 中的契约类型与 @wo
 ## 5. 安全基线
 
 - 所有应用窗口共用 `security.ts` 的网页偏好：`contextIsolation`、`sandbox`、关闭 `nodeIntegration`、`webSecurity`。
-- 渲染页经自定义协议 `app://renderer/` 加载（`windows/app-protocol.ts`），只读打包出的渲染目录，越界的地址一律 404；IPC 与导航只信任这个入口页（开发时为 dev server 的源）。
+- 渲染页经自定义协议 `app://renderer/` 加载（`windows/app-protocol.ts`，启用 `codeCache: true` 复用 V8 字节码缓存），只读打包出的渲染目录，越界的地址一律 404；IPC 与导航只信任这个入口页（开发时为 dev server 的源）。
 - CSP：只允许加载本地资源，`connect-src 'self'`，`object-src`、`base-uri`、`form-action` 为 `'none'`。
 - 拦截 `window.open` 和页面跳转；外链只允许 `https:`，并交给系统浏览器打开。拒绝 `webview`。
 - 权限请求与权限检查只放行写剪贴板。
@@ -87,7 +90,7 @@ apps/desktop (renderer) ──► 只依赖 src/shared 中的契约类型与 @wo
 - 登录窗口单独配置：独立分区，不挂 preload，只允许导航到平台和 URS 相关域名。
 - 单实例锁。
 - 机密（GitHub 令牌、MCP 访问令牌）经 `safeStorage` 加密保存，只在主进程使用，不进渲染进程与日志。
-- MCP 服务（默认关闭）只监听 `127.0.0.1`：Host 只认回环地址加端口，带 `Origin` 的请求拒绝，请求须带访问令牌；平台写入与受限高风险工具默认每次在主窗口弹窗确认（含 4 个平台审核/上架工具，仅在用户主动经 10 秒冷静期开启“强制解禁权限”后才允许放开直接执行，详见 [平台安全规则 §2](../conventions/platform-safety.md#2-mcp-工具边界)）。只支持 stdio 的 Agent 启动同一程序的 `--mcp-stdio` 桥，它只连本机回环地址、令牌经环境变量传入、不开窗口、用单独的数据目录（[MCP 服务](mcp.md)）。
+- MCP 服务（默认关闭）只监听 `127.0.0.1`：Host 只认回环地址加端口，带 `Origin` 的请求拒绝，请求须带访问令牌；平台写入与受限高风险工具默认每次在主窗口弹窗确认（含 4 个平台审核/上架工具，仅在用户主动经 10 秒冷静期开启“强制解禁权限”后才允许放开直接执行，详见 [平台安全规则 §2](../conventions/platform-safety.md#2-agent-开发期的网络规则)）。只支持 stdio 的 Agent 启动同一程序的 `--mcp-stdio` 桥，它只连本机回环地址、令牌经环境变量传入、不开窗口、用单独的数据目录（[MCP 服务](mcp.md)）。
 - 子进程一律不经 shell、以参数数组运行，有超时与输出上限（`infra/process-runner.ts`）。
 - 不启用 `remote` 模块。
 
@@ -101,6 +104,7 @@ apps/desktop (renderer) ──► 只依赖 src/shared 中的契约类型与 @wo
 | 账号列表、应用设置       | `userData/accounts.json`、`userData/settings.json`                        | 账号只存本地 ID、显示名、渠道等与账号 ID 的哈希，不含 Cookie                   |
 | 机密                     | `userData/secrets.json`                                                   | GitHub 令牌与 MCP 访问令牌，经 safeStorage 加密                                |
 | MCP 服务、MCDK 设置      | `userData/mcp.json`（开关、端口、工具权限）、`userData/mcdk-options.json` | 不含令牌                                                                       |
+| 编辑器 Agent 对话历史    | `userData/agent-chat-history.json`                                        | 按项目保存的轻量对话文本与工具摘要，写入前统一脱敏，不含机密与原始图片二进制   |
 | 开发文档                 | `userData/cache/devdocs/`、`userData/devdocs-favorites.json`              | 缓存可随时清空                                                                 |
 | 项目登记                 | 资源库 `index/projects.json`                                              | 只记项目位置，可从各项目目录重建                                               |
 | 项目配置、关系与绑定     | 项目内的 `.mcwb/workbench.json`（随仓库提交）                             | 绑定只存平台组件 ID 与账号的加盐摘要，不存凭据（[项目模型](project-model.md)） |

@@ -237,6 +237,7 @@ export function createLocalModules(logger: Logger, p: LocalPorts) {
   return {
     list,
     projects: projects.service,
+    devpacks: devpacks.service,
     testingControl: testing.control,
     /** 启动时清理上次中断留下的临时目录。 */
     start: () => Promise.all([review.service.sweep(), pythonEnv.service.sweep()]),

@@ -14,11 +14,17 @@ import { nameTaken, putSave } from '../testing.records'
 import type { SavesFile, TestSave } from '../testing.schema'
 import { buildMcdkConfig, RUN_SETS } from './saves.config'
 
+export interface LaunchLocks {
+  readonly saves: Set<string>
+  shared: boolean
+}
+
 export interface LaunchCtx {
   readonly deps: TestingDeps
   readonly registry: Registry
   readonly store: JsonStore<SavesFile>
   readonly paths: TestingPaths
+  readonly locks?: LaunchLocks
 }
 
 /** 新建时不能与已有存档同名；再次启动已有存档不检查，早先建下的同名存档仍能启动。 */
@@ -57,7 +63,8 @@ function saveFor(file: SavesFile, input: TestLaunchInput): Result<TestSave> {
 function sharedBusy(ctx: LaunchCtx, save: TestSave): Result<null> {
   const busy =
     save.isolation === 'none' &&
-    ctx.registry.findLive((s) => s.target?.session === SHARED_SESSION) !== undefined
+    (Boolean(ctx.locks?.shared) ||
+      ctx.registry.findLive((s) => s.target?.session === SHARED_SESSION) !== undefined)
   return busy
     ? fail('invalid', '已有一个不隔离的测试在运行，请先结束它', { code: 'shared_busy' })
     : ok(null)
@@ -163,23 +170,36 @@ async function start(
   return ok(null)
 }
 
-export async function launchTest(
+function reserveLaunch(ctx: LaunchCtx, save: TestSave): Result<() => void> {
+  if (ctx.registry.liveOf(save.id)) return ok(() => undefined)
+  if (ctx.locks?.saves.has(save.id)) {
+    return fail('invalid', '这个测试存档正在启动中', { code: 'save_running' })
+  }
+  const shared = sharedBusy(ctx, save)
+  if (!isOk(shared)) return shared
+  const locks = ctx.locks
+  if (!locks) return ok(() => undefined)
+  locks.saves.add(save.id)
+  if (save.isolation === 'none') locks.shared = true
+  return ok(() => {
+    locks.saves.delete(save.id)
+    if (save.isolation === 'none') locks.shared = false
+  })
+}
+
+async function runReservedLaunch(
   ctx: LaunchCtx,
+  chosen: TestSave,
   input: TestLaunchInput
 ): Promise<Result<TestSave>> {
-  const chosen = saveFor(await ctx.store.read(), input)
-  if (!isOk(chosen)) return chosen
-  if (ctx.registry.liveOf(chosen.value.id)) return ok(chosen.value)
-  const shared = sharedBusy(ctx, chosen.value)
-  if (!isOk(shared)) return shared
   const collected = await collect(ctx, [input.projectId, ...input.extraProjectIds])
   if (!isOk(collected)) return collected
-  const command = await ctx.deps.devpacks.command(chosen.value.devpackPath, [])
+  const command = await ctx.deps.devpacks.command(chosen.devpackPath, [])
   if (!isOk(command)) return command
   const cli = await ctx.deps.mcdk.cli()
   if (!isOk(cli)) return cli
   const save: TestSave = {
-    ...chosen.value,
+    ...chosen,
     devpackVersion: command.value.version,
     lastLaunchedAt: Date.now(),
     lastError: null
@@ -209,4 +229,20 @@ export async function launchTest(
   }
   await putSave(ctx.store, { ...save, lastError })
   return started
+}
+
+export async function launchTest(
+  ctx: LaunchCtx,
+  input: TestLaunchInput
+): Promise<Result<TestSave>> {
+  const chosen = saveFor(await ctx.store.read(), input)
+  if (!isOk(chosen)) return chosen
+  if (ctx.registry.liveOf(chosen.value.id)) return ok(chosen.value)
+  const lease = reserveLaunch(ctx, chosen.value)
+  if (!isOk(lease)) return lease
+  try {
+    return await runReservedLaunch(ctx, chosen.value, input)
+  } finally {
+    lease.value()
+  }
 }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-/** 面板顶部：封面、名称与平台状态、路径；“打开项目”“发布 / 绑定平台”与更多操作。 */
+/** 面板顶部：封面、名称与平台状态、路径；“打开项目”“启动编辑”与更多操作（发布 / 绑定平台收入菜单）。 */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NDropdown, NTag } from 'naive-ui'
-import { Ellipsis, ExternalLink, ImagePlus, Link2, Upload } from 'lucide-vue-next'
+import { Ellipsis, ExternalLink, ImagePlus, PencilRuler } from 'lucide-vue-next'
 import type { ProjectCard } from '../../../../../../shared/dto/projects'
 import { useAppearanceMenu } from '../../composables/use-appearance-menu'
 import { useWorkspace } from '../../composables/use-workspace'
@@ -19,6 +19,16 @@ const ws = useWorkspace()
 
 const info = computed(() => platformOf(props.project, ws.platform.value))
 const menu = computed(() => [
+  ...(props.project.componentIds[0]
+    ? [{ key: 'publish', label: t('projects.inspector.publish') }]
+    : [
+        {
+          key: 'bind',
+          label: t('projects.inspector.bind'),
+          disabled: props.project.health !== 'ok'
+        }
+      ]),
+  { type: 'divider', key: 'd0' },
   { key: 'test', label: t('projects.actions.test') },
   { key: 'openFolder', label: t('projects.actions.openFolder') },
   {
@@ -34,7 +44,18 @@ const menu = computed(() => [
   ...dangerOptions(t, false)
 ])
 
-const onMenu = (key: string | number): void => ws.act(props.project, key as CardMenuAction)
+function onMenu(key: string | number): void {
+  const name = String(key)
+  if (name === 'publish' && props.project.componentIds[0]) {
+    ws.publish(props.project.componentIds[0])
+    return
+  }
+  if (name === 'bind') {
+    ws.bind(props.project)
+    return
+  }
+  ws.act(props.project, name as CardMenuAction)
+}
 const looks = useAppearanceMenu(
   computed(() => props.project),
   () => ws.reload()
@@ -85,13 +106,9 @@ const looks = useAppearanceMenu(
         <template #icon><ExternalLink :size="14" /></template>
         {{ t('projects.actions.openProject') }}
       </NButton>
-      <NButton v-if="project.componentIds[0]" @click="ws.publish(project.componentIds[0])">
-        <template #icon><Upload :size="14" /></template>
-        {{ t('projects.inspector.publish') }}
-      </NButton>
-      <NButton v-else :disabled="project.health !== 'ok'" @click="ws.bind(project)">
-        <template #icon><Link2 :size="14" /></template>
-        {{ t('projects.inspector.bind') }}
+      <NButton :disabled="project.health !== 'ok'" @click="ws.openStudioEditor(project)">
+        <template #icon><PencilRuler :size="14" /></template>
+        {{ t('projects.actions.openStudioEditor') }}
       </NButton>
       <NDropdown trigger="click" :options="menu" @select="onMenu">
         <NButton quaternary :aria-label="t('projects.actions.more')">

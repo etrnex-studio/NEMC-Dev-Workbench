@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMessage } from 'naive-ui'
 import type { QuitAction } from '../../../shared/dto/app'
@@ -11,6 +11,7 @@ import { subscribe } from '../ipc/client'
 import { useMcpApprovalsStore } from '../stores/mcp-approvals.store'
 import { useSessionStore } from '../stores/session.store'
 import { useSettingsStore } from '../stores/settings.store'
+import { useUpdaterStore } from '../stores/updater.store'
 import { appApi } from './app-api'
 import CommandPalette from './command-palette/CommandPalette.vue'
 import { useCommandPalette } from './command-palette/use-command-palette'
@@ -18,9 +19,10 @@ import { accountFallback } from './nav'
 import QuitConfirmDialog from './QuitConfirmDialog.vue'
 import SideNav from './SideNav.vue'
 import TitleBar from './TitleBar.vue'
-import UpdateChangelogDialog from './UpdateChangelogDialog.vue'
 import { useSiderCollapse } from './use-sider-collapse'
 import { useUpdateNotice } from './use-update-notice'
+
+const UpdateChangelogDialog = defineAsyncComponent(() => import('./UpdateChangelogDialog.vue'))
 
 const settings = useSettingsStore()
 const sider = useSiderCollapse()
@@ -45,6 +47,7 @@ async function answer(id: string, allow: boolean): Promise<void> {
 onMounted(() => void approvals.start())
 
 // 更新提示同样只在主窗口出现
+const updater = useUpdaterStore()
 useUpdateNotice()
 
 // 退出应用时仍有开发测试在运行：在主窗口弹出应用内确认框
@@ -71,6 +74,7 @@ async function decideQuit(action: QuitAction): Promise<void> {
 
 // 切换账号：绑定上一个账号数据的子页面回到所属的列表页（docs/architecture/overview.md §2.1）
 const session = useSessionStore()
+onMounted(() => void session.init())
 const currentRoute = useRoute()
 const router = useRouter()
 watch(
@@ -114,7 +118,7 @@ watch(
       :busy="quitBusy"
       @decide="decideQuit"
     />
-    <UpdateChangelogDialog />
+    <UpdateChangelogDialog v-if="updater.changelogOpen" />
     <CommandPalette
       :open="palette.isOpen.value"
       :query="palette.query.value"

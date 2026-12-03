@@ -4,6 +4,7 @@
 export const MCP_TOOL_GROUPS = [
   'workbench',
   'projects',
+  'studio_ui',
   'testing',
   'platform',
   'data',
@@ -20,6 +21,10 @@ export type McpRisk = 'read' | 'local' | 'write' | 'platform'
 /** allow 直接执行；ask 每次在工作台弹窗确认；deny 停用（不出现在工具列表里）。 */
 export const MCP_PERMISSIONS = ['allow', 'ask', 'deny'] as const
 export type McpPermission = (typeof MCP_PERMISSIONS)[number]
+
+/** 工具暴露模式：compact 仅直出少量高频入口与双元工具防超限截断；full 直出全部未停用工具。 */
+export const MCP_EXPOSURE_MODES = ['compact', 'full'] as const
+export type McpExposureMode = (typeof MCP_EXPOSURE_MODES)[number]
 
 export interface McpToolView {
   readonly name: string
@@ -73,6 +78,8 @@ export interface McpOverview {
   readonly enabled: boolean
   /** 强制解禁权限：解除受限工具的 allow 锁定，且不再弹出主界面确认框。 */
   readonly unrestricted: boolean
+  /** 外部客户端默认工具暴露模式（URL ?mode= 可按会话覆盖）。 */
+  readonly exposureMode: McpExposureMode
   /** stopped 未启用；running 正在监听；error 启用了但没能监听（原因见 error）。 */
   readonly state: 'stopped' | 'running' | 'error'
   readonly error: McpFailureView | null
@@ -90,16 +97,50 @@ export type McpTransport = 'http' | 'stdio'
 /** absent 未安装；installed 已写入当前的地址与令牌；outdated 写过但地址或令牌已变化。 */
 export type McpAgentStatus = 'absent' | 'installed' | 'outdated'
 
+/** ACP 接入方式：native 原生支持 --acp/acp；bridge 使用官方 ACP 桥接包；custom 自定义启动参数。 */
+export type AgentAcpMode = 'native' | 'bridge' | 'custom'
+
+/** Agent 的本机 CLI 能力与登记状态。 */
+export interface AgentCliView {
+  /** 主命令名（如 claude、codex、gemini、agy、copilot、opencode、cursor-agent）。 */
+  readonly command: string
+  readonly acpMode: AgentAcpMode
+  /** 官方桥接包名（仅 bridge 模式有值，如 @agentclientprotocol/claude-agent-acp）。 */
+  readonly bridgePackage: string | null
+  /** 自动探测到的可执行路径；未找到时为 null。 */
+  readonly detectedPath: string | null
+  /** 手动填写的自定义可执行路径；为空时回退自动探测路径。 */
+  readonly customPath: string | null
+  /** 当前生效的可执行路径（优先 customPath，否则 detectedPath）。 */
+  readonly resolvedPath: string | null
+  /** 最近一次探测到的版本文本；未探测或未检出时为 null。 */
+  readonly version: string | null
+  /** 是否已标记为编辑器对话可用的 CLI。 */
+  readonly marked: boolean
+  /** 是否设为编辑器对话默认 CLI。 */
+  readonly isDefault: boolean
+}
+
+/** 更新某个 Agent 的 CLI 标记、默认项或自定义路径。 */
+export interface AgentCliPatch {
+  readonly id: string
+  readonly marked?: boolean
+  readonly isDefault?: boolean
+  readonly customPath?: string | null
+}
+
 export interface McpAgentView {
   readonly id: string
   /** 产品名，不翻译。 */
   readonly name: string
   readonly transport: McpTransport
-  /** 在这台电脑上找到了它（配置目录存在）。 */
+  /** 在这台电脑上找到了它（配置目录存在或已探测到 CLI 可执行文件）。 */
   readonly detected: boolean
   readonly status: McpAgentStatus
   /** 写入的配置文件。 */
   readonly configPath: string
+  /** 支持本机 CLI 对话时非 null；仅 IDE/桌面宿主为 null。 */
+  readonly cli: AgentCliView | null
 }
 
 /** 等待用户确认的一次工具调用。 */

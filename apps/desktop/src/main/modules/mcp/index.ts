@@ -4,8 +4,10 @@ import type { McpDeps } from './mcp.ports'
 import { createMcpService } from './mcp.service'
 
 export { emptyMcpFile, mcpFileSchema } from './mcp.schema'
+export { createCliProber } from './agents'
 export { MCP_INSTRUCTIONS, mcpServerInfo } from './mcp.instructions'
 export type { McpDeps } from './mcp.ports'
+export type { McpService } from './mcp.service'
 
 export function createMcpModule(deps: McpDeps) {
   const service = createMcpService(deps)

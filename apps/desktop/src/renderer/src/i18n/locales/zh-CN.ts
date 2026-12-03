@@ -29,6 +29,7 @@ import developer from './webapp/developer.zh-CN'
 import incentive from './webapp/incentive.zh-CN'
 import errorCodes from './errors.zh-CN'
 import palette from './palette.zh-CN'
+import studioEditor from './studio-editor.zh-CN'
 
 const zhCN = {
   app: {
@@ -54,7 +55,7 @@ const zhCN = {
     rank: '作品榜单',
     devdocs: '开发文档',
     devpacks: '开发包',
-    mcp: 'MCP 服务',
+    mcp: 'Agent 工具',
     messages: '系统消息',
     settings: '设置',
     accounts: '账号管理',
@@ -346,11 +347,14 @@ const zhCN = {
     codes: errorCodes
   },
   palette,
+  studioEditor,
   common: {
     close: '关闭',
     cancel: '取消',
     confirm: '确定',
-    notice: '提示'
+    notice: '提示',
+    maximize: '放大预览窗口',
+    restore: '还原窗口大小'
   }
 }
 

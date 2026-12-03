@@ -25,6 +25,14 @@ export default {
     rotateConfirm:
       'The old token stops working immediately, connected agents are disconnected, and agent configurations need to be written again.',
     rotated: 'Token changed',
+    exposureMode: 'Tool exposure mode',
+    exposureModeHint:
+      'Compact routing exposes core entry tools plus discover/invoke meta-tools to avoid CLI tool-count truncation; Full exposes all enabled tools for hosts with native lazy loading. Editor chat always scopes directly to the active domain.',
+    exposureModes: {
+      compact: 'Compact routing (recommended)',
+      full: 'Full list'
+    },
+    exposureModeSaved: 'Tool exposure mode updated; connected agents will refresh their tool list',
     clients: 'Agents that connected',
     noClients: 'None yet',
     unnamed: 'Unknown client',
@@ -50,19 +58,62 @@ export default {
     }
   },
   agents: {
-    title: 'Write agent configuration',
-    help: "Writes this server's address and token into each agent's user-level configuration; afterwards start a new session or reload MCP in the agent.\nAgents that only support stdio need the bridge, which forwards to the running workbench; no tools are shown while the workbench is not running.\nOther clients can copy the connection config and add it by hand.",
+    title: 'Agents and CLI integration',
+    help: 'Writes this local MCP server address and token into each agent configuration, and lets you mark local CLI tools (Claude Code, Codex, Gemini CLI, Antigravity CLI, etc.) for direct use in editor chat.\nAgents that only support stdio use the built-in bridge; other clients can copy the connection config manually.',
     summary: 'Written {installed} · detected {detected} / {total}',
+    markedCliCount: '{n} CLI marked',
     outdatedCount: '{n} need updating',
-    status: { installed: 'Written', outdated: 'Needs update', absent: 'Not written' },
+    status: { installed: 'Written', outdated: 'Outdated', absent: 'Not written' },
     notDetected: 'Not detected',
     bridge: 'Via workbench bridge',
-    notDetectedHint: 'Its configuration folder was not found on this computer',
-    install: 'Write',
-    update: 'Update',
-    remove: 'Remove',
+    cliMarkedTag: 'Enabled in editor',
+    cliDefaultTag: 'Default CLI',
+    cliReadyDefault: 'Default CLI',
+    synced: 'Config synced',
+    mcpHostSub: 'MCP Host',
+    cliNotFoundShort: '{cmd} not found',
+    notDetectedHint: 'Neither its config folder nor CLI executable was found on this computer',
+    install: 'Write config',
+    update: 'Update config',
+    installAndMark: 'Write & enable',
+    updateAndMark: 'Update & enable',
+    markCli: 'Enable CLI',
+    unmarkCli: 'Disable CLI',
+    setDefaultCli: 'Set default',
+    setPathAction: 'Set path',
+    moreActions: 'More actions',
+    customPathPlaceholder: 'Leave empty to auto-detect {cmd}, or enter binary path',
+    savePath: 'Save',
+    filters: {
+      all: 'All',
+      cli: 'Local CLI',
+      mcp: 'MCP hosts',
+      detectedOnly: 'Detected only'
+    },
+    sections: {
+      cliTitle: 'Local CLI tools',
+      cliDesc: 'Enable to chat via ACP directly inside the Studio Editor',
+      mcpTitle: 'IDEs & desktop hosts',
+      mcpDesc: 'Connect to workbench capabilities via MCP'
+    },
+    menu: {
+      probeCli: 'Detect CLI version',
+      customPath: 'Set binary path',
+      installOnly: 'Write MCP config only',
+      removeMcp: 'Remove MCP config'
+    },
+    rowLabels: { mcp: 'Config', cli: 'Binary' },
+    acpMode: { native: 'Native ACP', bridge: 'ACP Bridge', custom: 'CLI / ACP' },
+    emptyFiltered: 'No agents match the current filter.',
     installed: 'Written to the {name} configuration',
-    removed: 'Removed from the {name} configuration'
+    installedAndMarked: 'Written {name} MCP config and marked CLI for editor chat',
+    removed: 'Removed from the {name} configuration',
+    cliMarkedToast: 'Marked {name} as available editor CLI',
+    cliUnmarkedToast: 'Unmarked {name} editor CLI',
+    cliDefaultToast: 'Set {name} as default editor CLI',
+    cliPathSaved: 'Saved custom CLI path for {name}',
+    cliPathCleared: 'Restored auto-detection for {name} CLI',
+    probed: 'Finished probing {name} CLI'
   },
   tools: {
     title: 'Tools and permissions',
@@ -74,7 +125,9 @@ export default {
     allowLocked:
       'Restricted high-risk tools cannot run directly unless Force unlock permissions is enabled',
     expand: 'Expand',
-    collapse: 'Collapse'
+    collapse: 'Collapse',
+    searchPlaceholder: 'Search tools by name or description (e.g. studio_ui)…',
+    searchEmpty: 'No matching tools'
   },
   unrestricted: {
     title: 'Force unlock permissions',
@@ -100,6 +153,7 @@ export default {
   groups: {
     workbench: 'Workbench',
     projects: 'Projects',
+    studio_ui: 'Editor · UI Design',
     testing: 'Dev testing',
     platform: 'Developer platform',
     data: 'Data and income',
@@ -140,7 +194,16 @@ export default {
     tab: 'Category',
     kind: 'Category',
     metrics: 'Metrics',
-    settlementId: 'Settlement'
+    settlementId: 'Settlement',
+    tabId: 'Editor tab',
+    filePath: 'File path',
+    nodePath: 'Node path',
+    checkpointId: 'Checkpoint',
+    action: 'Action',
+    direction: 'Direction',
+    label: 'Label',
+    mutations: 'Mutations',
+    mutation: 'Mutation'
   },
   approval: {
     title: 'An agent wants to run an action',
