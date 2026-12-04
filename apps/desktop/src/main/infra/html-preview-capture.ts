@@ -4,6 +4,7 @@ import { app, BrowserWindow, session } from 'electron'
 const CAPTURE_TIMEOUT_MS = 4_500
 const PAINT_SETTLE_MS = 90
 const MAX_HTML_BYTES = 2_000_000
+const MAX_DATA_URL_BYTES = 2_000_000
 const PREVIEW_PARTITION = 'nw-html-mockup-offscreen'
 
 export interface HtmlPreviewCaptureInput {
@@ -60,6 +61,7 @@ async function captureInWindow(
   let settleTimer: ReturnType<typeof setTimeout> | null = null
   try {
     const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(input.html)}`
+    if (dataUrl.length > MAX_DATA_URL_BYTES) return null
     const work = (async (): Promise<string | null> => {
       const loaded = win.loadURL(dataUrl)
       loaded.catch(() => undefined)

@@ -12,7 +12,7 @@ export {
   stepHistoryOp
 } from './sessions.agent-ops'
 export { applyDraftOp, discardDraftOp, draftPreviewOp } from './sessions.draft'
-export { previewNodeOp } from './sessions.node-preview'
+export { computeVisualBounds, previewNodeOp } from './sessions.node-preview'
 export { createSessionRegistry, normalizePathKey, type EditorSession } from './sessions.registry'
 export {
   inspectSourceNodeOp,
@@ -24,6 +24,7 @@ export {
   broadcastAllWindows,
   buildWindowState,
   cleanupOrphanSessions,
+  collectDirtyDocs,
   ensureProjectWatch,
   getCachedDevPackPath,
   getCachedProjectAssets,

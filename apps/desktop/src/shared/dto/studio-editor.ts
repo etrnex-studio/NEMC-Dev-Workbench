@@ -397,6 +397,8 @@ export interface EditorDesignMockupControlRef {
   readonly ref: string
   readonly width: number
   readonly height: number
+  readonly naturalWidth?: number
+  readonly naturalHeight?: number
   readonly ok: boolean
 }
 

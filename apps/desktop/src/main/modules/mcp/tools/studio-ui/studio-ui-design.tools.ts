@@ -47,7 +47,7 @@ export const studioUiDesignPreview = defineTool({
   risk: 'local',
   title: '提交 HTML 视觉设计预览稿',
   description:
-    '提交或更新一版零脚本 HTML/CSS/SVG 视觉概念预览稿并立即返回离屏渲染 PNG 截图供自审查（纯预览与多方案选型，不修改原文件也不直接改 JSON UI）。严禁外链 CDN/HTTP/file://；请以原界面骨架为底改造，优先用 <mc-control node="/path/to/control" width="..." height="..." />（按真实全屏视口精准裁剪原控件并保留文字层）或 <mc-control ref="ns.ctrl" width="..." height="..." /> 复用已有控件，搭配 pack://textures/... 本地贴图。收到回传截图后必须亲自审图自检（检查贴图拉伸、裁切、重叠、对比度与骨架一致性），有瑕疵则用同 variantId 迭代修正后再交用户评审。',
+    '提交或更新一版零脚本 HTML/CSS/SVG 视觉概念预览稿并立即返回离屏渲染 PNG 截图供自审查（纯预览与多方案选型，不修改原文件也不直接改 JSON UI）。严禁外链 CDN/HTTP/file://；请以原界面骨架为底改造，优先用 <mc-control node="/path/to/control" [width="..." height="..." | scale="2"] [fit="contain|fill|cover"] />（按真实全屏视口孤立透明渲染原控件子树并原生光栅 MC 字体）、<mc-control ref="ns.ctrl" width="..." height="..." /> 复用已有控件，或用 <mc-control texture="pack://textures/..." width="..." height="..." [scale="2"] [tiled="true"] [tint="#rrggbb"] /> 走引擎真实九宫格（.json sidecar）渲染贴图，避免用 CSS background-size:100% 100% 硬拉九宫格贴图。返回的 controls 含每个控件的 naturalWidth/naturalHeight 供精准对齐比例；收到回传截图后必须亲自审图自检，有瑕疵则用同 variantId 迭代修正后再交用户评审。',
   input: {
     tabId: tabIdSchema,
     variantId: z

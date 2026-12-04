@@ -2,6 +2,7 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { inflateSync } from 'node:zlib'
 import { createJsonUiEngineHost } from '@etrnex-studio/jsonui-engine'
 import { isOk, ok } from '@workbench/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -229,12 +230,14 @@ describe('studio-editor HTML Design Mockup sandbox compiler', () => {
     expect(isOk(del) && del.value.deleted).toBe(true)
   })
 
-  it('renders <mc-control node="/..."> at full viewport, keeps label overlays, and captures preview PNG', async () => {
+  it('renders <mc-control node="/..."> isolated with native labels fallback, caches hits, and captures preview PNG', async () => {
     const proj = makeMockupProject()
     const host = createJsonUiEngineHost()
-    const renderSizes: {
+    const renderCalls: {
       readonly width: number | undefined
       readonly height: number | undefined
+      readonly isolateNodePath: string | undefined
+      readonly includeHeadlessLabels: boolean | undefined
     }[] = []
     const service = createStudioEditorService({
       windows: {
@@ -248,7 +251,12 @@ describe('studio-editor HTML Design Mockup sandbox compiler', () => {
       },
       worker: {
         renderScene: async (opts) => {
-          renderSizes.push({ width: opts.width, height: opts.height })
+          renderCalls.push({
+            width: opts.width,
+            height: opts.height,
+            isolateNodePath: opts.isolateNodePath,
+            includeHeadlessLabels: opts.includeHeadlessLabels
+          })
           return host.renderScene(opts)
         },
         invalidatePack: async (root) => host.invalidatePack(root),
@@ -291,12 +299,241 @@ describe('studio-editor HTML Design Mockup sandbox compiler', () => {
     expect(isOk(res)).toBe(true)
     if (!isOk(res)) return
 
-    expect(renderSizes).toEqual([{ width: 585, height: 270 }])
+    expect(renderCalls).toEqual([
+      {
+        width: 585,
+        height: 270,
+        isolateNodePath: '/main_panel',
+        includeHeadlessLabels: true
+      },
+      {
+        width: 585,
+        height: 270,
+        isolateNodePath: '/main_panel/title_label',
+        includeHeadlessLabels: true
+      }
+    ])
     expect(res.value.controls).toHaveLength(2)
     expect(res.value.controls.every((c) => c.ok)).toBe(true)
+    expect(res.value.controls[0]).toMatchObject({ naturalWidth: 160, naturalHeight: 80 })
     expect(res.value.compiledHtml).toContain('Demo Title')
     expect(res.value.compiledHtml).toContain('nw-mc-ctrl-wrap')
+    expect(res.value.compiledHtml).toContain('object-fit:contain')
+    expect(res.value.compiledHtml).toContain(
+      '.nw-mc-ctrl-lbl{position:absolute;white-space:nowrap;pointer-events:none;line-height:1.1;}'
+    )
     expect(res.value.previewPngBase64).toBe('iVBORw0KGgoAAAANSUhEUg==')
+
+    // 复用相同节点时直接命中控制渲染缓存，不再重复触发 worker 渲染
+    const res2 = await service.mockupUpsert({
+      tabId,
+      variantId: 'v-node',
+      title: 'Node Crop Cached',
+      width: 585,
+      height: 270,
+      html: `<mc-control node="/main_panel" width="160" height="80" />`
+    })
+    expect(isOk(res2)).toBe(true)
+    expect(renderCalls).toHaveLength(2)
+  })
+
+  it('isolates transparent nodes without parent bleed, includes out-of-bounds child labels, and uses native glyph raster when font sheet exists', async () => {
+    const proj = makeMockupProject()
+    // 写入最小可用 default8.png 字库图集，验证原生字体光栅时不再叠 HTML 假文字层
+    mkdirSync(join(proj.rp, 'font'), { recursive: true })
+    const sheetRgba = new Uint8Array(16 * 16 * 4).fill(255)
+    writeFileSync(join(proj.rp, 'font', 'default8.png'), encodeRgbaToPng(sheetRgba, 16, 16))
+    const dotRgba = new Uint8Array(4 * 4 * 4)
+    dotRgba.set([255, 0, 0, 255], 0)
+    writeFileSync(join(proj.rp, 'textures', 'ui', 'dot.png'), encodeRgbaToPng(dotRgba, 4, 4))
+    writeFileSync(
+      proj.uiFile,
+      JSON.stringify({
+        namespace: 'demo_hud',
+        main_panel: {
+          type: 'panel',
+          size: [160, 80],
+          controls: [
+            {
+              opaque_bg: {
+                type: 'image',
+                texture: 'textures/ui/panel_bg',
+                size: ['100%', '100%'],
+                layer: 0
+              }
+            },
+            {
+              badge: {
+                type: 'panel',
+                anchor_from: 'center',
+                anchor_to: 'center',
+                size: [20, 20],
+                layer: 2,
+                controls: [
+                  {
+                    icon: {
+                      type: 'image',
+                      texture: 'textures/ui/dot',
+                      anchor_from: 'top_left',
+                      anchor_to: 'top_left',
+                      size: [4, 4]
+                    }
+                  },
+                  {
+                    tip: {
+                      type: 'label',
+                      anchor_from: 'top_middle',
+                      anchor_to: 'bottom_middle',
+                      text: 'OK',
+                      size: [20, 10]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      })
+    )
+    const { service } = makeService(proj)
+    const opened = await service.openProject({ projectId: proj.id })
+    expect(isOk(opened)).toBe(true)
+    if (!isOk(opened)) return
+
+    const res = await service.mockupUpsert({
+      tabId: opened.value.tabId!,
+      variantId: 'iso',
+      title: 'Isolated Badge',
+      html: `<mc-control node="/main_panel/badge" scale="2" />`
+    })
+    expect(isOk(res)).toBe(true)
+    if (!isOk(res)) return
+
+    const ctrl = res.value.controls[0]
+    expect(ctrl?.ok).toBe(true)
+    expect(ctrl?.naturalHeight).toBeGreaterThan(20)
+    expect(ctrl?.width).toBe((ctrl?.naturalWidth ?? 0) * 2)
+    expect(ctrl?.height).toBe((ctrl?.naturalHeight ?? 0) * 2)
+    expect(res.value.compiledHtml).not.toContain('class="nw-mc-ctrl-wrap')
+    expect(res.value.compiledHtml).not.toContain('class="nw-mc-ctrl-lbl')
+
+    // 解码内嵌 PNG 检查右下角像素 alpha 为 0（未被父级 opaque_bg 的不透明像素污染）
+    const m = /src="data:image\/png;base64,([^"]+)"/.exec(res.value.compiledHtml)
+    expect(m?.[1]).toBeTruthy()
+    const pngBuf = Buffer.from(m![1]!, 'base64')
+    const w = pngBuf.readUInt32BE(16)
+    const h = pngBuf.readUInt32BE(20)
+    const idatChunks: Buffer[] = []
+    let pos = 8
+    while (pos < pngBuf.length) {
+      const len = pngBuf.readUInt32BE(pos)
+      const type = pngBuf.toString('ascii', pos + 4, pos + 8)
+      if (type === 'IDAT') idatChunks.push(pngBuf.subarray(pos + 8, pos + 8 + len))
+      pos += 12 + len
+    }
+    const raw = inflateSync(Buffer.concat(idatChunks))
+    const lastRowAlpha = raw[(h - 1) * (w * 4 + 1) + 1 + (w - 1) * 4 + 3]
+    expect(lastRowAlpha).toBe(0)
+  })
+
+  it('renders <mc-control texture="pack://..."> via nine-slice sidecar and blocks path traversal', async () => {
+    const proj = makeMockupProject()
+    const texRgba = new Uint8Array(16 * 16 * 4).fill(180)
+    writeFileSync(join(proj.rp, 'textures', 'ui', 'ribbon.png'), encodeRgbaToPng(texRgba, 16, 16))
+    writeFileSync(
+      join(proj.rp, 'textures', 'ui', 'ribbon.json'),
+      JSON.stringify({ nineslice_size: [2, 2, 14, 14], base_size: [16, 16] })
+    )
+    const { service } = makeService(proj)
+    const opened = await service.openProject({ projectId: proj.id })
+    expect(isOk(opened)).toBe(true)
+    if (!isOk(opened)) return
+
+    const res = await service.mockupUpsert({
+      tabId: opened.value.tabId!,
+      variantId: 'tex',
+      title: 'Nine-Slice Texture',
+      html: `
+        <mc-control texture="pack://textures/ui/ribbon" width="164" height="32" scale="2" />
+        <mc-control texture="pack://../../outside_secret" width="32" height="32" />
+      `
+    })
+    expect(isOk(res)).toBe(true)
+    if (!isOk(res)) return
+
+    expect(res.value.controls[0]).toMatchObject({
+      ref: 'pack://textures/ui/ribbon',
+      width: 164,
+      height: 32,
+      naturalWidth: 82,
+      naturalHeight: 16,
+      ok: true
+    })
+    expect(res.value.controls[1]).toMatchObject({ ok: false })
+    expect(res.value.packAssets).toContain('pack://textures/ui/ribbon')
+    expect(res.value.warnings.some((w) => w.code === 'blocked_external_url')).toBe(true)
+  })
+
+  it('prioritizes active project textures/<mod>/ui over base devpack textures/ui in designAssets', async () => {
+    const proj = makeMockupProject()
+    const modUiDir = join(proj.rp, 'textures', 'mymod', 'ui')
+    mkdirSync(modUiDir, { recursive: true })
+    const png = encodeRgbaToPng(new Uint8Array(2 * 2 * 4).fill(200), 2, 2)
+    writeFileSync(join(modUiDir, 'custom_header.png'), png)
+
+    const devPack = join(proj.dir, 'devpack')
+    const vanillaUi = join(devPack, 'data', 'resource_packs', 'vanilla', 'textures', 'ui')
+    mkdirSync(vanillaUi, { recursive: true })
+    for (let i = 0; i < 30; i++) {
+      writeFileSync(join(vanillaUi, `vanilla_${String(i).padStart(2, '0')}.png`), png)
+    }
+
+    const host = createJsonUiEngineHost()
+    const service = createStudioEditorService({
+      windows: {
+        open: () => undefined,
+        focus: () => true,
+        close: () => undefined,
+        send: () => undefined,
+        onClosed: () => () => undefined,
+        setDirtyChecker: () => undefined,
+        closeAll: () => undefined
+      },
+      worker: {
+        renderScene: async (opts) => host.renderScene(opts),
+        invalidatePack: async (root) => host.invalidatePack(root),
+        dispose: () => undefined
+      },
+      watcher: {
+        watchDir: () => () => undefined,
+        markSelfWrite: () => undefined,
+        dispose: () => undefined
+      },
+      projectOf: async () =>
+        ok({
+          id: proj.id,
+          name: proj.name,
+          dir: proj.dir,
+          packs: [{ kind: 'resource' as const, path: proj.rp, name: 'RP' }]
+        }),
+      currentDevPackPath: async () => devPack,
+      openPath: async () => undefined,
+      revealPath: () => undefined,
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
+    })
+    const opened = await service.openProject({ projectId: proj.id })
+    expect(isOk(opened)).toBe(true)
+    if (!isOk(opened)) return
+
+    const assets = await service.designAssets({
+      tabId: opened.value.tabId!,
+      kind: 'textures',
+      limit: 10
+    })
+    expect(isOk(assets)).toBe(true)
+    if (!isOk(assets)) return
+    expect(assets.value.textures[0]).toBe('pack://textures/ui/panel_bg')
+    expect(assets.value.textures[1]).toBe('pack://textures/mymod/ui/custom_header')
   })
 
   it('enforces the 24 <mc-control> quota per mockup', async () => {
