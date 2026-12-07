@@ -52,6 +52,7 @@ const sub = (id: number, patch: Partial<SubTypeConfig> = {}): SubTypeConfig => (
   eqSize: [],
   ltSize: null,
   gtSize: null,
+  bodyTypes: [],
   lobby: false,
   ...patch
 })

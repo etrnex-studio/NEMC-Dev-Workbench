@@ -43,7 +43,8 @@ function fakeClient(detail: Partial<ListingDetail>): NemcClient {
         labels: {},
         slots: [],
         rarities: {},
-        lobbyTags: {}
+        lobbyTags: {},
+        bodyTypes: { 41: { slim: '纤细（3像素手臂）' } }
       }),
     account: async () => ok(account),
     priceSetting: async () => ok(priceSetting),
@@ -72,6 +73,8 @@ describe('上架管理视图加工', () => {
       await detailView(
         fakeClient({
           type: 2,
+          subType: 41,
+          bodyType: 'slim',
           labels: [],
           lobbyTags: [],
           vipOnly: false,
@@ -95,6 +98,7 @@ describe('上架管理视图加工', () => {
       )
     )
     expect(detail.names.type).toBe('AddOn')
+    expect(detail.names.bodyType).toBe('纤细（3像素手臂）')
     expect(detail.rank).toEqual({ index: 1, price: 60 })
     expect(detail.info).toBe('介绍')
     expect(detail.proofImageUrl).toBe('')

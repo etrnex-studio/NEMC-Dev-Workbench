@@ -36,6 +36,14 @@ export interface NamedOption {
   readonly title: string
 }
 
+/** 皮肤体型 ID：平台常量可能下发字符串或整数，原样保留原始类型。 */
+export type BodyTypeId = string | number
+
+export interface BodyTypeOption {
+  readonly id: BodyTypeId
+  readonly title: string
+}
+
 export interface ImageSize {
   readonly width: number
   readonly height: number
@@ -58,6 +66,8 @@ export interface SubTypeConfig extends NamedOption {
   readonly eqSize: readonly ImageSize[]
   readonly ltSize: ImageSize | null
   readonly gtSize: ImageSize | null
+  /** 皮肤等次类别下发的体型选项；空数组表示该次类别不需要选择体型。 */
+  readonly bodyTypes: readonly BodyTypeOption[]
   /** 联机大厅用的地图类别（联机大厅找不到次类别时改查地图，查到的带此标记）。 */
   readonly lobby: boolean
 }
@@ -178,6 +188,7 @@ export interface EditorDetail {
   readonly priType: number | null
   readonly subType: number | null
   readonly modSecondType: number | null
+  readonly bodyType: BodyTypeId | null
   readonly priEffect: number | null
   readonly subEffect: number | null
   readonly labels: readonly number[]
@@ -307,6 +318,8 @@ export interface EditorSaveInput {
   readonly ea: boolean | null
   readonly mountCall: boolean | null
   readonly modVersion: string | null
+  /** 皮肤体型；null 表示当前次类别无体型选项，提交时置空。 */
+  readonly bodyType: BodyTypeId | null
   /** 联机大厅专属项；null 表示界面没有显示，保留原值。 */
   readonly lobby: LobbyInput | null
   readonly resources: readonly ResourceInput[]

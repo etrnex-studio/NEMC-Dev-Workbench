@@ -1,4 +1,5 @@
-import type { ChannelSlot, PriceRank } from '../../../../../../shared/dto/editor'
+import type { BodyTypeId, ChannelSlot, PriceRank } from '../../../../../../shared/dto/editor'
+import { findSubType } from '../../../../../../shared/editor-package'
 import type { EditorEnv, EditorForm } from './form'
 import { PRI, rankMode } from './visibility'
 
@@ -88,6 +89,11 @@ export function modVersionOptions(env: EditorEnv): Option<string>[] {
       (o) => versionAtLeast(o.version, '1.18') && env.ctx.consts.modVersions.includes(o.version)
     )
     .map((o) => ({ value: o.version, label: o.label }))
+}
+
+export function bodyTypeOptions(form: EditorForm, env: EditorEnv): Option<BodyTypeId>[] {
+  const sub = findSubType(env.ctx.consts, form.priType, form.subType)
+  return (sub?.bodyTypes ?? []).map((o) => ({ value: o.id, label: o.title }))
 }
 
 /** 档位按价格升序编号；值是档位在配置中的原始下标（平台的 price_rank）。 */

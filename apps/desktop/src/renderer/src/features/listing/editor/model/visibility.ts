@@ -75,6 +75,7 @@ function resourceFlags(form: EditorForm, env: EditorEnv) {
     ea: eaVisible(form, env),
     mountCall: MOUNT_TYPES.includes(pri),
     modVersion: sub?.modVersion === true,
+    bodyType: (sub?.bodyTypes?.length ?? 0) > 0,
     // fp_type 键存在且为假值时为 false：不显示资源包
     pack: sub?.fpType !== false
   }

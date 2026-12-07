@@ -144,6 +144,7 @@ const category = {
   ea: z.boolean().nullable(),
   mountCall: z.boolean().nullable(),
   modVersion: text(20).nullable(),
+  bodyType: z.union([text(64).min(1), int]).nullable(),
   lobby: z
     .object({
       antiCheat: z.boolean(),

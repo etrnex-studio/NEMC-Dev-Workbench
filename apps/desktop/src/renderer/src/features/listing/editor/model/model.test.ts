@@ -7,7 +7,13 @@ import type {
 } from '../../../../../../shared/dto/editor'
 import { emptyForm, type EditorEnv, type EditorForm } from './form'
 import { toFormInput } from './input'
-import { discountBounds, imageSlots, lobbySubType, priTypeOptions } from './options'
+import {
+  bodyTypeOptions,
+  discountBounds,
+  imageSlots,
+  lobbySubType,
+  priTypeOptions
+} from './options'
 import { dropStaleImagePack, formPackageRule, packageCategory } from './package'
 import { priceTypeOptions, roundPrice, switchPriceType } from './price'
 import { tagLength, validate } from './validate'
@@ -45,7 +51,8 @@ const ctx = (patch: Partial<EditorContextView> = {}): EditorContextView =>
             modVersion: true,
             fileType: 'zip',
             fileTypes: ['zip'],
-            eqSize: []
+            eqSize: [],
+            bodyTypes: []
           }
         ]
       },
@@ -242,6 +249,7 @@ describe('资源包槽位', () => {
       eqSize: [],
       ltSize: null,
       gtSize: null,
+      bodyTypes: [],
       ...patch
     }) as SubTypeConfig
   const withSubTypes = (
@@ -254,7 +262,15 @@ describe('资源包槽位', () => {
       sub(12, { fileType: 'mcworld', fileTypes: ['mcworld'], video: false })
     ],
     '4': [
-      sub(41, { fileType: 'png', fileTypes: ['png'], eqSize: [{ width: 64, height: 64 }] }),
+      sub(41, {
+        fileType: 'png',
+        fileTypes: ['png'],
+        eqSize: [{ width: 64, height: 64 }],
+        bodyTypes: [
+          { id: 'normal', title: '标准（4像素手臂）' },
+          { id: 0, title: '纤细（3像素手臂）' }
+        ]
+      }),
       sub(43, { fileType: 'png', fileTypes: ['png'] })
     ],
     '5': [sub(51, { fpType: false })],
@@ -338,5 +354,34 @@ describe('资源包槽位', () => {
     expect(lobbySubType(e)).toBe(62)
     const form = filled(e, { priType: 6, subType: 62, modSecondType: null, labels: [] })
     expect(toFormInput(form, e, visibility(form, e)).subType).toBe(62)
+  })
+
+  it('皮肤次类别有体型选项时必填，支持字符串与整数（含 0）；无体型选项的次类别隐藏并提交 null', () => {
+    const e = withSubTypes(SUB_TYPES)
+    const skin = filled(e, {
+      priType: 4,
+      subType: 41,
+      modSecondType: null,
+      labels: [],
+      mountCall: null,
+      pack: upload('skin.png')
+    })
+    expect(visibility(skin, e).bodyType).toBe(true)
+    expect(bodyTypeOptions(skin, e)).toEqual([
+      { value: 'normal', label: '标准（4像素手臂）' },
+      { value: 0, label: '纤细（3像素手臂）' }
+    ])
+    expect(issuesOf(e, skin).map((i) => i.key)).toEqual(['editor.rules.bodyType'])
+    expect(issuesOf(e, { ...skin, bodyType: 'stale' }).map((i) => i.key)).toEqual([
+      'editor.rules.bodyType'
+    ])
+    const pickedZero = { ...skin, bodyType: 0 }
+    expect(issuesOf(e, pickedZero)).toEqual([])
+    expect(toFormInput(pickedZero, e, visibility(pickedZero, e)).bodyType).toBe(0)
+
+    const noBody = { ...skin, subType: 43, bodyType: 'normal' }
+    expect(visibility(noBody, e).bodyType).toBe(false)
+    expect(issuesOf(e, noBody)).toEqual([])
+    expect(toFormInput(noBody, e, visibility(noBody, e)).bodyType).toBeNull()
   })
 })

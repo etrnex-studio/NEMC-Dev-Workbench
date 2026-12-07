@@ -16,6 +16,7 @@ import {
   DEMO_GUIDES,
   DEMO_JOINT,
   DEMO_TAGS,
+  EDITOR_DEMO_CONSTS,
   seedItems,
   type DemoItem
 } from './editor-records.demo'
@@ -87,12 +88,25 @@ const NOT_ACCEPTED = [
 const STRING_FIELDS = ['banner_pic', 'corp_proof_image']
 const INTEGER_FIELDS = ['achievement_enabled', 'anti_cheat_enable']
 
+function badBodyType(b: Raw): string | null {
+  const pri = String(b['pri_type'] ?? '')
+  const sub = Number(b['sub_type'])
+  const list = (EDITOR_DEMO_CONSTS.sub_type.pe as Record<string, readonly Raw[]>)[pri] ?? []
+  const config = list.find((s) => s['id'] === sub)
+  const options = asArray(config?.['body_type']).map(asRecord)
+  if (!options.length) return null
+  return options.some((o) => o['id'] === b['body_type'])
+    ? null
+    : '参数错误（字段 _schema：请选择正确的皮肤体型）'
+}
+
 /** 请求体里第一个类型不对的字段，按真实平台的写法给出原因。 */
 function badField(b: Raw): string | null {
   const notString = STRING_FIELDS.find((key) => key in b && typeof b[key] !== 'string')
   if (notString) return `参数错误（字段 ${notString}：字符串格式错误）`
   const notInt = INTEGER_FIELDS.find((key) => key in b && !Number.isInteger(b[key]))
-  return notInt ? `参数错误（字段 ${notInt}：Not a valid integer.）` : null
+  if (notInt) return `参数错误（字段 ${notInt}：Not a valid integer.）`
+  return badBodyType(b)
 }
 
 /** 与真实平台一致：更新已上架或未通过的组件后进入待提交审核（init）状态。 */

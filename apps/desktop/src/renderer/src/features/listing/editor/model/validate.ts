@@ -1,6 +1,6 @@
 import { richEmpty, richLength } from '../../../../components/domain/rich/rich-length'
 import type { EditorEnv, EditorForm } from './form'
-import { imageSlots } from './options'
+import { bodyTypeOptions, imageSlots } from './options'
 import { packageMismatch } from './package'
 import { hasChannelPrice } from './price'
 import { PRI, rankMode, type Visibility } from './visibility'
@@ -150,6 +150,12 @@ const RESOURCE: readonly Check[] = [
     ),
   (f, _e, v) =>
     when(v.mountCall && f.mountCall === null, () => issue('resource', 'mountCall', 'mountCall')),
+  (f, e, v) =>
+    when(
+      v.bodyType &&
+        (f.bodyType === null || !bodyTypeOptions(f, e).some((o) => o.value === f.bodyType)),
+      () => issue('resource', 'bodyType', 'bodyType')
+    ),
   (f, _e, v) =>
     when(v.pack && !(v.ea && f.ea) && f.pack === null, () => toast('resource', 'pack', 'pack')),
   packTypeIssue

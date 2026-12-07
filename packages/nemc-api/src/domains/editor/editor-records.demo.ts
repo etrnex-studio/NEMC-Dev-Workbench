@@ -79,6 +79,10 @@ export const EDITOR_DEMO_CONSTS = {
           eqsize: [
             { width: 64, height: 64 },
             { width: 128, height: 128 }
+          ],
+          body_type: [
+            { id: 'normal', title: '标准（4像素手臂）' },
+            { id: 'slim', title: '纤细（3像素手臂）' }
           ]
         }),
         option(18, '4D皮肤', {

@@ -55,7 +55,14 @@ const pickCollection = (o: RemoteOption | null) =>
 
 function setSync(value: boolean): void {
   form.syncPc = value
-  if (value) Object.assign(form, { priType: null, subType: null, modSecondType: null, labels: [] })
+  if (value)
+    Object.assign(form, {
+      priType: null,
+      subType: null,
+      modSecondType: null,
+      bodyType: null,
+      labels: []
+    })
 }
 
 function setOriginal(value: boolean): void {
