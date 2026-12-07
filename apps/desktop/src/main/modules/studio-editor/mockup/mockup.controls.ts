@@ -1,15 +1,35 @@
-/** 视觉设计稿 <mc-control> 离线渲染与裁剪合成：支持 ref 模板渲染与 nodePath 全屏视口精准裁剪+文字层还原。 */
+/** 视觉设计稿 <mc-control> 离线渲染与裁剪合成：支持 node 孤立透明渲染、ref 模板渲染与 texture 九宫格渲染。 */
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
+import type { ResourcePackStack } from '@etrnex-studio/jsonui-engine'
 import type {
   EditorDesignMockupControlRef,
   EditorDesignMockupWarning,
   JsonUiSceneLabel
 } from '../../../../shared/dto/studio-editor'
 import { encodeRgbaToPngAsync, encodeSceneRgbaToPngAsync } from '../assets'
-import type { EditorRuntimeContext, EditorSession } from '../sessions'
-import { cropRgbaRect, parseHtmlTagAttrs } from './mockup.assets'
-import { escapeAttr } from './mockup.sanitize'
+import {
+  collectDirtyDocs,
+  computeVisualBounds,
+  type EditorRuntimeContext,
+  type EditorSession
+} from '../sessions'
+import { cropRgbaRect, isInsideAnyOverlayRoot, parseHtmlTagAttrs } from './mockup.assets'
+import {
+  clampDisplayDim,
+  formatLabelColor,
+  formatRenderedControlHtml,
+  formatSpecCacheSuffix,
+  isLabelRasterized,
+  mergeControlCropRect,
+  parseControlTag,
+  renderFallbackLabelOverlays,
+  resolveDisplaySize,
+  type ParsedControlTag
+} from './mockup.controls-layout'
+import { escapeAttr, validatePackRelativePath } from './mockup.sanitize'
+
+export { formatLabelColor }
 
 const MAX_CONTROLS = 24
 const MAX_CACHE_ENTRIES = 64
@@ -21,23 +41,30 @@ type RenderedScenePayload = Awaited<
 interface RenderedControlSnippet {
   readonly dataUrl: string
   readonly labelsHtml: string
+  readonly naturalWidth: number
+  readonly naturalHeight: number
 }
 
 export interface ReplaceControlsEnv {
   readonly ctx: EditorRuntimeContext
   readonly session: EditorSession
+  readonly stack: ResourcePackStack
   readonly mockupWidth: number
   readonly mockupHeight: number
   readonly projectPackRoots: readonly string[]
   readonly devPackPath: string | null
-  readonly nodeSceneCache: Map<string, RenderedScenePayload>
+  readonly packAssets: Set<string>
   readonly controls: EditorDesignMockupControlRef[]
   readonly warnings: EditorDesignMockupWarning[]
 }
 
-function cacheSet(cache: Map<string, string>, key: string, dataUrl: string): void {
+function cacheSet(
+  cache: EditorRuntimeContext['controlRenderCache'],
+  key: string,
+  entry: RenderedControlSnippet
+): void {
   if (cache.has(key)) cache.delete(key)
-  cache.set(key, dataUrl)
+  cache.set(key, entry)
   while (cache.size > MAX_CACHE_ENTRIES) {
     const oldest = cache.keys().next().value
     if (oldest !== undefined) cache.delete(oldest)
@@ -48,242 +75,296 @@ function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 10)
 }
 
-function clampDim(raw: string | undefined, fallback: number): number {
-  const n = Number(raw)
-  if (!Number.isFinite(n)) return fallback
-  return Math.max(16, Math.min(1024, Math.round(n)))
-}
-
-/** 将 SceneLabelDraw 的 0..255 RGBA 颜色数组格式化为 CSS rgba()。 */
-export function formatLabelColor(color: readonly [number, number, number, number]): string {
-  const r = Math.round(Math.max(0, Math.min(255, color[0])))
-  const g = Math.round(Math.max(0, Math.min(255, color[1])))
-  const b = Math.round(Math.max(0, Math.min(255, color[2])))
-  const a = Math.max(0, Math.min(1, color[3] / 255))
-  return `rgba(${r},${g},${b},${a.toFixed(2)})`
-}
-
-function renderLabelOverlays(
-  labels: readonly JsonUiSceneLabel[],
-  origin: readonly [number, number, number, number],
-  target: { readonly width: number; readonly height: number }
+function hashDirtyDocs(
+  docs: readonly { readonly filePath: string; readonly text: string }[]
 ): string {
-  if (labels.length === 0 || origin[2] <= 0 || origin[3] <= 0) return ''
-  const sx = target.width / origin[2]
-  const sy = target.height / origin[3]
-  return labels
-    .slice(0, 12)
-    .map((l) => {
-      const left = Math.round((l.x - origin[0]) * sx)
-      const top = Math.round((l.y - origin[1]) * sy)
-      const w = Math.max(8, Math.round(l.w * sx))
-      const fs = Math.max(8, Math.round(9 * l.fontScale * sy))
-      const shadow = l.shadow ? 'text-shadow:1px 1px 0 rgba(0,0,0,0.65);' : ''
-      const style = `left:${left}px;top:${top}px;width:${w}px;font-size:${fs}px;color:${formatLabelColor(l.color)};text-align:${l.align};${shadow}`
-      return `<span class="nw-mc-ctrl-lbl" style="${style}">${escapeAttr(l.text)}</span>`
-    })
-    .join('')
+  if (docs.length === 0) return ''
+  return hashText(docs.map((d) => `${d.filePath}\0${d.text}`).join('\0'))
 }
 
-function buildRefRenderOpts(
-  env: ReplaceControlsEnv,
-  spec: {
-    readonly ref: string
-    readonly width: number
-    readonly height: number
-    readonly scenario?: string
-  }
-) {
+function unrasterizedLabels(
+  stack: ResourcePackStack,
+  labels: readonly JsonUiSceneLabel[]
+): readonly JsonUiSceneLabel[] {
+  return labels.filter((l) => !isLabelRasterized(stack, l))
+}
+
+function resolveNodeViewport(env: ReplaceControlsEnv): {
+  readonly width: number
+  readonly height: number
+} {
   return {
-    packRoot: env.session.packRoot,
-    projectPackRoots: env.projectPackRoots,
-    devPackPath: env.devPackPath,
-    width: spec.width,
-    height: spec.height,
-    preset: 'desktop' as const,
-    ...(spec.scenario ? { scenario: spec.scenario } : {}),
-    sourceText: JSON.stringify({ namespace: '__mockup_ctrl__', [`__preview@${spec.ref}`]: {} }),
-    filePath: join(env.session.packRoot, 'ui', '__mockup_ctrl__.json'),
-    ref: '__mockup_ctrl__.__preview',
-    dirtyDocs: [{ filePath: env.session.filePath, text: env.session.currentText }]
+    width: env.session.lastViewport?.width ?? Math.max(480, env.mockupWidth),
+    height: env.session.lastViewport?.height ?? Math.max(270, env.mockupHeight)
   }
 }
 
-async function getFullNodeScene(
+async function renderIsolatedNodeScene(
   env: ReplaceControlsEnv,
   nodePath: string,
   scenario: string | undefined
-): Promise<RenderedScenePayload> {
-  const rootSeg = nodePath.split('/').filter(Boolean)[0] ?? ''
-  const sceneKey = `${rootSeg}|${scenario ?? ''}`
-  const existing = env.nodeSceneCache.get(sceneKey)
-  if (existing) return existing
-  const vpW = env.session.lastViewport?.width ?? Math.max(480, env.mockupWidth)
-  const vpH = env.session.lastViewport?.height ?? Math.max(270, env.mockupHeight)
-  const rendered = await env.ctx.deps.worker.renderScene({
+): Promise<{ readonly rendered: RenderedScenePayload; readonly resolvedPath: string } | null> {
+  const vp = resolveNodeViewport(env)
+  const dirtyDocs = collectDirtyDocs(env.ctx, env.session)
+  const base = {
     packRoot: env.session.packRoot,
     projectPackRoots: env.projectPackRoots,
     devPackPath: env.devPackPath,
-    width: vpW,
-    height: vpH,
-    preset: 'desktop',
+    width: vp.width,
+    height: vp.height,
+    preset: 'desktop' as const,
     ...(scenario ? { scenario } : {}),
     sourceText: env.session.currentText,
     filePath: env.session.filePath,
-    ...(rootSeg ? { ref: rootSeg } : {})
+    ...(dirtyDocs.length > 0 ? { dirtyDocs } : {})
+  }
+  const direct = await env.ctx.deps.worker.renderScene({
+    ...base,
+    isolateNodePath: nodePath,
+    includeHeadlessLabels: true
   })
-  env.nodeSceneCache.set(sceneKey, rendered)
-  return rendered
+  if (direct.nodes.length > 0) return { rendered: direct, resolvedPath: nodePath }
+
+  // 支持传入省略根段的后缀路径：先跳过光栅快速定位完整路径，再按完整路径孤立渲染。
+  const probe = await env.ctx.deps.worker.renderScene({ ...base, skipRaster: true })
+  const matched = probe.nodes.find((n) => n.path === nodePath || n.path.endsWith(nodePath))
+  if (!matched) return null
+  const isolated = await env.ctx.deps.worker.renderScene({
+    ...base,
+    isolateNodePath: matched.path,
+    includeHeadlessLabels: true
+  })
+  return isolated.nodes.length > 0 ? { rendered: isolated, resolvedPath: matched.path } : null
 }
 
-async function renderNodeControl(
-  env: ReplaceControlsEnv,
-  spec: {
-    readonly nodePath: string
-    readonly width: number
-    readonly height: number
-    readonly scenario?: string
-  },
-  cacheKey: string
-): Promise<RenderedControlSnippet | null> {
-  const rendered = await getFullNodeScene(env, spec.nodePath, spec.scenario)
-  const node = rendered.nodes.find(
-    (n) => n.path === spec.nodePath || n.path.endsWith(spec.nodePath)
-  )
-  if (!node) return null
-  const matchingLabels = rendered.labels.filter(
-    (l) => l.nodePath === node.path || l.nodePath.startsWith(`${node.path}/`)
-  )
-  const labelsHtml = renderLabelOverlays(matchingLabels, node.rect, spec)
-  const hit = env.ctx.controlRenderCache.get(cacheKey)
-  if (hit) return { dataUrl: hit, labelsHtml }
+async function encodeCroppedNodePng(
+  rendered: RenderedScenePayload,
+  cropRect: readonly [number, number, number, number]
+): Promise<Buffer | null> {
+  const ix0 = Math.max(0, cropRect[0])
+  const iy0 = Math.max(0, cropRect[1])
+  const ix1 = Math.min(rendered.width, cropRect[0] + cropRect[2])
+  const iy1 = Math.min(rendered.height, cropRect[1] + cropRect[3])
+  if (ix1 <= ix0 || iy1 <= iy0) return null
   const cropped = cropRgbaRect(
     rendered.rgba,
     { width: rendered.width, height: rendered.height, scale: rendered.scale },
-    node.rect
+    cropRect
   )
-  const pngBytes = cropped
-    ? await encodeRgbaToPngAsync(cropped.rgba, cropped.width, cropped.height)
-    : await encodeSceneRgbaToPngAsync(rendered.rgba, {
+  return cropped
+    ? encodeRgbaToPngAsync(cropped.rgba, cropped.width, cropped.height)
+    : encodeSceneRgbaToPngAsync(rendered.rgba, {
         width: rendered.width,
         height: rendered.height,
         scale: rendered.scale
       })
-  const dataUrl = `data:image/png;base64,${pngBytes.toString('base64')}`
-  cacheSet(env.ctx.controlRenderCache, cacheKey, dataUrl)
-  return { dataUrl, labelsHtml }
+}
+
+async function renderNodeControl(
+  env: ReplaceControlsEnv,
+  spec: ParsedControlTag,
+  cacheKey: string
+): Promise<RenderedControlSnippet | null> {
+  const hit = env.ctx.controlRenderCache.get(cacheKey)
+  if (hit) return hit
+  const result = await renderIsolatedNodeScene(env, spec.nodePath, spec.scenario)
+  if (!result) return null
+  const { rendered, resolvedPath } = result
+  const node = rendered.nodes.find((n) => n.path === resolvedPath) ?? rendered.nodes[0]
+  if (!node) return null
+  const visualBounds = computeVisualBounds(rendered.nodes, rendered.drawOps ?? [], rendered.labels)
+  const cropRect = mergeControlCropRect(node.rect, visualBounds)
+  if (!cropRect) return null
+  const pngBytes = await encodeCroppedNodePng(rendered, cropRect)
+  if (!pngBytes) return null
+
+  const naturalWidth = Math.max(1, Math.round(cropRect[2]))
+  const naturalHeight = Math.max(1, Math.round(cropRect[3]))
+  const display = resolveDisplaySize(spec, { width: naturalWidth, height: naturalHeight })
+  const fallbackLabels = unrasterizedLabels(env.stack, rendered.labels)
+  const labelsHtml = renderFallbackLabelOverlays(fallbackLabels, cropRect, {
+    width: display.width,
+    height: display.height,
+    fit: spec.fit
+  })
+  const entry: RenderedControlSnippet = {
+    dataUrl: `data:image/png;base64,${pngBytes.toString('base64')}`,
+    labelsHtml,
+    naturalWidth,
+    naturalHeight
+  }
+  cacheSet(env.ctx.controlRenderCache, cacheKey, entry)
+  return entry
 }
 
 async function renderRefControl(
   env: ReplaceControlsEnv,
-  spec: {
-    readonly ref: string
-    readonly width: number
-    readonly height: number
-    readonly scenario?: string
-  },
+  spec: ParsedControlTag,
   cacheKey: string
 ): Promise<RenderedControlSnippet | null> {
-  const rendered = await env.ctx.deps.worker.renderScene(buildRefRenderOpts(env, spec))
-  if (!rendered.nodes[0]?.templateFile) return null
-  const labelsHtml = renderLabelOverlays(
-    rendered.labels,
-    [0, 0, rendered.width, rendered.height],
-    spec
-  )
   const hit = env.ctx.controlRenderCache.get(cacheKey)
-  if (hit) return { dataUrl: hit, labelsHtml }
+  if (hit) return hit
+  const width = spec.width ?? 120
+  const height = spec.height ?? 32
+  const dirtyDocs = [
+    ...collectDirtyDocs(env.ctx, env.session),
+    { filePath: env.session.filePath, text: env.session.currentText }
+  ]
+  const rendered = await env.ctx.deps.worker.renderScene({
+    packRoot: env.session.packRoot,
+    projectPackRoots: env.projectPackRoots,
+    devPackPath: env.devPackPath,
+    width,
+    height,
+    preset: 'desktop',
+    ...(spec.scenario ? { scenario: spec.scenario } : {}),
+    includeHeadlessLabels: true,
+    sourceText: JSON.stringify({ namespace: '__mockup_ctrl__', [`__preview@${spec.ref}`]: {} }),
+    filePath: join(env.session.packRoot, 'ui', '__mockup_ctrl__.json'),
+    ref: '__mockup_ctrl__.__preview',
+    dirtyDocs
+  })
+  if (!rendered.nodes[0]?.templateFile) return null
   const pngBytes = await encodeSceneRgbaToPngAsync(rendered.rgba, {
     width: rendered.width,
     height: rendered.height,
     scale: rendered.scale
   })
-  const dataUrl = `data:image/png;base64,${pngBytes.toString('base64')}`
-  cacheSet(env.ctx.controlRenderCache, cacheKey, dataUrl)
-  return { dataUrl, labelsHtml }
+  const fallbackLabels = unrasterizedLabels(env.stack, rendered.labels)
+  const labelsHtml = renderFallbackLabelOverlays(
+    fallbackLabels,
+    [0, 0, rendered.width, rendered.height],
+    { width, height, fit: spec.fit }
+  )
+  const entry: RenderedControlSnippet = {
+    dataUrl: `data:image/png;base64,${pngBytes.toString('base64')}`,
+    labelsHtml,
+    naturalWidth: rendered.width,
+    naturalHeight: rendered.height
+  }
+  cacheSet(env.ctx.controlRenderCache, cacheKey, entry)
+  return entry
 }
 
-function buildControlCacheKey(
+async function renderTextureControl(
   env: ReplaceControlsEnv,
-  spec: {
-    readonly target: string
-    readonly isNode: boolean
-    readonly width: number
-    readonly height: number
-    readonly scenario?: string
+  spec: ParsedControlTag,
+  cacheKey: string
+): Promise<RenderedControlSnippet | null> {
+  const raw = spec.texture.replace(/^pack:\/\//i, '')
+  const rel = validatePackRelativePath(raw)
+  if (!rel) {
+    env.warnings.push({ code: 'blocked_external_url', detail: spec.texture })
+    return null
   }
-): string {
-  const vpW = env.session.lastViewport?.width ?? env.mockupWidth
-  const vpH = env.session.lastViewport?.height ?? env.mockupHeight
-  const vpKey = spec.isNode ? `${vpW}x${vpH}` : `${spec.width}x${spec.height}`
-  return `${env.session.packRoot}|${spec.target}|${vpKey}|${spec.width}x${spec.height}|${spec.scenario ?? ''}|${hashText(env.session.currentText)}`
+  const filePath = env.stack.resolveTextureFile(rel)
+  if (!filePath || !(await isInsideAnyOverlayRoot(env.stack.overlayRoots, filePath))) {
+    return null
+  }
+  env.packAssets.add(`pack://${rel}`)
+  const hit = env.ctx.controlRenderCache.get(cacheKey)
+  if (hit) return hit
+
+  const displayW = spec.width ?? 64
+  const displayH = spec.height ?? 32
+  const logicalW = clampDisplayDim(displayW / spec.scale)
+  const logicalH = clampDisplayDim(displayH / spec.scale)
+  const rendered = await env.ctx.deps.worker.renderScene({
+    packRoot: env.session.packRoot,
+    projectPackRoots: env.projectPackRoots,
+    devPackPath: env.devPackPath,
+    width: logicalW,
+    height: logicalH,
+    preset: 'desktop',
+    sourceText: JSON.stringify({
+      namespace: '__mockup_tex__',
+      __preview: {
+        type: 'image',
+        texture: rel,
+        size: [logicalW, logicalH],
+        ...(spec.tiled ? { tiled: true } : {}),
+        ...(spec.tint ? { color: spec.tint } : {}),
+        ...(spec.nineslice !== undefined ? { nineslice_size: spec.nineslice } : {})
+      }
+    }),
+    filePath: join(env.session.packRoot, 'ui', '__mockup_tex__.json'),
+    ref: '__mockup_tex__.__preview'
+  })
+  const pngBytes = await encodeSceneRgbaToPngAsync(rendered.rgba, {
+    width: rendered.width,
+    height: rendered.height,
+    scale: rendered.scale
+  })
+  const entry: RenderedControlSnippet = {
+    dataUrl: `data:image/png;base64,${pngBytes.toString('base64')}`,
+    labelsHtml: '',
+    naturalWidth: logicalW,
+    naturalHeight: logicalH
+  }
+  cacheSet(env.ctx.controlRenderCache, cacheKey, entry)
+  return entry
+}
+
+function buildControlCacheKey(env: ReplaceControlsEnv, spec: ParsedControlTag): string {
+  const mode = spec.nodePath ? 'node' : spec.ref ? 'ref' : 'tex'
+  const target = spec.nodePath || spec.ref || spec.texture
+  const vp = resolveNodeViewport(env)
+  const vpKey =
+    mode === 'node' ? `${vp.width}x${vp.height}` : `${spec.width ?? ''}x${spec.height ?? ''}`
+  const dirtyHash = mode === 'tex' ? '' : hashDirtyDocs(collectDirtyDocs(env.ctx, env.session))
+  const textHash = mode === 'tex' ? '' : hashText(env.session.currentText)
+  return `${env.session.packRoot}|${env.devPackPath ?? ''}|${mode}|${target}|${vpKey}|${formatSpecCacheSuffix(spec)}|${textHash}|${dirtyHash}`
 }
 
 async function resolveControlSnippet(
   env: ReplaceControlsEnv,
-  spec: {
-    readonly ref: string
-    readonly nodePath: string
-    readonly width: number
-    readonly height: number
-    readonly scenario?: string
-  }
+  spec: ParsedControlTag
 ): Promise<RenderedControlSnippet | null> {
-  if (!spec.nodePath && !spec.ref) return null
-  const cacheKey = buildControlCacheKey(env, {
-    target: spec.ref || spec.nodePath,
-    isNode: Boolean(spec.nodePath),
-    width: spec.width,
-    height: spec.height,
-    scenario: spec.scenario
-  })
+  if (!spec.nodePath && !spec.ref && !spec.texture) return null
+  const cacheKey = buildControlCacheKey(env, spec)
   try {
     if (spec.nodePath) return await renderNodeControl(env, spec, cacheKey)
-    return await renderRefControl(env, spec, cacheKey)
+    if (spec.ref) return await renderRefControl(env, spec, cacheKey)
+    return await renderTextureControl(env, spec, cacheKey)
   } catch {
     // 控件离线渲染失败时按缺失降级展示
     return null
   }
 }
 
-function formatRenderedControlHtml(
-  rendered: RenderedControlSnippet,
-  meta: {
-    readonly label: string
-    readonly width: number
-    readonly height: number
-    readonly attrs: Record<string, string>
-  }
-): string {
-  const userClass = meta.attrs['class'] ?? ''
-  const userStyle = meta.attrs['style'] ?? ''
-  if (rendered.labelsHtml) {
-    const wrapStyle = `width:${meta.width}px;height:${meta.height}px;${userStyle ? `${userStyle};` : ''}`
-    return `<span class="nw-mc-ctrl-wrap ${escapeAttr(userClass)}" data-mc-ref="${escapeAttr(meta.label)}" style="${escapeAttr(wrapStyle)}"><img src="${rendered.dataUrl}" width="${meta.width}" height="${meta.height}" />${rendered.labelsHtml}</span>`
-  }
-  const cls = userClass ? `nw-mc-ctrl ${userClass}` : 'nw-mc-ctrl'
-  const extraStyle = userStyle ? ` style="${escapeAttr(userStyle)}"` : ''
-  return `<img class="${escapeAttr(cls)}" src="${rendered.dataUrl}" width="${meta.width}" height="${meta.height}" data-mc-ref="${escapeAttr(meta.label)}"${extraStyle} />`
-}
-
 async function renderSingleControlTag(
   attrs: Record<string, string>,
   env: ReplaceControlsEnv
 ): Promise<string> {
-  const ref = (attrs['ref'] ?? '').trim()
-  const nodePath = (attrs['node'] ?? '').trim()
-  const label = ref || nodePath || '(empty)'
-  const width = clampDim(attrs['width'], 120)
-  const height = clampDim(attrs['height'], 32)
-  const scenario = attrs['scenario']?.trim() || undefined
-  const rendered = await resolveControlSnippet(env, { ref, nodePath, width, height, scenario })
+  const spec = parseControlTag(attrs)
+  const label = spec.ref || spec.nodePath || spec.texture || '(empty)'
+  const rendered = await resolveControlSnippet(env, spec)
   if (!rendered) {
-    env.controls.push({ ref: label, width, height, ok: false })
+    const fallbackW = spec.width ?? 120
+    const fallbackH = spec.height ?? 32
+    env.controls.push({ ref: label, width: fallbackW, height: fallbackH, ok: false })
     env.warnings.push({ code: 'missing_control_ref', detail: label })
-    return `<div class="nw-mc-ctrl-missing" data-mc-ref="${escapeAttr(label)}" style="width:${width}px;height:${height}px;">missing: ${escapeAttr(label)}</div>`
+    return `<div class="nw-mc-ctrl-missing" data-mc-ref="${escapeAttr(label)}" style="width:${fallbackW}px;height:${fallbackH}px;">missing: ${escapeAttr(label)}</div>`
   }
-  env.controls.push({ ref: label, width, height, ok: true })
-  return formatRenderedControlHtml(rendered, { label, width, height, attrs })
+  const display = resolveDisplaySize(spec, {
+    width: rendered.naturalWidth,
+    height: rendered.naturalHeight
+  })
+  env.controls.push({
+    ref: label,
+    width: display.width,
+    height: display.height,
+    naturalWidth: rendered.naturalWidth,
+    naturalHeight: rendered.naturalHeight,
+    ok: true
+  })
+  return formatRenderedControlHtml(rendered, {
+    label,
+    width: display.width,
+    height: display.height,
+    fit: spec.fit,
+    attrs
+  })
 }
 
 export async function replaceMcControls(rawHtml: string, env: ReplaceControlsEnv): Promise<string> {
@@ -297,9 +378,10 @@ export async function replaceMcControls(rawHtml: string, env: ReplaceControlsEnv
     lastIndex = re.lastIndex
     const attrs = parseHtmlTagAttrs(m[1] ?? '')
     if (++count > MAX_CONTROLS) {
-      const label = (attrs['ref'] ?? attrs['node'] ?? '').trim() || '(empty)'
-      const w = clampDim(attrs['width'], 120)
-      const h = clampDim(attrs['height'], 32)
+      const label = (attrs['ref'] ?? attrs['node'] ?? attrs['texture'] ?? '').trim() || '(empty)'
+      const parsed = parseControlTag(attrs)
+      const w = parsed.width ?? 120
+      const h = parsed.height ?? 32
       env.warnings.push({ code: 'quota_exceeded', detail: `mc-control limit (${MAX_CONTROLS})` })
       out += `<div class="nw-mc-ctrl-missing" style="width:${w}px;height:${h}px;">quota: ${escapeAttr(label)}</div>`
       continue

@@ -33,7 +33,7 @@ function drawOpRect(
   return op.dst[2] > 0 && op.dst[3] > 0 ? op.dst : null
 }
 
-function computeVisualBounds(
+export function computeVisualBounds(
   nodes: readonly JsonUiSceneNode[],
   drawOps: readonly JsonUiSceneDrawOp[],
   labels: readonly JsonUiSceneLabel[]

@@ -35,7 +35,7 @@ const GROUP_SECTIONS: Record<McpToolGroup, string> = {
   2. 尽量复用原画面已有的通用控件与绑定路径（如标题栏、关闭按钮、物品栏、槽位、弹窗底板等），保留既有节点名与脚本绑定，避免无故推倒重来。
 - 流程 A（视觉改版 / 风格探索 / 新界面方案设计，参考 OpenDesign 审图自迭代闭环）：
   1. **原骨架诊断**：完成上述逐层 studio_ui_inspect 后，先调用 studio_ui_screenshot(tabId) 看清现状，再调用 studio_ui_design_assets(tabId) 查清 ResourcePackStack 内真实可用的 pack://textures/... 与可复用控件 ref（严禁凭空编造贴图路径或引用外链 CDN）；
-  2. **基于原骨架出稿**：调用 studio_ui_design_preview 输出 1~2 版零脚本 HTML/CSS/SVG 视觉概念预览稿（不同 variantId 如 v1/v2 并列对比）。必须以原界面面板尺寸与功能骨架为基底重排改造，优先用 <mc-control node="/path/..." width="..." height="..." />（全屏精准裁剪并保留原文字层）或 <mc-control ref="ns.ctrl" width="..." height="..." /> 复用已有控件，搭配 pack://textures/... 与清晰排版；
+  2. **基于原骨架出稿**：调用 studio_ui_design_preview 输出 1~2 版零脚本 HTML/CSS/SVG 视觉概念预览稿（不同 variantId 如 v1/v2 并列对比）。必须以原界面面板尺寸与功能骨架为基底重排改造，优先用 <mc-control node="/path/..." [scale="2" | width="..." height="..."] />（孤立透明背景并原生光栅 MC 字体）、<mc-control ref="ns.ctrl" width="..." height="..." /> 复用已有控件，带 .json 九宫格的面板/标题条贴图用 <mc-control texture="pack://textures/..." width="..." height="..." scale="2" /> 渲染而非 CSS 硬拉；
   3. **视觉自审与自迭代（强制）**：studio_ui_design_preview 会直接返回该预览稿的真实离屏渲染截图！Agent 必须亲自检视回传截图，核对 4 项：控件与贴图是否拉伸/错位/黑边、网格槽位是否完整不裁切、文字与底色对比度是否清晰不重叠、整体比例是否忠于原 UI 骨架。若存在任何视觉瑕疵，立刻用相同 variantId 覆盖修正并再次审图（1~2 轮自迭代）直到画面无瑕再交付用户；
   4. **选型后再落地**：视觉探索阶段先交付自检通过的预览稿等用户选型，未经用户明确要求不要抢跑写入 JSON UI 草稿；用户确认方向后，再按定稿方案用 studio_ui_batch(target="draft") 落地并调用 studio_ui_screenshot(target="draft") 自行视觉验收，确保无截断、错位或诊断报错后再交付对比。
 - 流程 B（定点调整 / 诊断修复 / 局部布局微调）：

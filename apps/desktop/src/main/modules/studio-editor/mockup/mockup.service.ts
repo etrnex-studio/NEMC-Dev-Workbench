@@ -12,7 +12,11 @@ import type {
 } from '../../../../shared/dto/studio-editor'
 import { isRealPathInsideDir } from '../assets'
 import type { EditorRuntimeContext, EditorSession } from '../sessions'
-import { buildPackStackForSession, MOCKUP_IMAGE_MIME_BY_EXT } from './mockup.assets'
+import {
+  buildPackStackForSession,
+  isInsideAnyOverlayRoot,
+  MOCKUP_IMAGE_MIME_BY_EXT
+} from './mockup.assets'
 import { replaceMcControls } from './mockup.controls'
 import {
   sanitizeMockupCss,
@@ -51,16 +55,6 @@ async function findImageInRoot(
     }
   }
   return null
-}
-
-async function isInsideAnyOverlayRoot(
-  roots: readonly string[],
-  filePath: string
-): Promise<boolean> {
-  for (const root of roots) {
-    if (await isRealPathInsideDir(root, filePath)) return true
-  }
-  return false
 }
 
 async function resolveImageInStack(
@@ -144,6 +138,41 @@ function emitMockupChanged(
   })
 }
 
+function buildMockupRecord(
+  session: EditorSession,
+  input: MockupUpsertInput,
+  compiled: {
+    readonly width: number
+    readonly height: number
+    readonly compiledHtml: string
+    readonly previewPngBase64: string | undefined
+    readonly controls: readonly EditorDesignMockupControlRef[]
+    readonly packAssets: ReadonlySet<string>
+    readonly warnings: readonly EditorDesignMockupWarning[]
+  }
+): EditorDesignMockup {
+  const now = Date.now()
+  return {
+    id: `mk_${randomBytes(4).toString('hex')}`,
+    tabId: session.tabId,
+    variantId: input.variantId?.trim() || 'v1',
+    title: input.title.trim(),
+    width: compiled.width,
+    height: compiled.height,
+    notes: input.notes?.trim() ?? '',
+    controlCount: compiled.controls.length,
+    packAssetCount: compiled.packAssets.size,
+    warningCount: compiled.warnings.length,
+    createdAt: now,
+    updatedAt: now,
+    compiledHtml: compiled.compiledHtml,
+    ...(compiled.previewPngBase64 ? { previewPngBase64: compiled.previewPngBase64 } : {}),
+    controls: compiled.controls,
+    packAssets: [...compiled.packAssets],
+    warnings: compiled.warnings
+  }
+}
+
 export async function upsertMockupOp(
   ctx: EditorRuntimeContext,
   session: EditorSession,
@@ -159,11 +188,12 @@ export async function upsertMockupOp(
   const withControls = await replaceMcControls(input.html, {
     ctx,
     session,
+    stack,
     mockupWidth: width,
     mockupHeight: height,
     projectPackRoots,
     devPackPath,
-    nodeSceneCache: new Map(),
+    packAssets,
     controls,
     warnings
   })
@@ -180,26 +210,16 @@ export async function upsertMockupOp(
     (await ctx.deps
       .captureHtmlPreview?.({ html: compiledHtml, width, height })
       .catch(() => null)) ?? undefined
-  const now = Date.now()
-  const saved = ctx.sessions.upsertMockup(session.tabId, {
-    id: `mk_${randomBytes(4).toString('hex')}`,
-    tabId: session.tabId,
-    variantId: input.variantId?.trim() || 'v1',
-    title: input.title.trim(),
+  const record = buildMockupRecord(session, input, {
     width,
     height,
-    notes: input.notes?.trim() ?? '',
-    controlCount: controls.length,
-    packAssetCount: packAssets.size,
-    warningCount: warnings.length,
-    createdAt: now,
-    updatedAt: now,
     compiledHtml,
-    ...(previewPngBase64 ? { previewPngBase64 } : {}),
+    previewPngBase64,
     controls,
-    packAssets: [...packAssets],
+    packAssets,
     warnings
   })
+  const saved = ctx.sessions.upsertMockup(session.tabId, record)
   if (!saved) return fail('invalid', '编辑会话不存在', { code: 'editor_tab_not_found' })
   emitMockupChanged(ctx, session.tabId, saved.id)
   return ok(saved)

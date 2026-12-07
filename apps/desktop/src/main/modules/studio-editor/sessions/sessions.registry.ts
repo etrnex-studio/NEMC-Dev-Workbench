@@ -38,6 +38,13 @@ interface EditorDraftState {
   selectedPath: string | null
 }
 
+export interface CachedControlRender {
+  readonly dataUrl: string
+  readonly labelsHtml: string
+  readonly naturalWidth: number
+  readonly naturalHeight: number
+}
+
 export interface EditorSession {
   readonly tabId: string
   readonly pathKey: string

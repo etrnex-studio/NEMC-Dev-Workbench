@@ -30,12 +30,14 @@ class FakeWebContents extends EventEmitter {
 class FakeWindow {
   readonly webContents = new FakeWebContents()
   private destroyed = false
+  loadedUrl = ''
   constructor(readonly opts: Record<string, unknown>) {
     activeWindows += 1
     maxActiveWindows = Math.max(maxActiveWindows, activeWindows)
     createdWindows.push(this)
   }
-  loadURL(_url: string): Promise<void> {
+  loadURL(url: string): Promise<void> {
+    this.loadedUrl = url
     return loadBehavior()
   }
   isDestroyed(): boolean {
@@ -126,6 +128,7 @@ describe('createHtmlPreviewCapturer', () => {
     expect(permissionCheckHandler?.()).toBe(false)
 
     const win = createdWindows[0]
+    expect(win?.loadedUrl.startsWith('data:text/html;charset=utf-8,')).toBe(true)
     expect(win?.webContents.windowOpenHandler?.()).toEqual({ action: 'deny' })
     const navEvt = { preventDefault: vi.fn() }
     win?.webContents.emit('will-navigate', navEvt)
@@ -163,5 +166,8 @@ describe('createHtmlPreviewCapturer', () => {
     appReady = true
     expect(await capture({ html: 'x'.repeat(2_000_001), width: 200, height: 200 })).toBeNull()
     expect(createdWindows).toHaveLength(0)
+    // URI 编码后超过 2MB data URL 上限时提前返回 null 并销毁窗口
+    expect(await capture({ html: '<'.repeat(700_000), width: 200, height: 200 })).toBeNull()
+    expect(createdWindows[0]?.isDestroyed()).toBe(true)
   })
 })

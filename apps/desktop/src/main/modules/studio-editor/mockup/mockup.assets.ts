@@ -4,7 +4,7 @@ import { extname, join, relative } from 'node:path'
 import { createResourcePackStack, parseJsonc } from '@etrnex-studio/jsonui-engine'
 import { ok, type Result } from '@workbench/shared'
 import type { EditorDesignAssetsResult } from '../../../../shared/dto/studio-editor'
-import { resolveRgbaDimensions } from '../assets'
+import { isRealPathInsideDir, resolveRgbaDimensions } from '../assets'
 import {
   getCachedDevPackPath,
   getCachedProjectAssets,
@@ -134,6 +134,16 @@ export function parseHtmlTagAttrs(attrText: string): Record<string, string> {
   return attrs
 }
 
+export async function isInsideAnyOverlayRoot(
+  roots: readonly string[],
+  filePath: string
+): Promise<boolean> {
+  for (const root of roots) {
+    if (await isRealPathInsideDir(root, filePath)) return true
+  }
+  return false
+}
+
 export function cropRgbaRect(
   rgba: Uint8Array,
   frame: { readonly width: number; readonly height: number; readonly scale: number },
@@ -155,6 +165,25 @@ export function cropRgbaRect(
   return { rgba: out, width: w, height: h }
 }
 
+async function scanUiSubdirsOfRoot(root: string, state: AssetScanState): Promise<void> {
+  const texDir = join(root, 'textures')
+  await scanTexturesUnder({ root, dir: join(texDir, 'ui') }, state)
+  if (state.out.size >= state.limit) return
+  let entries
+  try {
+    entries = await readdir(texDir, { withFileTypes: true })
+  } catch {
+    // 贴图根目录不存在或不可访问时跳过
+    return
+  }
+  for (const entry of entries) {
+    if (state.out.size >= state.limit) return
+    if (entry.isDirectory() && entry.name.toLowerCase() !== 'ui') {
+      await scanTexturesUnder({ root, dir: join(texDir, entry.name, 'ui') }, state)
+    }
+  }
+}
+
 export async function listDesignAssetsOp(
   ctx: EditorRuntimeContext,
   session: EditorSession,
@@ -173,11 +202,11 @@ export async function listDesignAssetsOp(
 
   if (kind === 'all' || kind === 'textures') {
     const texState: AssetScanState = { query, limit, out: textures }
+    // 按叠层优先级逐包扫描，每包优先枚举 textures/ui 与 textures/*/ui，避免基座包淹没项目自身贴图。
     for (const root of stack.overlayRoots) {
-      await scanTexturesUnder({ root, dir: join(root, 'textures', 'ui') }, texState)
-    }
-    if (textures.size < limit) {
-      for (const root of stack.overlayRoots) {
+      if (textures.size >= limit) break
+      await scanUiSubdirsOfRoot(root, texState)
+      if (textures.size < limit) {
         await scanTexturesUnder({ root, dir: join(root, 'textures') }, texState)
       }
     }

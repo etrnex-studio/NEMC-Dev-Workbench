@@ -23,7 +23,7 @@ import {
 } from '../assets'
 import type { StudioEditorDeps } from '../studio-editor.ports'
 import type { WindowRecord, WindowRegistry } from '../windows/windows.registry'
-import type { EditorSession, SessionRegistry } from './sessions.registry'
+import type { CachedControlRender, EditorSession, SessionRegistry } from './sessions.registry'
 
 export type RenderQuery = JsonUiRenderQuery
 
@@ -40,7 +40,7 @@ export interface EditorRuntimeContext {
   readonly sessions: SessionRegistry
   readonly unwatchByProject: Map<string, () => void>
   readonly assetsCache: Map<string, CachedProjectAssets>
-  readonly controlRenderCache: Map<string, string>
+  readonly controlRenderCache: Map<string, CachedControlRender>
   devPackPathCache?: { readonly value: string | null; readonly at: number }
 }
 
