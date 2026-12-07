@@ -7,11 +7,22 @@ import {
   readString,
   type Raw
 } from '../../mapping/read'
-import type { EditorDetail, EditorDiscount, EditorLobby, EditorResource } from './editor.types'
+import type {
+  BodyTypeId,
+  EditorDetail,
+  EditorDiscount,
+  EditorLobby,
+  EditorResource
+} from './editor.types'
 
 const nullableNumber = (value: unknown): number | null => {
   const n = readNumber(value, Number.NaN)
   return Number.isNaN(n) || value === '' ? null : n
+}
+
+const nullableBodyType = (value: unknown): BodyTypeId | null => {
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  return typeof value === 'string' && value !== '' ? value : null
 }
 
 /** 平台时间字段的格式不确定（docs/internal/platform/features/components.md §9），只做 Date 解析。 */
@@ -70,6 +81,7 @@ function category(d: Raw) {
     priType: nullableNumber(d['pri_type']),
     subType: nullableNumber(d['sub_type']),
     modSecondType: nullableNumber(d['mod_second_type']) || null,
+    bodyType: nullableBodyType(d['body_type']),
     priEffect: nullableNumber(d['pri_effect_type']),
     subEffect: nullableNumber(d['sub_effect_type']),
     labels: asArray(d['label_type_list']).map((v) => readNumber(v)),

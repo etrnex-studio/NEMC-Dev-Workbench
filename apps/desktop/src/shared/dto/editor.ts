@@ -1,5 +1,6 @@
 /** 手机版组件新建与编辑的视图类型；平台 HTML 已在主进程转成纯文本或段落块。 */
 import type {
+  BodyTypeId,
   EditorConsts,
   EditorDetail,
   EditorDiscount,
@@ -10,6 +11,7 @@ import type {
 } from '@workbench/nemc-api'
 
 export type {
+  BodyTypeId,
   ChannelSlot,
   EditorDiscount,
   EditorUser,
@@ -176,6 +178,7 @@ export interface EditorFormInput {
   readonly ea: boolean | null
   readonly mountCall: boolean | null
   readonly modVersion: string | null
+  readonly bodyType: BodyTypeId | null
   readonly lobby: LobbyFormInput | null
   readonly resources: readonly ResourceRef[]
   /** 键为槽位 ID。 */

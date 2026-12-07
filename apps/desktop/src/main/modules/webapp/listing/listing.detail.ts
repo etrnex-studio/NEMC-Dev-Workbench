@@ -12,7 +12,8 @@ const EMPTY_CONSTS: ListingConsts = {
   labels: {},
   slots: [],
   rarities: {},
-  lobbyTags: {}
+  lobbyTags: {},
+  bodyTypes: {}
 }
 
 // 名称表里找不到时显示原始编号，避免整行空白
@@ -26,7 +27,10 @@ function names(detail: ListingDetail, consts: ListingConsts): ListingDetailView[
     secondType: nameIn(consts.secondTypes, detail.secondType),
     labels: detail.labels.map((id) => nameIn(consts.labels, id)),
     rarity: nameIn(consts.rarities, detail.rarity),
-    lobbyTags: detail.lobbyTags.map((id) => nameIn(consts.lobbyTags, id))
+    lobbyTags: detail.lobbyTags.map((id) => nameIn(consts.lobbyTags, id)),
+    bodyType: detail.bodyType
+      ? (consts.bodyTypes[detail.subType]?.[detail.bodyType] ?? detail.bodyType)
+      : ''
   }
 }
 

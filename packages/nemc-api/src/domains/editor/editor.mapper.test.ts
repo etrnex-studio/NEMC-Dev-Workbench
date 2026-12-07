@@ -111,7 +111,7 @@ describe('mc_consts 与运营配置', () => {
     ])
   })
 
-  it('图片包的宽高限制与联机大厅标记', () => {
+  it('图片包的宽高限制、体型选项与联机大厅标记', () => {
     const consts = toEditorConsts({
       sub_type: {
         pe: {
@@ -120,7 +120,12 @@ describe('mc_consts 与运营配置', () => {
               id: 41,
               eqsize: [{ width: 64, height: 64 }, { width: '128', height: 128 }, { width: 0 }],
               ltsize: { width: 512, height: 512 },
-              gtsize: { width: 16 }
+              gtsize: { width: 16 },
+              body_type: [
+                { id: 'normal', title: '标准' },
+                { id: 1, title: '纤细' },
+                { id: '', title: '忽略空项' }
+              ]
             }
           ],
           '6': [{ id: 61, lobby: true }]
@@ -134,7 +139,11 @@ describe('mc_consts 与运营配置', () => {
       ],
       ltSize: { width: 512, height: 512 },
       // 网页端宽、高都有值才检查
-      gtSize: null
+      gtSize: null,
+      bodyTypes: [
+        { id: 'normal', title: '标准' },
+        { id: 1, title: '纤细' }
+      ]
     })
     expect(consts.subTypes['6']?.[0]?.lobby).toBe(true)
   })
@@ -193,6 +202,9 @@ describe('详情', () => {
     expect(detail.onlineTime).not.toBeNull()
     expect(detail.lobbySync).toBe(false)
     expect(toEditorDetail({ is_sync: true }, '42').lobbySync).toBe(true)
+    expect(toEditorDetail({ body_type: 'slim' }, '42').bodyType).toBe('slim')
+    expect(toEditorDetail({ body_type: 0 }, '42').bodyType).toBe(0)
+    expect(toEditorDetail({ body_type: '' }, '42').bodyType).toBeNull()
   })
 })
 
@@ -232,6 +244,7 @@ const input = (patch: Partial<EditorSaveInput> = {}): EditorSaveInput => ({
   mountCall: null,
   lobby: null,
   modVersion: '1.22',
+  bodyType: null,
   resources: [],
   channels: {},
   banner: { kind: 'keep' },
@@ -542,5 +555,18 @@ describe('保存请求体', () => {
       achievement_enabled: 1,
       achievement_configs: [{ res_id: 'a1' }]
     })
+  })
+
+  it('皮肤体型：有值时原样保留字符串或整数，隐藏（null）时显式清空旧值', () => {
+    const strBody = toSaveBody(input({ priType: 4, subType: 41, bodyType: 'slim' }), null, {})
+    expect(strBody['body_type']).toBe('slim')
+    const numBody = toSaveBody(input({ priType: 4, subType: 41, bodyType: 0 }), null, {})
+    expect(numBody['body_type']).toBe(0)
+    const cleared = toSaveBody(
+      input({ priType: 2, subType: 21, bodyType: null }),
+      { ...base, body_type: 'slim' },
+      {}
+    )
+    expect(cleared['body_type']).toBe('')
   })
 })

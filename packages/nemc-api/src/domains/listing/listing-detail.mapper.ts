@@ -152,6 +152,18 @@ const titleTable = (value: unknown): Record<number, string> =>
 const groupedTable = (value: unknown): Record<number, string> =>
   Object.assign({}, ...Object.values(asRecord(value)).map(titleTable)) as Record<number, string>
 
+/** 按次类别提取皮肤等体型 ID 到标题的映射。 */
+function bodyTypeTable(value: unknown): Record<number, Record<string, string>> {
+  const subs = Object.values(asRecord(value)).flatMap(records)
+  const entries = subs.flatMap((sub) => {
+    const items = records(sub['body_type'])
+      .map((b) => [readString(b['id']), readString(b['title'])] as const)
+      .filter(([id]) => id !== '')
+    return items.length ? [[readNumber(sub['id']), Object.fromEntries(items)] as const] : []
+  })
+  return Object.fromEntries(entries)
+}
+
 export function toConsts(data: unknown): ListingConsts {
   const d = asRecord(data)
   return {
@@ -169,6 +181,7 @@ export function toConsts(data: unknown): ListingConsts {
     rarities: Object.fromEntries(
       records(d['item_rarities']).map((r) => [readNumber(r['rarity']), readString(r['title'])])
     ),
-    lobbyTags: titleTable(d['lobby_tags'])
+    lobbyTags: titleTable(d['lobby_tags']),
+    bodyTypes: bodyTypeTable(asRecord(d['sub_type'])['pe'])
   }
 }

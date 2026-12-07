@@ -1,11 +1,11 @@
 <script setup lang="ts">
-/** 资源扩展项：畅玩计划、联机大厅专属项、先行版、坐骑召唤、modAPI 版本（与网页端的顺序相同）。 */
+/** 资源扩展项：畅玩计划、联机大厅专属项、先行版、坐骑召唤、modAPI 版本、皮肤体型（与网页端的顺序相同）。 */
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NFormItem, NSelect } from 'naive-ui'
+import { NButton, NFormItem, NRadio, NRadioGroup, NSelect } from 'naive-ui'
 import { formatDate } from '../../../../../lib/date-format'
 import { useEditorState } from '../../composables/use-editor-state'
-import { modVersionOptions } from '../../model/options'
+import { bodyTypeOptions, modVersionOptions } from '../../model/options'
 import { switchPriceType } from '../../model/price'
 import FieldNote from '../shell/FieldNote.vue'
 import YesNo from '../shell/YesNo.vue'
@@ -52,6 +52,7 @@ function setPlan(value: boolean): void {
 }
 
 const versions = computed(() => modVersionOptions(env))
+const bodyTypes = computed(() => bodyTypeOptions(form, env))
 const releaseNotice = computed(() => {
   const v = env.ctx.modVersion
   const pending = v.releaseAt !== null && env.now < v.releaseAt
@@ -109,6 +110,18 @@ const releaseNotice = computed(() => {
       <FieldNote :text="releaseNotice" tone="error" />
     </div>
   </NFormItem>
+  <NFormItem
+    v-if="vis.bodyType"
+    :label="t('editor.resource.bodyType')"
+    required
+    v-bind="fieldProps('bodyType')"
+  >
+    <NRadioGroup v-model:value="form.bodyType" class="body-type-group">
+      <NRadio v-for="o in bodyTypes" :key="String(o.value)" :value="o.value">
+        {{ o.label }}
+      </NRadio>
+    </NRadioGroup>
+  </NFormItem>
   <AgreementDialog
     :show="agreement"
     :individual="env.ctx.user.individual"
@@ -126,5 +139,13 @@ const releaseNotice = computed(() => {
 .note {
   font-size: var(--nw-fs-xs);
   color: var(--nw-text-2);
+}
+
+.body-type-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nw-sp-2) var(--nw-sp-4);
+  align-items: center;
+  max-width: 100%;
 }
 </style>

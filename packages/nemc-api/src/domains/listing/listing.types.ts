@@ -316,4 +316,6 @@ export interface ListingConsts {
   readonly slots: readonly { readonly id: number; readonly title: string }[]
   readonly rarities: Readonly<Record<number, string>>
   readonly lobbyTags: Readonly<Record<number, string>>
+  /** 键为次类别 ID，值为体型 ID（转字符串）到标题的映射。 */
+  readonly bodyTypes: Readonly<Record<number, Readonly<Record<string, string>>>>
 }

@@ -170,7 +170,8 @@ function category(input: EditorSaveInput): Body {
     })),
     ...when(input.ea, (v) => ({ is_ea: v ? 1 : 0 })),
     ...when(input.mountCall, (v) => ({ mount_call_enabled: v })),
-    ...when(input.modVersion, (v) => ({ mod_version: v }))
+    ...when(input.modVersion, (v) => ({ mod_version: v })),
+    body_type: input.bodyType ?? ''
   }
 }
 

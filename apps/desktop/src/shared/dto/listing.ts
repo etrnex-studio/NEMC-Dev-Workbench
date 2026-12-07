@@ -135,6 +135,7 @@ export type ListingDetailView = Omit<
     readonly labels: readonly string[]
     readonly rarity: string
     readonly lobbyTags: readonly string[]
+    readonly bodyType: string
   }
   /** 当前档位的序号（从 1 开始）与价格；没有档位时为 null。 */
   readonly rank: { readonly index: number; readonly price: number } | null

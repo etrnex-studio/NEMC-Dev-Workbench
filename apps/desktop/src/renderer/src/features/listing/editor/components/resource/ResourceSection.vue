@@ -53,6 +53,7 @@ function setPriType(pri: number): void {
     priType: pri,
     subType: null,
     modSecondType: null,
+    bodyType: null,
     labels: [],
     priEffect: null,
     subEffect: null,
@@ -71,7 +72,7 @@ function setPriType(pri: number): void {
 
 function setSubType(sub: number): void {
   const before = formPackageRule(form, env)
-  Object.assign(form, { subType: sub, priEffect: null, subEffect: null })
+  Object.assign(form, { subType: sub, bodyType: null, priEffect: null, subEffect: null })
   dropStaleImagePack(form, env, before)
 }
 

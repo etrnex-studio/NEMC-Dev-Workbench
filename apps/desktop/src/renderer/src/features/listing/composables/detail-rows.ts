@@ -167,7 +167,7 @@ export function resourceRows(t: T, d: ListingDetailView): DetailRow[] {
       : []),
     ...(d.trialDuration > 0 ? [row('trial', formatDuration(t, d.trialDuration))] : []),
     ...(d.modVersion ? [row('modApi', d.modVersion)] : []),
-    ...(d.bodyType ? [row('bodyType', d.bodyType)] : []),
+    ...(d.bodyType ? [row('bodyType', n.bodyType || d.bodyType)] : []),
     row('files', '', { items: fileLines(t, d.files) })
   ]
 }

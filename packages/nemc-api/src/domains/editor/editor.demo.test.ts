@@ -82,6 +82,7 @@ const input = (name: string): EditorSaveInput => ({
   mountCall: false,
   lobby: null,
   modVersion: '1.22',
+  bodyType: null,
   resources: [],
   channels: {},
   banner: null,
@@ -130,6 +131,19 @@ describe('编辑页演示', () => {
     const lobby = { ...input('联机大厅'), priType: 6, subType: 61, modSecondType: null }
     value(await editor.save(null, lobby, true))
     expect(value(await editor.save(null, lobby, true)).needCheckApply).toBe(false)
+  })
+
+  it('皮肤未选体型时按平台返回 params error，选择有效体型后可以保存并回读', async () => {
+    const { editor } = client()
+    const skin = { ...input('测试皮肤'), priType: 4, subType: 41, modSecondType: null }
+    expect(await editor.save(null, skin, true)).toMatchObject({
+      kind: 'rejected',
+      message: expect.stringContaining('请选择正确的皮肤体型')
+    })
+    const valid = { ...skin, bodyType: 'slim' }
+    value(await editor.save(null, valid, true))
+    const saved = value(await editor.save(null, valid, true))
+    expect(value(await editor.detail(saved.itemId)).bodyType).toBe('slim')
   })
 
   it('攻略即时增删；提审需要外部审批凭证，排队确认后重发', async () => {

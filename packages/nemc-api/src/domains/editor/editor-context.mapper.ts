@@ -8,6 +8,8 @@ import {
   type Raw
 } from '../../mapping/read'
 import type {
+  BodyTypeId,
+  BodyTypeOption,
   ChannelSlot,
   EditorConsts,
   EditorSettings,
@@ -90,6 +92,21 @@ function packFields(o: Raw) {
   }
 }
 
+const toBodyTypeId = (value: unknown): BodyTypeId | '' =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : typeof value === 'string'
+      ? value
+      : ''
+
+function toBodyTypes(value: unknown): BodyTypeOption[] {
+  return asArray(value).flatMap((item) => {
+    const o = asRecord(item)
+    const id = toBodyTypeId(o['id'])
+    return id === '' ? [] : [{ id, title: readString(o['title']) }]
+  })
+}
+
 function toSubType(value: unknown): SubTypeConfig {
   const o = asRecord(value)
   return {
@@ -99,6 +116,7 @@ function toSubType(value: unknown): SubTypeConfig {
     video: o['video'] === undefined || o['video'] === null ? null : readFlag(o['video']),
     isEffect: readFlag(o['is_effect']),
     ...packFields(o),
+    bodyTypes: toBodyTypes(o['body_type']),
     lobby: readFlag(o['lobby'])
   }
 }

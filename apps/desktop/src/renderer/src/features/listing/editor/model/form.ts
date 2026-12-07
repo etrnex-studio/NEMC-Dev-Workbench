@@ -1,4 +1,5 @@
 import type {
+  BodyTypeId,
   EditorContextView,
   EditorDiscount,
   EditorItemView,
@@ -87,6 +88,7 @@ export interface EditorForm {
   ea: boolean
   mountCall: boolean | null
   modVersion: string | null
+  bodyType: BodyTypeId | null
   lobby: LobbyState
   pack: PackageState | null
   channels: Record<string, MediaState>
@@ -171,6 +173,7 @@ export function emptyForm(env: EditorEnv): EditorForm {
     ea: false,
     mountCall: null,
     modVersion: defaultModVersion(env.ctx, env.now),
+    bodyType: null,
     lobby: emptyLobby(),
     pack: null,
     channels: {},
@@ -226,6 +229,7 @@ function resource(item: EditorItemView): Partial<EditorForm> {
     mountCall: item.mountCall,
     // 编辑时为空回填 1.22（网页端写死）
     modVersion: item.modVersion || '1.22',
+    bodyType: item.bodyType,
     lobby: lobby(item),
     pack: res
       ? { ref: { kind: 'keep', id: res.id }, name: res.name, addVersion: res.addVersion }

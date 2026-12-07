@@ -75,8 +75,8 @@ const sendsSubType = (f: EditorForm, v: Visibility): boolean => v.subType || f.p
 function category(f: EditorForm, v: Visibility) {
   return {
     priType: f.priType ?? 0,
-    subType: sendsSubType(f, v) ? f.subType : null,
-    modSecondType: v.modSecond ? f.modSecondType : null,
+    subType: show(sendsSubType(f, v), f.subType),
+    modSecondType: show(v.modSecond, f.modSecondType),
     effects:
       v.effects && f.priEffect !== null && f.subEffect !== null
         ? { pri: f.priEffect, sub: f.subEffect }
@@ -88,8 +88,9 @@ function category(f: EditorForm, v: Visibility) {
       f.playPlan && f.playPlanMonths !== null ? { months: f.playPlanMonths } : (false as const)
     ),
     ea: show(v.ea, f.ea),
-    mountCall: v.mountCall ? f.mountCall : null,
-    modVersion: v.modVersion ? f.modVersion : null,
+    mountCall: show(v.mountCall, f.mountCall),
+    modVersion: show(v.modVersion, f.modVersion),
+    bodyType: show(v.bodyType, f.bodyType),
     lobby: lobbyInput(f, v)
   }
 }
