@@ -37,7 +37,7 @@ const { t } = useI18n()
         {{ loc.path }}{{ loc.line ? `:${loc.line}` : '' }}
       </NTooltip>
     </div>
-    <pre v-if="perm.detail" class="perm__detail">{{ perm.detail }}</pre>
+    <pre v-if="perm.detail" class="perm__detail nw-selectable">{{ perm.detail }}</pre>
     <div class="perm__actions">
       <NButton
         v-for="opt in perm.options"

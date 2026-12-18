@@ -128,7 +128,7 @@ onMounted(loadScreens)
         :on-load="onLoad"
         @update:selected-keys="select"
       />
-      <pre v-if="detail" class="ui__detail">{{ detail }}</pre>
+      <pre v-if="detail" class="ui__detail nw-selectable">{{ detail }}</pre>
     </div>
   </div>
 </template>

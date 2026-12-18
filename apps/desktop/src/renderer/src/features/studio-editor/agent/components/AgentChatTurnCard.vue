@@ -102,7 +102,7 @@ const showAssistantFooter = computed(() =>
     <template v-if="msg.role === 'user'">
       <div class="turn__user-bubble">
         <AgentAttachmentList :items="msg.attachments" />
-        <div class="turn__user-text">{{ msg.text }}</div>
+        <div class="turn__user-text nw-selectable">{{ msg.text }}</div>
         <div v-if="msg.text" class="turn__user-actions">
           <NTooltip placement="top">
             <template #trigger>
@@ -181,7 +181,7 @@ const showAssistantFooter = computed(() =>
           :max-height="120"
         />
 
-        <div v-if="msg.error" class="turn__error">{{ msg.error }}</div>
+        <div v-if="msg.error" class="turn__error nw-selectable">{{ msg.error }}</div>
 
         <footer v-if="showAssistantFooter" class="turn__foot">
           <NTag v-if="msg.draftPending" size="small" type="info" :bordered="false">

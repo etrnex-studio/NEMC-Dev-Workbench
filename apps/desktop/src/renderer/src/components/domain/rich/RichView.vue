@@ -48,7 +48,7 @@ watch(
 <template>
   <div
     ref="host"
-    class="rich-view nw-rich-content"
+    class="rich-view nw-rich-content nw-selectable"
     :class="{ 'rich-view--surface': surface && tone === 'paper' }"
     :style="paper"
   />
@@ -57,7 +57,6 @@ watch(
 <style scoped>
 .rich-view {
   color: var(--rich-content-ink);
-  user-select: text;
   transition:
     background-color var(--nw-dur) var(--nw-ease),
     color var(--nw-dur) var(--nw-ease),

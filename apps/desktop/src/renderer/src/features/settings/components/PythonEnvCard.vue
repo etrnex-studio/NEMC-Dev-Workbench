@@ -177,7 +177,7 @@ onMounted(env.load)
             <span v-else />
           </li>
         </ul>
-        <pre v-if="env.output.value.length" ref="outputBox" class="output">{{
+        <pre v-if="env.output.value.length" ref="outputBox" class="output nw-selectable">{{
           env.output.value.join('\n')
         }}</pre>
       </div>

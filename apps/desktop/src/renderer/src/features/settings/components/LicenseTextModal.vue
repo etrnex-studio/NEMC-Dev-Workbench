@@ -19,7 +19,9 @@ const title = computed(() =>
   <AppDialog :show="entry !== null" :title="title" size="lg" @close="emit('close')">
     <template v-if="entry">
       <NTag size="small">{{ entry.license }}</NTag>
-      <pre class="license-modal__text">{{ entry.text ?? t('settings.about.noText') }}</pre>
+      <pre class="license-modal__text nw-selectable">{{
+        entry.text ?? t('settings.about.noText')
+      }}</pre>
     </template>
     <template #footer>
       <div class="license-modal__footer">

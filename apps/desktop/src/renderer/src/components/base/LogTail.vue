@@ -146,7 +146,7 @@ async function copyAll(): Promise<void> {
       <div
         v-for="item in visibleLines"
         :key="item.key"
-        class="log-tail__line"
+        class="log-tail__line nw-selectable"
         :class="`is-${item.level}`"
       >
         {{ item.text }}
