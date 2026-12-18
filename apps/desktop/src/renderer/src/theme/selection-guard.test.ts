@@ -1,7 +1,8 @@
 /** 文本选择静态守卫：界面默认不可选，编辑控件与登记的内容区域显式放行。 */
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import globalCss from './global.css?raw'
 
+const globalCss = readFileSync(new URL('./global.css', import.meta.url), 'utf8')
 const vueSources = import.meta.glob<string>(['../**/*.vue'], {
   query: '?raw',
   import: 'default',
