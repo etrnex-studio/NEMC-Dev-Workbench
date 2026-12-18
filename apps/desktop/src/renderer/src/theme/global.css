@@ -6,6 +6,11 @@ body,
   margin: 0;
 }
 
+html,
+body {
+  user-select: none;
+}
+
 body {
   overflow: hidden;
   background: var(--nw-bg-base);
@@ -18,6 +23,29 @@ body {
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+input,
+textarea,
+[contenteditable]:not([contenteditable='false']),
+.ql-editor {
+  user-select: text;
+}
+
+.nw-selectable {
+  user-select: text;
+}
+
+.nw-selectable :is(button, .n-button) {
+  user-select: none;
+}
+
+.n-alert-body__content {
+  user-select: text;
+}
+
+.n-alert-body__content :is(button, .n-button) {
+  user-select: none;
 }
 
 /*

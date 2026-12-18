@@ -96,7 +96,7 @@ function toggleTool(id: string): void {
           <div class="proc__body">
             <div v-if="thought" class="proc__thought">
               <div class="proc__section-label">{{ t('studioEditor.agentChat.thoughtTitle') }}</div>
-              <pre class="proc__thought-pre">{{ thought }}</pre>
+              <pre class="proc__thought-pre nw-selectable">{{ thought }}</pre>
             </div>
 
             <ul v-if="plan.length > 0" class="proc__plan">
@@ -114,7 +114,7 @@ function toggleTool(id: string): void {
                 >
                   {{ step.status }}
                 </NTag>
-                <span class="proc__plan-text">{{ step.content }}</span>
+                <span class="proc__plan-text nw-selectable">{{ step.content }}</span>
               </li>
             </ul>
 
@@ -156,10 +156,12 @@ function toggleTool(id: string): void {
                   >
                     <div class="nw-grid-collapse__inner">
                       <div class="proc__tool-io">
-                        <pre v-if="tool.rawInput" class="proc__io-pre">{{ tool.rawInput }}</pre>
+                        <pre v-if="tool.rawInput" class="proc__io-pre nw-selectable">{{
+                          tool.rawInput
+                        }}</pre>
                         <pre
                           v-if="tool.rawOutput || (!tool.rawInput && tool.detail)"
-                          class="proc__io-pre"
+                          class="proc__io-pre nw-selectable"
                           >{{ tool.rawOutput || tool.detail }}</pre>
                       </div>
                     </div>

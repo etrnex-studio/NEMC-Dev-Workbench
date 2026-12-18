@@ -22,7 +22,7 @@ function onClick(event: MouseEvent): void {
   <div class="notes-box">
     <div class="notes-box__label">{{ t('settings.updates.changelog.notesHeading') }}</div>
     <!-- eslint-disable-next-line vue/no-v-html -->
-    <div v-if="html" class="notes" @click="onClick" v-html="html" />
+    <div v-if="html" class="notes nw-selectable" @click="onClick" v-html="html" />
     <p v-else class="notes-empty">{{ t('settings.updates.changelog.emptyNotes') }}</p>
   </div>
 </template>

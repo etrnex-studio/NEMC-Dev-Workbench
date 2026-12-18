@@ -32,8 +32,8 @@ const emit = defineEmits<{
     @close="emit('close')"
   >
     <NSpin :show="loading">
-      <pre v-if="failed" class="agreement is-failed">{{ failedText }}</pre>
-      <pre v-else class="agreement">{{ text ?? loadingText }}</pre>
+      <pre v-if="failed" class="agreement is-failed nw-selectable">{{ failedText }}</pre>
+      <pre v-else class="agreement nw-selectable">{{ text ?? loadingText }}</pre>
     </NSpin>
     <template #action>
       <div class="actions">

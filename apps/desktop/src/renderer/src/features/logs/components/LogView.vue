@@ -57,7 +57,7 @@ defineExpose({
   <div class="view" :style="{ fontSize: `${fontSize}px`, '--line': `${lineHeight}px` }">
     <NVirtualList
       ref="list"
-      class="list"
+      class="list nw-selectable"
       :items="lines as ShownLine[]"
       :item-size="lineHeight"
       item-resizable
