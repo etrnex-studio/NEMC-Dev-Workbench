@@ -36,8 +36,16 @@ textarea,
   user-select: text;
 }
 
-.n-alert--error .n-alert-body__content {
+.nw-selectable :is(button, .n-button) {
+  user-select: none;
+}
+
+.n-alert-body__content {
   user-select: text;
+}
+
+.n-alert-body__content :is(button, .n-button) {
+  user-select: none;
 }
 
 /*

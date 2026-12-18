@@ -1,13 +1,31 @@
 /** 文本选择静态守卫：界面默认不可选，编辑控件与登记的内容区域显式放行。 */
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const globalCss = readFileSync(new URL('./global.css', import.meta.url), 'utf8')
-const vueSources = import.meta.glob<string>(['../**/*.vue'], {
-  query: '?raw',
-  import: 'default',
-  eager: true
-})
+const globalCss = readFileSync(
+  new URL('../src/renderer/src/theme/global.css', import.meta.url),
+  'utf8'
+)
+const rendererRoot = fileURLToPath(new URL('../src/renderer/src', import.meta.url))
+
+function collectVueSources(
+  root: string,
+  dir = root,
+  sources = new Map<string, string>()
+): Map<string, string> {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = join(dir, entry.name)
+    if (entry.isDirectory()) collectVueSources(root, fullPath, sources)
+    else if (entry.isFile() && entry.name.endsWith('.vue')) {
+      sources.set(relative(root, fullPath).replaceAll('\\', '/'), readFileSync(fullPath, 'utf8'))
+    }
+  }
+  return sources
+}
+
+const vueSources = collectVueSources(rendererRoot)
 
 const selectableComponents = [
   'components/base/LogTail.vue',
@@ -30,7 +48,7 @@ const selectableComponents = [
 ]
 
 function sourceOf(suffix: string): string {
-  const source = Object.entries(vueSources).find(([path]) => path.endsWith(`/${suffix}`))?.[1]
+  const source = vueSources.get(suffix)
   if (source === undefined) throw new Error(`找不到组件源码：${suffix}`)
   return source
 }
@@ -43,7 +61,11 @@ describe('文本选择静态守卫', () => {
     )
     expect(globalCss).toMatch(/\.nw-selectable\s*\{[^}]*user-select:\s*text/s)
     expect(globalCss).toMatch(
-      /\.n-alert--error\s+\.n-alert-body__content\s*\{[^}]*user-select:\s*text/s
+      /\.nw-selectable\s+:is\(button,\s*\.n-button\)\s*\{[^}]*user-select:\s*none/s
+    )
+    expect(globalCss).toMatch(/\.n-alert-body__content\s*\{[^}]*user-select:\s*text/s)
+    expect(globalCss).toMatch(
+      /\.n-alert-body__content\s+:is\(button,\s*\.n-button\)\s*\{[^}]*user-select:\s*none/s
     )
     expect(globalCss).not.toMatch(/\*\s*\{[^}]*user-select:\s*none/s)
   })
@@ -56,7 +78,7 @@ describe('文本选择静态守卫', () => {
   })
 
   it('组件样式不直接覆盖可选中规则', () => {
-    const violations = Object.entries(vueSources)
+    const violations = [...vueSources.entries()]
       .filter(([, source]) => /user-select:\s*text/.test(source))
       .map(([path]) => path)
     expect(violations).toEqual([])
