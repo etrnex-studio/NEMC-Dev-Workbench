@@ -137,6 +137,7 @@ async function copyAll(): Promise<void> {
     <div
       ref="bodyRef"
       class="log-tail__body"
+      :class="{ 'nw-selectable': visibleLines.length > 0 }"
       :style="{ maxHeight: `${height}px` }"
       @scroll="onScroll"
     >

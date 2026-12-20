@@ -311,6 +311,7 @@ function onPointerCancel(e: PointerEvent): void {
   display: flex;
   gap: 8px;
   overflow: hidden;
+  user-select: none;
 }
 .ge__canvas-wrap {
   flex: 1 0 132px;

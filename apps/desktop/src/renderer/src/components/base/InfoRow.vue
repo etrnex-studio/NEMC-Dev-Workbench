@@ -11,7 +11,7 @@ defineProps<{ label: string; path?: string | null; hint?: string }>()
 
 <template>
   <span class="info-row__label">{{ label }}</span>
-  <div class="info-row__value">
+  <div class="info-row__value nw-selectable">
     <MarqueeText v-if="path" class="info-row__path" :text="path" :title="path" />
     <slot />
     <HelpTip v-if="hint" :text="hint" />

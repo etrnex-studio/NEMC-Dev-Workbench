@@ -31,7 +31,13 @@ const columns = computed<DataTableColumns<PerfThread>>(() => [
     render: (x) => h(PerfBar, { ns: x.total, percent: percentOf(x.total, whole.value) })
   }
 ])
-const rowProps = (x: PerfThread) => ({ class: 'threads__row', onClick: () => emit('pick', x.id) })
+const rowProps = (x: PerfThread) => ({
+  class: 'threads__row',
+  onClick: () => {
+    if (typeof window !== 'undefined' && window.getSelection()?.toString().trim()) return
+    emit('pick', x.id)
+  }
+})
 </script>
 
 <template>

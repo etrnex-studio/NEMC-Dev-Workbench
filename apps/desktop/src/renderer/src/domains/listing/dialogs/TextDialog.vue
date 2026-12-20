@@ -12,7 +12,7 @@ const { t } = useI18n()
 
 <template>
   <AppDialog :show="text !== null" :title="text?.title ?? ''" size="lg" @close="emit('close')">
-    <div class="text">
+    <div class="text nw-selectable">
       <p class="text__body">{{ text?.body }}</p>
       <small v-if="text?.footnote" class="text__foot">{{ text.footnote }}</small>
     </div>

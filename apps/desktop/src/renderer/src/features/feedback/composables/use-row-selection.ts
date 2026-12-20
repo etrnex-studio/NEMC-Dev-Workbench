@@ -21,6 +21,7 @@ export function useRowSelection<T>(
     style: { cursor: 'pointer' },
     onClick: (event: MouseEvent) => {
       if (event.target instanceof Element && event.target.closest(INTERACTIVE)) return
+      if (typeof window !== 'undefined' && window.getSelection()?.toString().trim()) return
       selected.value = selected.value === keyOf(row) ? null : keyOf(row)
     }
   })

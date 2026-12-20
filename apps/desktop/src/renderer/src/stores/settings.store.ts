@@ -1,7 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref, type Ref } from 'vue'
 import { isOk, type Failure, type Result } from '@workbench/shared'
-import type { AppSettings, AppSettingsPatch, Locale } from '../../../shared/dto/settings'
+import type {
+  AppSettings,
+  AppSettingsPatch,
+  Locale,
+  UiTextSelectionMode
+} from '../../../shared/dto/settings'
 import { resolveTheme, type ThemeName, type ThemePreference } from '../../../shared/theme'
 import { applyLocale } from '../i18n'
 import { subscribe } from '../ipc/client'
@@ -21,6 +26,9 @@ export const useSettingsStore = defineStore('settings', () => {
   const failure = ref<Failure | null>(null)
   const locale = computed<Locale>(() => settings.value?.locale ?? 'zh-CN')
   const theme = computed<ThemePreference>(() => settings.value?.theme ?? 'dark')
+  const uiTextSelection = computed<UiTextSelectionMode>(
+    () => settings.value?.uiTextSelection ?? 'desktop'
+  )
   const prefersDark = systemDark()
   /** 实际使用的主题：跟随系统时已换算成深色或浅色。 */
   const activeTheme = computed<ThemeName>(() => resolveTheme(theme.value, prefersDark.value))
@@ -53,5 +61,5 @@ export const useSettingsStore = defineStore('settings', () => {
     await accept(await invoke('settings:update', patch))
   }
 
-  return { settings, failure, locale, theme, activeTheme, load, update }
+  return { settings, failure, locale, theme, uiTextSelection, activeTheme, load, update }
 })

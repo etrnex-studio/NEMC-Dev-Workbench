@@ -286,6 +286,7 @@ const metaRightText = computed(
   justify-content: center;
   padding: var(--nw-sp-5);
   background: var(--nw-bg-base);
+  user-select: none;
 }
 
 .artboard {

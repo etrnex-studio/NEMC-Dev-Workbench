@@ -76,7 +76,7 @@ function answer(allow: boolean): void {
         <dl v-else class="args">
           <template v-for="a in r.args" :key="a.key">
             <dt>{{ label(a.key) }}</dt>
-            <dd>{{ a.value }}</dd>
+            <dd class="nw-selectable">{{ a.value }}</dd>
           </template>
         </dl>
         <div class="countdown">

@@ -106,7 +106,7 @@ const progress = computed(() => {
         <NSteps :current="progress.current" :status="progress.status" size="small">
           <NStep v-for="(title, index) in progress.titles" :key="index" :title="title" />
         </NSteps>
-        <p v-if="progress.reason" class="detail__reason">{{ progress.reason }}</p>
+        <p v-if="progress.reason" class="detail__reason nw-selectable">{{ progress.reason }}</p>
       </div>
     </div>
     <template #action>

@@ -26,7 +26,7 @@ const statusClass = (s: string): string => (s === '??' ? 'is-a' : `is-${s.toLowe
     <template v-else>
       <dl class="desc">
         <dt>{{ t('projects.inspector.branch') }}</dt>
-        <dd>
+        <dd class="nw-selectable">
           <template v-if="git?.isRepo">
             <span class="branch"
               ><GitBranch :size="12" class="branch__icon" /><MarqueeText :text="git.branch ?? '-'"
@@ -43,7 +43,7 @@ const statusClass = (s: string): string => (s === '??' ? 'is-a' : `is-${s.toLowe
         </dd>
         <template v-if="git?.lastCommit">
           <dt>{{ t('projects.inspector.lastCommit') }}</dt>
-          <dd>
+          <dd class="nw-selectable">
             <MarqueeText
               :text="`${git.lastCommit.hash} ${git.lastCommit.subject}`"
               :title="git.lastCommit.subject"
@@ -64,7 +64,7 @@ const statusClass = (s: string): string => (s === '??' ? 'is-a' : `is-${s.toLowe
           <span class="file__status" :class="statusClass(f.status)">{{
             f.status === '??' ? 'A' : f.status
           }}</span>
-          <MarqueeText class="mono" :text="f.path" />
+          <MarqueeText class="mono nw-selectable" :text="f.path" />
         </div>
       </div>
     </template>

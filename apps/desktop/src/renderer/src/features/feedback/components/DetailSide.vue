@@ -95,7 +95,7 @@ function onKeydown(event: KeyboardEvent): void {
     </header>
     <div class="side__body">
       <div class="who">
-        <div class="who__main">
+        <div class="who__main nw-selectable">
           <div class="who__name">{{ detail.author || '-' }}</div>
           <div v-if="detail.authorNote" class="who__note">{{ detail.authorNote }}</div>
         </div>
@@ -112,7 +112,7 @@ function onKeydown(event: KeyboardEvent): void {
         </NTag>
       </div>
       <div class="side__rule" />
-      <p class="content">{{ detail.content || '-' }}</p>
+      <p class="content nw-selectable">{{ detail.content || '-' }}</p>
       <ImageStrip
         v-if="detail.images.length"
         :images="detail.images"
@@ -121,7 +121,7 @@ function onKeydown(event: KeyboardEvent): void {
       <dl v-if="detail.fields.length" class="fields">
         <template v-for="f in detail.fields" :key="f.label">
           <dt>{{ f.label }}</dt>
-          <dd>
+          <dd class="nw-selectable">
             <a v-if="f.link" class="fields__link" @click="emit('link', f.link)">{{ f.value }}</a>
             <span v-else>{{ f.value }}</span>
           </dd>
@@ -129,7 +129,7 @@ function onKeydown(event: KeyboardEvent): void {
       </dl>
       <div v-if="detail.replies.length" class="replies">
         <div class="replies__label">{{ t('community.detail.replies') }}</div>
-        <p v-for="(r, i) in detail.replies" :key="i" class="replies__item">{{ r }}</p>
+        <p v-for="(r, i) in detail.replies" :key="i" class="replies__item nw-selectable">{{ r }}</p>
       </div>
       <div v-if="detail.actions.length" class="actions">
         <NButton v-for="a in detail.actions" :key="a.label" size="small" @click="a.run">

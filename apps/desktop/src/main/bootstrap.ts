@@ -78,7 +78,7 @@ function targetsForChannel(entry: RendererEntry, channel: string) {
   return all
 }
 
-/** 应用设置：保存后给原生窗口换色，并通知各窗口同步语言与主题。 */
+/** 应用设置：保存后给原生窗口换色，并通知各窗口同步语言、主题与文本选择模式。 */
 function createSettings(paths: AppPaths, logger: Logger, publish: Publish) {
   return createSettingsModule({
     store: createJsonStore({

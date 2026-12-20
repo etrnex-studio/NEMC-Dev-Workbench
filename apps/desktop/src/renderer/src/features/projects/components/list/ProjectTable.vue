@@ -53,6 +53,10 @@ const rowProps = (row: ProjectCard) => ({
 </template>
 
 <style scoped>
+.ptable :deep(.n-data-table-td) {
+  user-select: none;
+}
+
 .ptable :deep(.is-openable) {
   cursor: pointer;
 }

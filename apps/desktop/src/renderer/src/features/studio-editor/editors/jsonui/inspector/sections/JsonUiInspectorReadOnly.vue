@@ -129,19 +129,21 @@ function onInlineEditSelect(key: string): void {
       <div class="group__title">{{ t('studioEditor.inspector.identity') }}</div>
       <div class="field">
         <span class="field__label">{{ t('studioEditor.inspector.name') }}</span>
-        <span class="field__val">{{ sceneNode.name }}</span>
+        <span class="field__val nw-selectable">{{ sceneNode.name }}</span>
       </div>
       <div v-if="sceneNode.inheritedFrom || sceneNode.sourceRef" class="field">
         <span class="field__label">{{ t('studioEditor.inspector.inheritedFrom') }}</span>
-        <span class="field__val">{{ sceneNode.inheritedFrom || sceneNode.sourceRef }}</span>
+        <span class="field__val nw-selectable">{{
+          sceneNode.inheritedFrom || sceneNode.sourceRef
+        }}</span>
       </div>
       <div v-if="sourceScopes.current" class="field">
         <span class="field__label">{{ t('studioEditor.inspector.sourceFile') }}</span>
-        <span class="field__val">{{ sourceScopes.current.fileName }}</span>
+        <span class="field__val nw-selectable">{{ sourceScopes.current.fileName }}</span>
       </div>
       <div class="field">
         <span class="field__label">{{ t('studioEditor.inspector.layer') }}</span>
-        <span class="field__val">{{ sceneNode.layer }}</span>
+        <span class="field__val nw-selectable">{{ sceneNode.layer }}</span>
       </div>
     </div>
 
@@ -149,29 +151,29 @@ function onInlineEditSelect(key: string): void {
       <div class="group__title">{{ t('studioEditor.inspector.layout') }}</div>
       <div class="field">
         <span class="field__label">{{ t('studioEditor.inspector.computedRect') }}</span>
-        <span class="field__val">{{ rectText }}</span>
+        <span class="field__val nw-selectable">{{ rectText }}</span>
       </div>
       <div class="field">
         <span class="field__label">{{ t('studioEditor.inspector.anchorFrom') }}</span>
-        <span class="field__val">{{ sceneNode.anchorFrom }}</span>
+        <span class="field__val nw-selectable">{{ sceneNode.anchorFrom }}</span>
       </div>
       <div class="field">
         <span class="field__label">{{ t('studioEditor.inspector.anchorTo') }}</span>
-        <span class="field__val">{{ sceneNode.anchorTo }}</span>
+        <span class="field__val nw-selectable">{{ sceneNode.anchorTo }}</span>
       </div>
       <div class="field">
         <span class="field__label">{{ t('studioEditor.inspector.offset') }}</span>
-        <span class="field__val">
+        <span class="field__val nw-selectable">
           {{ Math.round(sceneNode.offset[0]) }}, {{ Math.round(sceneNode.offset[1]) }}
         </span>
       </div>
       <div v-if="sceneNode.texture" class="field">
         <span class="field__label">{{ t('studioEditor.inspector.texture') }}</span>
-        <span class="field__val">{{ sceneNode.texture }}</span>
+        <span class="field__val nw-selectable">{{ sceneNode.texture }}</span>
       </div>
       <div v-if="sceneNode.text" class="field">
         <span class="field__label">{{ t('studioEditor.inspector.text') }}</span>
-        <span class="field__val">{{ sceneNode.text }}</span>
+        <span class="field__val nw-selectable">{{ sceneNode.text }}</span>
       </div>
     </div>
   </div>

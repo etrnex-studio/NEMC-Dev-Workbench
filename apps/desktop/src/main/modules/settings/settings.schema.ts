@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LOCALES } from '../../../shared/dto/settings'
+import { LOCALES, UI_TEXT_SELECTION_MODES } from '../../../shared/dto/settings'
 import { THEME_PREFERENCES } from '../../../shared/theme'
 
 /** 设置文件与 IPC 输入的运行时校验。字段变化时同步更新 shared/dto/settings.ts。 */
@@ -7,6 +7,7 @@ import { THEME_PREFERENCES } from '../../../shared/theme'
 export const appSettingsSchema = z.object({
   locale: z.enum(LOCALES),
   theme: z.enum(THEME_PREFERENCES).default('dark'),
+  uiTextSelection: z.enum(UI_TEXT_SELECTION_MODES).default('desktop'),
   gitPath: z.string().max(1024).nullable().default(null),
   libraryPath: z.string().max(1024).nullable().default(null),
   devpackDownloadDir: z.string().max(1024).nullable().default(null),
@@ -34,11 +35,12 @@ export const appSettingsSchema = z.object({
     .default({ autoCheck: true, autoCleanup: false, keepCount: 3 })
 })
 
-// 界面只能改语言、主题与更新/开发包选项；git 与开发包下载路径只能经系统对话框选择
+// 界面只能改语言、主题、文本选择模式与更新/开发包选项；git 与开发包下载路径只能经系统对话框选择
 export const appSettingsPatchSchema = z
   .object({
     locale: z.enum(LOCALES).optional(),
     theme: z.enum(THEME_PREFERENCES).optional(),
+    uiTextSelection: z.enum(UI_TEXT_SELECTION_MODES).optional(),
     updates: z
       .object({
         autoCheck: z.boolean().optional(),

@@ -386,7 +386,6 @@ watch(
   display: flex;
   flex-direction: column;
   gap: var(--nw-sp-3);
-  user-select: text;
 }
 .agent-panel__empty {
   margin: auto 0;

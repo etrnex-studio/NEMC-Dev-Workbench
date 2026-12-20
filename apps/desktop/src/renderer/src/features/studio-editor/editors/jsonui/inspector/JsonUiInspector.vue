@@ -134,7 +134,7 @@ function sendDiagToAgent(diag: JsonUiDiagnostic, idx: number): void {
           </div>
 
           <div class="inspector__meta">
-            <MarqueeText class="inspector__path" :text="activeEditable.path" />
+            <MarqueeText class="inspector__path nw-selectable" :text="activeEditable.path" />
             <NTag v-if="activeType" size="small" :bordered="false">{{ activeType }}</NTag>
           </div>
 
@@ -146,7 +146,7 @@ function sendDiagToAgent(diag: JsonUiDiagnostic, idx: number): void {
               class="diag"
               :class="`diag--${diag.severity}`"
             >
-              <span class="diag__text">{{ diag.message }}</span>
+              <span class="diag__text nw-selectable">{{ diag.message }}</span>
               <NButton size="small" secondary @click="sendDiagToAgent(diag, idx)">
                 {{ t('studioEditor.agentChat.sendToAgent') }}
               </NButton>

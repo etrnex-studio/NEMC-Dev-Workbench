@@ -93,7 +93,7 @@ function again(): void {
     <div v-if="done !== null" key="done" class="done">
       <CircleCheck :size="40" class="done__icon" />
       <div class="done__title">{{ t('community.support.form.received') }}</div>
-      <div v-if="done" class="done__id">
+      <div v-if="done" class="done__id nw-selectable">
         {{ t('community.support.form.feedbackId', { id: done }) }}
       </div>
       <div class="done__actions">
@@ -105,7 +105,7 @@ function again(): void {
     </div>
     <div v-else key="form" class="form">
       <div v-if="continueId" class="form__head">
-        <h3 class="form__title">
+        <h3 class="form__title nw-selectable">
           {{ t('community.support.form.continueTitle', { id: continueId }) }}
         </h3>
         <NButton size="small" @click="emit('history', continueId)">{{

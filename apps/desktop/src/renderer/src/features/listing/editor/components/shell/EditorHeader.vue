@@ -43,7 +43,7 @@ const title = computed(
         <NTag size="small" :bordered="false" :type="TAG_TYPE[item.status] ?? 'default'">{{
           status
         }}</NTag>
-        <span>{{ t('editor.page.itemId', { id: item.itemId }) }}</span>
+        <span class="nw-selectable">{{ t('editor.page.itemId', { id: item.itemId }) }}</span>
       </template>
       <span v-else>{{ t('editor.page.newMeta') }}</span>
     </template>

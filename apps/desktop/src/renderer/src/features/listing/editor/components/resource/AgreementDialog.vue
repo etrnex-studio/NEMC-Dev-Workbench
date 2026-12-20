@@ -35,7 +35,7 @@ watch(
     @close="emit('close')"
   >
     <NSpin :show="loading">
-      <p class="agreement">{{ text }}</p>
+      <p class="agreement nw-selectable">{{ text }}</p>
     </NSpin>
   </AppDialog>
 </template>

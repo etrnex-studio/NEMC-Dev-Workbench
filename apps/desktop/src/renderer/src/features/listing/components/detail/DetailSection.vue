@@ -13,7 +13,7 @@ const { t } = useI18n()
     <dl class="rows" :style="{ '--label-w': `${labelWidth}px` }">
       <template v-for="(row, i) in rows" :key="`${row.key}-${i}`">
         <dt>{{ t(`listing.detail.rows.${row.key}`) }}</dt>
-        <dd>
+        <dd :class="{ 'nw-selectable': !row.image }">
           <img v-if="row.image" :src="row.image" alt="" class="rows__image" />
           <template v-else-if="row.items">
             <span v-for="item in row.items" :key="item" class="rows__item">{{ item }}</span>

@@ -20,7 +20,11 @@ const lines = computed(() => formatAgentDiffLines(props.diffs, props.limit))
 </script>
 
 <template>
-  <div v-if="lines.length > 0" class="diff-block" :style="{ maxHeight: `${maxHeight}px` }">
+  <div
+    v-if="lines.length > 0"
+    class="diff-block nw-selectable"
+    :style="{ maxHeight: `${maxHeight}px` }"
+  >
     <div
       v-for="(line, i) in lines"
       :key="i"

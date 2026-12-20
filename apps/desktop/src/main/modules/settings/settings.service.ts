@@ -29,6 +29,7 @@ export function defaultSettings(systemLocale: string): AppSettings {
   return {
     locale,
     theme: 'dark',
+    uiTextSelection: 'desktop',
     gitPath: null,
     libraryPath: null,
     devpackDownloadDir: null,

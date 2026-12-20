@@ -30,11 +30,13 @@ async function copyPath(): Promise<void> {
     </NTag>
     <span v-if="project.git?.isRepo" class="meta__item">
       <GitBranch :size="13" />
-      <span class="mono">{{ project.git.branch ?? t('projects.list.noBranch') }}</span>
+      <span class="mono nw-selectable">{{
+        project.git.branch ?? t('projects.list.noBranch')
+      }}</span>
     </span>
     <span v-if="project.componentIds.length" class="meta__item">
       <Link2 :size="13" />
-      <span class="mono">{{ project.componentIds.join(' · ') }}</span>
+      <span class="mono nw-selectable">{{ project.componentIds.join(' · ') }}</span>
     </span>
     <span class="meta__item path" :title="project.path">
       <span class="mono ellipsis">{{ project.path }}</span>

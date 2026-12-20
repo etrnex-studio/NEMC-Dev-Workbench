@@ -2,8 +2,13 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NCard, NForm, NFormItem, NRadio, NRadioGroup, NSpace, NTag } from 'naive-ui'
-import type { Locale } from '../../../../../shared/dto/settings'
+import {
+  UI_TEXT_SELECTION_MODES,
+  type Locale,
+  type UiTextSelectionMode
+} from '../../../../../shared/dto/settings'
 import { THEME_PREFERENCES, type ThemePreference } from '../../../../../shared/theme'
+import HelpTip from '../../../components/base/HelpTip.vue'
 import TranslationNotice from '../../../components/base/TranslationNotice.vue'
 import { MACHINE_TRANSLATED } from '../../../i18n'
 import { useSettingsStore } from '../../../stores/settings.store'
@@ -21,6 +26,12 @@ const themeOptions = computed(() =>
   THEME_PREFERENCES.map((value) => ({ value, label: t(`settings.theme.${value}`) }))
 )
 const onTheme = (theme: ThemePreference): Promise<void> => settings.update({ theme })
+
+const selectionOptions = computed(() =>
+  UI_TEXT_SELECTION_MODES.map((value) => ({ value, label: t(`settings.textSelection.${value}`) }))
+)
+const onSelection = (uiTextSelection: UiTextSelectionMode): Promise<void> =>
+  settings.update({ uiTextSelection })
 </script>
 
 <template>
@@ -49,6 +60,18 @@ const onTheme = (theme: ThemePreference): Promise<void> => settings.update({ the
             </NRadio>
           </NSpace>
         </NRadioGroup>
+      </NFormItem>
+      <NFormItem :label="t('settings.textSelection.label')" :show-feedback="false">
+        <NSpace align="center">
+          <NRadioGroup :value="settings.uiTextSelection" @update:value="onSelection">
+            <NSpace>
+              <NRadio v-for="option in selectionOptions" :key="option.value" :value="option.value">
+                {{ option.label }}
+              </NRadio>
+            </NSpace>
+          </NRadioGroup>
+          <HelpTip :text="t('settings.textSelection.help')" />
+        </NSpace>
       </NFormItem>
     </NForm>
   </NCard>

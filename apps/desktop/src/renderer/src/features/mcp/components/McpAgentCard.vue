@@ -143,13 +143,13 @@ function dispatchAction(key: string | number): void {
     <div class="card__rows">
       <div class="card__row">
         <span class="card__label">{{ t('mcp.agents.rowLabels.mcp') }}</span>
-        <MarqueeText class="card__value" :text="agent.configPath" />
+        <MarqueeText class="card__value nw-selectable" :text="agent.configPath" />
       </div>
       <div v-if="agent.cli" class="card__row">
         <span class="card__label">{{ t('mcp.agents.rowLabels.cli') }}</span>
         <span class="card__cli-val" :class="{ 'is-found': cliReady }">
           <StatusDot :tone="cliReady ? 'success' : 'muted'" :size="6" />
-          <MarqueeText class="card__value" :text="cliMetaText" />
+          <MarqueeText class="card__value nw-selectable" :text="cliMetaText" />
         </span>
       </div>
     </div>

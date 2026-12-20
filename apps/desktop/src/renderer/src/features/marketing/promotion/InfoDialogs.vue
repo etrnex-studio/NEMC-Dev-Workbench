@@ -187,7 +187,7 @@ watch(
     :closable="agreement === 'view'"
     @close="emit('closeAgreement')"
   >
-    <pre class="agreement">{{ agreementText.data.value?.text ?? '' }}</pre>
+    <pre class="agreement nw-selectable">{{ agreementText.data.value?.text ?? '' }}</pre>
     <template v-if="agreement === 'required'" #action>
       <div class="actions">
         <NButton @click="answer(false)">{{ t('marketing.promotion.agreement.disagree') }}</NButton>

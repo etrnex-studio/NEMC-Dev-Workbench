@@ -42,7 +42,7 @@ function openGuide(): void {
     @close="emit('close')"
   >
     <NSpin :show="feedback.loading.value">
-      <p class="feedback">{{ feedback.data.value?.text ?? '' }}</p>
+      <p class="feedback nw-selectable">{{ feedback.data.value?.text ?? '' }}</p>
     </NSpin>
     <template #action>
       <div class="actions">

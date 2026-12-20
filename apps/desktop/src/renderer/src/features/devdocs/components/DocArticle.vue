@@ -59,7 +59,7 @@ function onClick(event: MouseEvent): void {
         {{ t('devdocs.openInBrowser') }}
       </NButton>
     </div>
-    <div v-if="!page.markdown.trim()" class="doc__body">
+    <div v-if="!page.markdown.trim()" class="doc__body nw-selectable">
       <h1>{{ page.title }}</h1>
       <p v-if="!children.length" class="doc__empty">{{ t('devdocs.emptyPage') }}</p>
       <ul v-else>
@@ -73,7 +73,7 @@ function onClick(event: MouseEvent): void {
     </div>
     <!-- 内容由 markdown-it 以 html: false 生成，原始 HTML 已被转义 -->
     <!-- eslint-disable-next-line vue/no-v-html -->
-    <div v-else class="doc__body" @click="onClick" v-html="rendered.html" />
+    <div v-else class="doc__body nw-selectable" @click="onClick" v-html="rendered.html" />
   </article>
 </template>
 

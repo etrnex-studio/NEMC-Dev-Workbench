@@ -4,6 +4,10 @@ import type { ThemePreference } from '../theme'
 export const LOCALES = ['zh-CN', 'en-US'] as const
 export type Locale = (typeof LOCALES)[number]
 
+/** 界面文本选择模式：desktop 仅放行编辑控件、代码、报错、正文与详情值；free 允许自由选中全界面文本。 */
+export const UI_TEXT_SELECTION_MODES = ['desktop', 'free'] as const
+export type UiTextSelectionMode = (typeof UI_TEXT_SELECTION_MODES)[number]
+
 /** 应用内更新设置；autoCheck 为启动后自动检查，prerelease 为是否接收测试版（默认关闭）。 */
 export interface UpdateSettings {
   autoCheck: boolean
@@ -25,6 +29,8 @@ export interface AppSettings {
   locale: Locale
   /** 界面主题；system 为跟随系统。 */
   theme: ThemePreference
+  /** 界面文本选择模式：desktop 为桌面默认，free 为自由选中。 */
+  uiTextSelection: UiTextSelectionMode
   /** 手动指定的 git 可执行文件；null 为自动查找。 */
   gitPath: string | null
   /** 资源库根目录；null 表示尚未确认（首次使用项目功能时选择）。 */
@@ -50,7 +56,9 @@ export interface AppSettings {
 }
 
 /** 界面可以修改的设置；git 与开发包下载目录只能经系统对话框选择。 */
-export type AppSettingsPatch = Partial<Pick<AppSettings, 'locale' | 'theme'>> & {
+export type AppSettingsPatch = Partial<
+  Pick<AppSettings, 'locale' | 'theme' | 'uiTextSelection'>
+> & {
   updates?: Partial<UpdateSettings>
   devpacks?: Partial<DevPackSettings>
 }

@@ -10,7 +10,7 @@ const parts = (text: string) => splitHighlight(text, props.highlight ?? '')
 </script>
 
 <template>
-  <div class="rich">
+  <div class="rich nw-selectable">
     <p v-for="(paragraph, i) in body" :key="i" class="rich__p">
       <template v-for="(segment, j) in paragraph" :key="j">
         <a v-if="segment.url" class="rich__link" @click="emit('link', segment.url)">{{

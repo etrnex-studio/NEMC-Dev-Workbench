@@ -1,6 +1,6 @@
 # 工程规范
 
-> 状态：生效 · 更新：2026-12-12
+> 状态：生效 · 更新：2026-12-18
 
 ## 1. 语言
 
@@ -195,6 +195,7 @@
 ## 11. 测试
 
 - 使用 Vitest，测试文件与源码放在一起，命名为 `*.test.ts`；夹具放在相邻的 `__fixtures__/` 中。`pnpm test` 运行 `apps/desktop` 与 `packages/*` 各自的测试；只跑一个包时用 `pnpm --filter <包名> test`。
+- 需要遍历渲染源码的 Node 侧静态守卫测试放在 `apps/desktop/scripts/`，避免渲染进程测试引入 Node 模块。
 - service、mapper、transport 必须有单测；`*.ipc.ts` 和 views 以集成测试或端到端测试覆盖。
 - `nemc-api` 的单测通过注入 mock `fetch` 实现（`@workbench/nemc-api/testing`），必须覆盖：成功、未登录、业务失败、未知字段、超时。
 - 涉及文件系统的测试在系统临时目录中生成夹具，结束后删除。

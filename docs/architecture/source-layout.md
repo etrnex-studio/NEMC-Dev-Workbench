@@ -1,6 +1,6 @@
 # 工程目录编排与模块边界
 
-> 状态：生效 · 更新：2026-12-15
+> 状态：生效 · 更新：2026-12-18
 >
 > 配套规则见 [工程规范 §3–§7](../conventions/engineering.md#4-模块与边界)。进程模型与安全基线见 [架构总览](overview.md)。
 
@@ -240,9 +240,9 @@ renderer/src/
 │  ├─ router.ts           只汇总 features/*/routes
 │  └─ route-meta.d.ts     路由元信息类型
 ├─ theme/
-│  ├─ tokens.ts           设计 token → Naive 主题（naiveTheme）与 --nw-* CSS 变量（applyTheme）
+│  ├─ tokens.ts           设计 token → Naive 主题（naiveTheme）、--nw-* CSS 变量（applyTheme）与文本选择模式（applyUiTextSelection）
 │  ├─ themes/             各主题配色：dark.ts（键名基准）、light.ts、moss.ts、palettes.ts；theme/ 是唯一允许出现色值的地方
-│  └─ global.css          基础重置、全局动效类与页内查找的高亮（`motion-guard.test.ts` 静态守卫折叠动效规则）
+│  └─ global.css          基础重置、双模式文本选择基线、全局动效类与页内查找的高亮（`motion-guard.test.ts` 与 `scripts/selection-guard.test.ts` 静态守卫对应规则）
 ├─ i18n/
 │  ├─ index.ts            vue-i18n 实例；MACHINE_TRANSLATED 列表
 │  ├─ locales/            zh-CN（源语言）、en-US（机器翻译，未经人工复审），按功能分文件

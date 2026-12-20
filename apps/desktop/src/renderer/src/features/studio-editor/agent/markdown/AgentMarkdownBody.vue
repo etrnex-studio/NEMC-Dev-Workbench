@@ -61,7 +61,7 @@ async function onClick(e: MouseEvent): Promise<void> {
 <template>
   <!-- 内容由 markdown-it（html: false）生成，原始 HTML 已全部转义，javascript:/data: 链接已剥离 -->
   <!-- eslint-disable-next-line vue/no-v-html -->
-  <div class="amd-body" @click="onClick" v-html="html" />
+  <div class="amd-body nw-selectable" @click="onClick" v-html="html" />
 </template>
 
 <style scoped>
@@ -201,6 +201,7 @@ async function onClick(e: MouseEvent): Promise<void> {
   font-family: var(--nw-mono);
   font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
+  user-select: none;
 }
 
 .amd-body :deep(.amd-code__copy) {

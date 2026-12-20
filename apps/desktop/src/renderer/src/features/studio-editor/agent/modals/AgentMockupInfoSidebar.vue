@@ -14,7 +14,7 @@ const { t } = useI18n()
   <aside class="info-side">
     <section v-if="mockup.notes" class="info-sec">
       <h4 class="info-sec__head">{{ t('studioEditor.agentChat.mockupInfoNotes') }}</h4>
-      <p class="info-sec__notes">{{ mockup.notes }}</p>
+      <p class="info-sec__notes nw-selectable">{{ mockup.notes }}</p>
     </section>
 
     <section class="info-sec">
@@ -51,7 +51,7 @@ const { t } = useI18n()
       </div>
       <ul v-else class="info-list">
         <li v-for="asset in mockup.packAssets" :key="asset" class="info-item info-item--static">
-          <span class="info-item__code">{{ asset }}</span>
+          <span class="info-item__code nw-selectable">{{ asset }}</span>
         </li>
       </ul>
     </section>
@@ -66,7 +66,7 @@ const { t } = useI18n()
       <ul class="info-list">
         <li v-for="(w, i) in mockup.warnings" :key="i" class="warn-item">
           <NTag size="small" type="warning" :bordered="false">{{ w.code }}</NTag>
-          <span class="warn-item__detail">{{ w.detail }}</span>
+          <span class="warn-item__detail nw-selectable">{{ w.detail }}</span>
         </li>
       </ul>
     </section>

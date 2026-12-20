@@ -162,6 +162,10 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+.marquee__copy[aria-hidden='true'] {
+  user-select: none;
+}
+
 .marquee.is-moving {
   mask-image: linear-gradient(
     90deg,

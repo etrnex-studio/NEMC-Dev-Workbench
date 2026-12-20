@@ -131,8 +131,10 @@ function onKey(event: KeyboardEvent): void {
           <span>{{ timeOf(r) }}</span>
           <span>{{ t('logs.debug.duration', { ms: r.durationMs }) }}</span>
         </div>
-        <code class="result__code">{{ firstLine(r.code) }}</code>
-        <pre class="result__output">{{ r.output || t('logs.debug.emptyOutput') }}</pre>
+        <code class="result__code nw-selectable">{{ firstLine(r.code) }}</code>
+        <pre class="result__output nw-selectable">{{
+          r.output || t('logs.debug.emptyOutput')
+        }}</pre>
       </li>
     </ul>
   </div>
