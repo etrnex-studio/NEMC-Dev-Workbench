@@ -25,11 +25,12 @@ const { t } = useI18n()
 const highRiskReasons = computed(() => {
   if (!props.preview) return []
   const out: string[] = []
+  const perms = new Set(props.preview.permissions.map((p) => p.permission))
   if (props.preview.hasMcdkDll) out.push(t('plugins.install.riskMcdkDll'))
   if (props.preview.hasSidecar) out.push(t('plugins.install.riskSidecar'))
-  if (props.preview.permissions.some((p) => p.permission === 'testing:mcdk-execute')) {
-    out.push(t('plugins.install.riskExecuteCode'))
-  }
+  if (perms.has('testing:mcdk-execute')) out.push(t('plugins.install.riskExecuteCode'))
+  if (perms.has('platform:write')) out.push(t('plugins.install.riskPlatformWrite'))
+  if (perms.has('platform:publish')) out.push(t('plugins.install.riskPlatformPublish'))
   return out
 })
 </script>

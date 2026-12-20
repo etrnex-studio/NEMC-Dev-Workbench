@@ -20,7 +20,7 @@ import { createPublicFetch } from './infra/public-fetch'
 import { createSecretStore } from './infra/secret-store'
 import { createVsCodeLauncher } from './infra/vscode-launcher'
 import { createPublisher, type Publish } from './ipc/events'
-import { createIpcRouter, type AnyRoute } from './ipc/router'
+import { createIpcRouter, createRouteCaller, type AnyRoute } from './ipc/router'
 import { lateBound } from './late-bound'
 import type { QuitAction } from '../shared/dto/app'
 import { editorChatId, type AgentChatStreamEvent } from '../shared/dto/agent-chat'
@@ -267,6 +267,7 @@ function createLocalAndEditor(
     readonly dialogs: FileDialogs
     readonly vcs: ReturnType<typeof createVcsModules>
     readonly session: ReturnType<typeof createSession>
+    readonly marketing: ReturnType<typeof createPlatformModules>['marketing']
     readonly webapp: ReturnType<typeof createPlatformModules>['webapp']
     readonly publish: Publish
     readonly windows: () => BrowserWindow[]
@@ -275,6 +276,10 @@ function createLocalAndEditor(
 ) {
   const locale = async () => (await input.settings.service.get()).locale
   const editorRefresh = lateBound<() => Promise<void>>('编辑器插件槽位刷新')
+  const platformCall = createRouteCaller(
+    [...input.webapp.routes, ...input.marketing.routes],
+    input.logger
+  )
   const local = createLocalModules(input.logger, {
     paths: input.paths,
     entry: input.entry,
@@ -285,6 +290,9 @@ function createLocalAndEditor(
     identity: input.session.activeIdentity,
     publish: input.publish,
     platform: { download: input.webapp.downloadPackage, coverImage: input.webapp.coverImage },
+    platformApi: {
+      invoke: (channel, payload) => platformCall(channel as never, payload as never)
+    },
     chooseSave: createSavePathChooser(() => input.windows()[0], locale),
     mcpPermissions: async () => mcpHooks.get().permissions(),
     onPluginsChanged: () => (mcpHooks.get().refresh(), void editorRefresh.get()())
@@ -318,7 +326,7 @@ function createModules(paths: AppPaths, logger: Logger, ui: BootstrapUi) {
   const vcs = createVcsModules(paths, logger, { settings: settings.service, dialogs, secrets })
   const mcpHooks = lateBound<McpHooks>('MCP 工具桥接')
   const { local, studioEditor, bindEditorClosed } = createLocalAndEditor(
-    { paths, logger, entry, settings, dialogs, vcs, session, webapp, publish, windows },
+    { paths, logger, entry, settings, dialogs, vcs, session, marketing, webapp, publish, windows },
     mcpHooks
   )
   projects.set(local.projects)

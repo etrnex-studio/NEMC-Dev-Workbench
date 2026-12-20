@@ -8,7 +8,12 @@ import { createPluginNet } from './infra/plugin-net'
 import { createPluginSidecarHost } from './infra/plugin-sidecar'
 import { createPluginWorkerHost } from './infra/plugin-worker-host'
 import type { Publish } from './ipc/events'
-import { createPluginsModule, type PluginsDeps, type PluginsModule } from './modules/plugins'
+import {
+  createPluginsModule,
+  type PluginsDeps,
+  type PluginsModule,
+  type PluginsPlatformPort
+} from './modules/plugins'
 import type { ProjectsService } from './modules/projects'
 import type { TestingControl } from './modules/testing'
 import type { RendererEntry } from './windows/main-window'
@@ -22,6 +27,7 @@ export interface PluginsBootstrapPorts {
   readonly dialogs: FileDialogs
   readonly projects: () => ProjectsService
   readonly testing: () => TestingControl
+  readonly platformApi?: PluginsPlatformPort
   readonly githubToken: () => Promise<string | null>
   readonly mcdkVersion: () => Promise<string | null>
   readonly devpackVersion: () => Promise<string | null>
@@ -122,6 +128,7 @@ export function createPluginsBootstrap(p: PluginsBootstrapPorts): PluginsBootstr
       isDllInUse: (dllPath) => p.testing().isDllInUse(dllPath)
     },
     projects: createProjectsPort(p.projects),
+    platformApi: p.platformApi,
     dialogs: {
       chooseArchive: () =>
         p.dialogs.choosePath({

@@ -34,7 +34,10 @@ export const PLUGIN_PERMISSIONS = [
   'fs:data',
   'mcp:tools',
   'editor:slots',
-  'ui:webview'
+  'ui:webview',
+  'platform:read',
+  'platform:write',
+  'platform:publish'
 ] as const
 
 export type PluginPermission = (typeof PLUGIN_PERMISSIONS)[number]
@@ -42,7 +45,7 @@ export type PluginPermissionRisk = 'low' | 'medium' | 'high'
 
 export interface PluginPermissionMeta {
   readonly permission: PluginPermission
-  readonly domain: 'testing' | 'sidecar' | 'network' | 'fs' | 'mcp' | 'editor' | 'ui'
+  readonly domain: 'testing' | 'sidecar' | 'network' | 'fs' | 'mcp' | 'editor' | 'ui' | 'platform'
   readonly risk: PluginPermissionRisk
   readonly highRisk: boolean
 }
@@ -131,6 +134,24 @@ export const PLUGIN_PERMISSION_META: Readonly<Record<PluginPermission, PluginPer
     domain: 'ui',
     risk: 'low',
     highRisk: false
+  },
+  'platform:read': {
+    permission: 'platform:read',
+    domain: 'platform',
+    risk: 'medium',
+    highRisk: false
+  },
+  'platform:write': {
+    permission: 'platform:write',
+    domain: 'platform',
+    risk: 'high',
+    highRisk: true
+  },
+  'platform:publish': {
+    permission: 'platform:publish',
+    domain: 'platform',
+    risk: 'high',
+    highRisk: true
   }
 }
 

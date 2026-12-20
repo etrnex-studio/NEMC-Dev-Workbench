@@ -205,6 +205,11 @@ interface PluginsDialogsPort {
   chooseDevDir(): Promise<Result<string>>
 }
 
+/** 宿主代为调用平台业务 IPC 的窄端口（仅注入 webapp/marketing 平台路由，绝不注入会话/凭据路由）。 */
+export interface PluginsPlatformPort {
+  invoke(channel: string, payload: unknown): Promise<Result<unknown>>
+}
+
 export interface PluginsDeps {
   readonly createWorkerHost: (callbacks: PluginWorkerHostCallbacks) => PluginWorkerHostPort
   readonly net: PluginNetPort
@@ -213,6 +218,7 @@ export interface PluginsDeps {
   readonly githubToken?: () => Promise<string | null>
   readonly testing: PluginsTestingPort
   readonly projects: PluginsProjectsPort
+  readonly platformApi?: PluginsPlatformPort
   readonly dialogs: PluginsDialogsPort
   readonly openToolWindow: (
     pluginId: string,

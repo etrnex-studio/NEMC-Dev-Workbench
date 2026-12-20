@@ -25,19 +25,19 @@
 
 ## 2. 共享契约与清单校验
 
-`@workbench/plugin-contract` 对外提供统一冻结契约（`PLUGIN_CONTRACT_VERSION = '1.0.0'`、`PLUGIN_SCHEMA_VERSION = 1`）：
+`@workbench/plugin-contract` 对外提供统一冻结契约（`PLUGIN_CONTRACT_VERSION = '1.1.0'`、`PLUGIN_SCHEMA_VERSION = 1`）：
 
 1. **清单校验器（`validatePluginManifest(raw)`）**：
    - `id`：kebab-case 标识（`^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$`）；`name`：非空且不超过 64 字符；`version`：标准 SemVer。
    - `tier`：`'declarative' | 'worker' | 'sidecar'`；仅 `'worker'` / `'sidecar'` 需要相对路径 `main`（禁止 `..` 与绝对路径）。
    - `icon`：可选 `PluginIconManifest`（相对包内光栅图标路径 `path`，或 `gradientPreset` + `label`）。
    - `activationEvents`：显式事件枚举，包含 `onCommand:<id>`、`onView:<viewId>`（覆盖 `plugins-hub` / `project-tab` / `tool-window` / `editor-dock` / `editor-domain` / `sidebar-page`）、`onProjectOpen`、`onBeforeTestLaunch`、`onMcpTool:<name>`、`onEditorDomain:<domain>`、`onStartup`，拒绝滥用无意义通配符 `*`。
-   - `permissions`：按 `<domain>:<action>` 声明（`testing:packs`、`testing:mcdk-dll`、`testing:mcdk-bridge`、`testing:mcdk-execute`、`testing:window-style`、`testing:options-txt`、`sidecar:spawn`、`network:github`、`network:http`、`fs:project-read`、`fs:data`、`mcp:tools`、`editor:slots`、`ui:webview`）。
+   - `permissions`：按 `<domain>:<action>` 声明（`testing:packs`、`testing:mcdk-dll`、`testing:mcdk-bridge`、`testing:mcdk-execute`、`testing:window-style`、`testing:options-txt`、`sidecar:spawn`、`network:github`、`network:http`、`fs:project-read`、`fs:data`、`mcp:tools`、`editor:slots`、`ui:webview`、`platform:read`、`platform:write`、`platform:publish`）。
    - `contributes`：按需声明 `commands`、`views`（支持 `declarative` 与 `iframe`；`slot` 枚举 `PLUGIN_VIEW_SLOTS` 包含 `'plugins-hub' | 'project-tab' | 'tool-window' | 'editor-dock' | 'editor-domain' | 'sidebar-page'`，其中 `'sidebar-page'` 支持可选排序权重 `order`〔缺省 `100`〕与局部图标路径 `icon`）、`packs`（含 `worldStateImpact: 'none' | 'ephemeral' | 'mutating'`）、`mcdk`（DLL 路径、`injectionMode: 'config' | 'env'`、SHA256、版本范围、多 ABI `variants`、白名单 `windowStyle`、`optionsTxt`）、`sidecar`、`sharedTools`、`mcpTools`（仅允许 `read | local | write` 风险，禁止 `platform`）与 `editor`（`domains` 与 `dockTabs`）。
    - `resources.memoryMb`：Tier 1 堆内存申请，默认 `96`，合法范围 `64..256`。
 2. **版本化 JSON-RPC v1 信封与项目资产接口（`PluginProjectsApi`）**：
    - 消息格式为 `{ v: 1, id, kind: 'request' | 'response' | 'event', capability, method, payload }`。
-   - 宿主暴露能力集：`context`、`projects`（受 `fs:project-read` 门控：`list()`、`getSnapshot(projectId)`、`listAssets(projectId, filter?)`、`resolveAssetMedia(projectId, relativePath)`，仅返回脱敏 `ProjectSnapshot` 与资产元数据，绝不含账号绑定 Cookie/token/secrets）、`testing`（`listInstances` 含 `gamePid`、`mcdkBridge.callTool` / `executeCode`、`registerLaunchHook`）、`tasks`、`ui`（`setViewSchema`、`postIframeMessage`、`registerMediaArtifact`）、`sidecar`、`storage`（持久化于 `data/<pluginId>/kv.json`）。
+   - 宿主暴露能力集：`context`、`projects`（受 `fs:project-read` 门控：`list()`、`getSnapshot(projectId)`、`listAssets(projectId, filter?)`、`resolveAssetMedia(projectId, relativePath)`，仅返回脱敏 `ProjectSnapshot` 与资产元数据，绝不含账号绑定 Cookie/token/secrets）、`platform`（通过 `runtime/platform-bridge.ts` 与 `runtime/platform-channels.ts` 代理访问网易开发者平台全部 `webapp` 与 `marketing` 业务通道，提供 `listChannels()`、`call()`、`read()`、`write()`、`publish()` 以及 `listListings()` / `getListingDetail()` / `getItemDetail()` / `getListingBriefs()` / `getListingRows()` / `getListingFeedback()` / `getEditorItem()` / `saveEditorItem()` / `getDeveloperOverview()` 便捷接口，严格按通道白名单校验 `platform:read`〔中风险〕/`platform:write`〔高风险〕/`platform:publish`〔高风险〕并对读本地项目包的上传通道叠加 `fs:project-read` 校验，审计记录高危写入调用，绝不暴露 `accounts:*`/`session:*`/`login:*` 或 Cookie/secrets）、`testing`（`listInstances` 含 `gamePid`、`mcdkBridge.callTool` / `executeCode`、`registerLaunchHook`）、`tasks`、`ui`（`setViewSchema`、`postIframeMessage`、`registerMediaArtifact`）、`sidecar`、`storage`（持久化于 `data/<pluginId>/kv.json`）。
    - **项目元素资产扫描与安全校验（`runtime/project-assets.ts`）**：通过轻量无子进程项目快照直读（不触发 `git status` 或封面 Base64 编码）与有界遍历（最大深度 `12`、目录上限 `2000`、文件上限 `10_000`、`limit <= 1000`，强制跳过 `db/`、`node_modules/`、`.git/`、`.mcwb/`、`.mcs/`、隐藏 `.` 目录及符号链接）输出 10 类语义资产（`textures`、`models`、`animations`、`ui`、`entities`、`items`、`blocks`、`scripts`、`packs`、`other`）；`resolveAssetMedia` 先经安全相对路径与跳过目录校验，再经 `realpath` containment 与白名单媒体后缀（`.png`/`.jpg`/`.jpeg`/`.webp`/`.tga`/`.mp4`/`.webm`/`.ogg`/`.wav`/`.mp3`）校验后颁发受控 `nw-media://` 预览令牌。
 3. **Declarative UI v1 Schema**：
    - 严格有限节点联合类型：`column`、`row`、`card`、`alert`、`stat`、`infoRows`、`progress`、`table`、`form`、`button`、`logTail`、`mediaPreview`、`tabs`、`divider`、`badge`、`empty`、`projectPicker`、`projectCard`、`assetGrid`。Schema 校验器在契约层与渲染层双侧阻断任意 HTML 或脚本字段。

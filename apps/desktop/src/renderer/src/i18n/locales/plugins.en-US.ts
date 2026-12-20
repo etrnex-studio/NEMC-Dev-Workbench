@@ -153,6 +153,10 @@ const plugins: typeof pluginsZh = {
     riskMcdkDll: 'Injects a native MCDK DLL into test instances.',
     riskSidecar: 'Spawns declared local sidecar executables.',
     riskExecuteCode: 'Executes debug code inside running test instances.',
+    riskPlatformWrite:
+      'Can modify developer platform drafts/settings, upload packages or media, reply to player feedback, and submit campaign applications.',
+    riskPlatformPublish:
+      'Can perform irreversible platform actions: submit/cancel review, self-test, publish online, delete remote items, change team members, or trigger settlements/deposits.',
     source: 'Source',
     sha256: 'SHA256',
     permissionsTitle: 'Requested permissions',

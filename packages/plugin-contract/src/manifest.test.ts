@@ -20,7 +20,7 @@ function baseManifest(): Record<string, unknown> {
 
 describe('validatePluginManifest', () => {
   it('导出版本常量并接受合法的 worker 清单', () => {
-    expect(PLUGIN_CONTRACT_VERSION).toBe('1.0.0')
+    expect(PLUGIN_CONTRACT_VERSION).toBe('1.1.0')
     expect(PLUGIN_SCHEMA_VERSION).toBe(1)
     const res = validatePluginManifest(baseManifest())
     expect(res.ok).toBe(true)

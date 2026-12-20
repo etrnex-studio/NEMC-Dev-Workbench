@@ -15,6 +15,7 @@ export const PLUGIN_RPC_VERSION = 1
 export const PLUGIN_RPC_CAPABILITIES = [
   'context',
   'projects',
+  'platform',
   'testing',
   'tasks',
   'ui',
@@ -164,9 +165,53 @@ export interface PluginStorageApi {
   setState(key: string, val: unknown): Promise<void>
 }
 
+export type PluginPlatformPermission = 'platform:read' | 'platform:write' | 'platform:publish'
+
+export interface PluginPlatformChannelInfo {
+  readonly channel: string
+  readonly permission: PluginPlatformPermission
+  readonly risk: 'medium' | 'high'
+}
+
+/**
+ * 宿主代理的开发者平台能力：经当前已登录会话访问网易开发者平台数据与操作，
+ * 绝不暴露 Cookie、令牌或 secrets.json，按通道细粒度校验 platform:read / platform:write / platform:publish。
+ */
+export interface PluginPlatformApi {
+  /** 列出当前宿主允许插件调用的全部平台通道及其所需权限与风险等级。 */
+  listChannels(): Promise<readonly PluginPlatformChannelInfo[]>
+  /** 通用平台通道调用，宿主按通道所属分类自动校验对应平台权限。 */
+  call<T = unknown>(channel: string, payload?: unknown): Promise<T>
+  /** 显式只读调用，仅允许属于 platform:read 的通道。 */
+  read<T = unknown>(channel: string, payload?: unknown): Promise<T>
+  /** 显式写入调用，仅允许属于 platform:write 的通道（高风险）。 */
+  write<T = unknown>(channel: string, payload?: unknown): Promise<T>
+  /** 显式审核/上架/删除/资金/成员权限类调用，仅允许属于 platform:publish 的通道（高风险）。 */
+  publish<T = unknown>(channel: string, payload?: unknown): Promise<T>
+  /** 获取上架组件列表（默认拉取全部状态分页，对应 listing:list）。 */
+  listListings<T = unknown>(query?: Readonly<Record<string, unknown>>): Promise<T>
+  /** 获取单个组件远端详情（对应 listing:detail）。 */
+  getListingDetail<T = unknown>(componentId: string): Promise<T>
+  /** getListingDetail 别名，便于直接按组件 ID 拉取远端详情。 */
+  getItemDetail<T = unknown>(componentId: string): Promise<T>
+  /** 批量获取组件简要信息（对应 listing:briefs）。 */
+  getListingBriefs<T = unknown>(componentIds: readonly string[]): Promise<T>
+  /** 批量获取组件在上架列表中的行（对应 listing:rows）。 */
+  getListingRows<T = unknown>(componentIds: readonly string[]): Promise<T>
+  /** 获取组件审核反馈（对应 listing:feedback）。 */
+  getListingFeedback<T = unknown>(componentId: string): Promise<T>
+  /** 获取编辑器完整组件数据（对应 editor:item）。 */
+  getEditorItem<T = unknown>(componentId: string): Promise<T>
+  /** 保存组件编辑内容（需 platform:write，对应 editor:save）。 */
+  saveEditorItem<T = unknown>(request: Readonly<Record<string, unknown>>): Promise<T>
+  /** 获取开发者中心总览（对应 developer:overview）。 */
+  getDeveloperOverview<T = unknown>(): Promise<T>
+}
+
 export interface PluginHostApi {
   readonly context: PluginContextApi
   readonly projects: PluginProjectsApi
+  readonly platform: PluginPlatformApi
   readonly testing: PluginTestingApi
   readonly tasks: PluginTasksApi
   readonly ui: PluginUiApi

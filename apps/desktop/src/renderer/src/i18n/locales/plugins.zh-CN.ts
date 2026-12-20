@@ -151,6 +151,10 @@ export default {
     riskMcdkDll: '将向开发测试实例注入原生 MCDK DLL。',
     riskSidecar: '允许启动清单声明的本机 Sidecar 可执行程序。',
     riskExecuteCode: '允许向运行中的游戏测试实例注入并执行调试代码。',
+    riskPlatformWrite:
+      '允许修改开发者平台组件草稿、上传资源包或素材、回复玩家反馈及提交活动表单。',
+    riskPlatformPublish:
+      '允许执行提交/撤销审核、自测、上架、删除远端内容、成员权限变更、结算提现与保证金支付等不可逆平台高危操作。',
     source: '来源',
     sha256: 'SHA256',
     permissionsTitle: '申请权限',

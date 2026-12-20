@@ -19,6 +19,7 @@ import {
   type PluginKvStore
 } from '../storage'
 import { emitViewUpdated, type PanelBridge } from './panels'
+import { handlePlatformCall } from './platform-bridge'
 import { listProjectAssetsForPlugin, resolveProjectAssetMediaForPlugin } from './project-assets'
 import type { TaskRegistry } from './tasks'
 
@@ -330,6 +331,15 @@ export function createHostRpcHandler(
     const { record } = loaded
     if (capability === 'context') return handleContextCall({ ctx, info: loaded, method, payload })
     if (capability === 'projects') return handleProjectsCall({ ctx, record, method, payload })
+    if (capability === 'platform') {
+      return handlePlatformCall({
+        platformApi: ctx.deps.platformApi,
+        logger: ctx.deps.logger,
+        record,
+        method,
+        payload
+      })
+    }
     if (capability === 'testing') return handleTestingCall({ ctx, record, method, payload })
     if (capability === 'tasks') return handleTasksCall({ ctx, record, method, payload })
     if (capability === 'ui') return handleUiCall({ ctx, info: loaded, method, payload })
