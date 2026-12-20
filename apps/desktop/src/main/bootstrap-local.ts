@@ -32,7 +32,7 @@ import {
 import { createGitModule } from './modules/git'
 import { createGithubModule, GITHUB_PREFIXES } from './modules/github'
 import { createLibraryModule } from './modules/library'
-import { PLUGINS_DIR, type TestingPluginsPort } from './modules/plugins'
+import { PLUGINS_DIR, type PluginsPlatformPort, type TestingPluginsPort } from './modules/plugins'
 import {
   createProjectsModule,
   emptyProjectIndex,
@@ -92,6 +92,7 @@ interface LocalPorts {
   readonly identity: () => Promise<{ platformKey: string; name: string } | null>
   readonly publish: Publish
   readonly platform: ProjectsDeps['platform']
+  readonly platformApi?: PluginsPlatformPort
   readonly chooseSave: ProjectsDeps['chooseSave']
   readonly mcpPermissions?: () => Promise<Readonly<Record<string, 'allow' | 'ask' | 'deny'>>>
   readonly onPluginsChanged?: () => void
@@ -299,6 +300,7 @@ function wireTestingAndPlugins(
     dialogs: p.dialogs,
     projects: () => projects.service,
     testing: () => devTest.testing.control,
+    platformApi: p.platformApi,
     githubToken: () => p.vcs.github.service.token(),
     mcdkVersion: async () => (await devTest.mcdk.service.status()).version,
     devpackVersion: async () => (await devpacks.service.current())?.version ?? null,

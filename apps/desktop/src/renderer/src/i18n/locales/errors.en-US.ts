@@ -89,7 +89,10 @@ export default {
   push_uuids_reset:
     'Pack UUIDs changed and the push UUID settings were reset; push again from the Platform tab of the project.',
   no_icon: 'This component has no icon yet',
-  demo_cover: 'Component icons of the demo account cannot be used as covers',
+  no_carousel: 'This component has no carousel images yet',
+  no_banner: 'This component has no homepage banner yet',
+  no_video_cover: 'This component has no video cover yet',
+  demo_cover: 'Component images of the demo account cannot be downloaded',
   demo_package:
     'The demo account cannot download packs from the platform. Choose a local archive instead.',
   git_missing: 'No usable Git. Detect it in Settings first.',

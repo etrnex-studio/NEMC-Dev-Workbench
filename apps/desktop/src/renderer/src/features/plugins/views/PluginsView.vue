@@ -136,6 +136,9 @@ function activePluginId(): string {
                       @rollback="hub.rollbackPlugin(activePluginId())"
                       @uninstall="(rm) => hub.uninstallPlugin(activePluginId(), rm)"
                       @run-command="(cid) => hub.executeCommand(activePluginId(), cid)"
+                      @update-permissions="
+                        (perms) => hub.updatePermissions(activePluginId(), perms)
+                      "
                       @open-window="(vid) => hub.openViewWindow(activePluginId(), vid)"
                       @select-view="(vid) => hub.selectPlugin(activePluginId(), vid)"
                       @clear-logs="hub.clearLogs"

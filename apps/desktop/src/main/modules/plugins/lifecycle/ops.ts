@@ -1,5 +1,5 @@
 /** 插件启用/禁用、手动与自动版本回滚、DLL 占用检测及 Windows 延迟卸载操作。 */
-import type { PluginManifest } from '@workbench/plugin-contract'
+import type { PluginManifest, PluginPermission } from '@workbench/plugin-contract'
 import { fail, isOk, ok, type Result } from '@workbench/shared'
 import { pathExists } from '../../../infra/fs-probe'
 import type { JsonStore } from '../../../infra/json-store'
@@ -18,6 +18,7 @@ import {
   type PluginStoragePaths,
   type PluginsStateFile
 } from '../storage'
+import { checkManifestCompatibility } from './compat'
 
 interface LifecycleOpsDeps {
   readonly deps: PluginsDeps
@@ -32,8 +33,13 @@ interface LifecycleOpsDeps {
 
 interface LifecycleOps {
   setEnabled(pluginId: string, enabled: boolean): Promise<Result<PersistedPluginRecord>>
+  setPermissions(
+    pluginId: string,
+    grantedPermissions: readonly PluginPermission[]
+  ): Promise<Result<PersistedPluginRecord>>
   rollback(pluginId: string, reason?: string): Promise<Result<PersistedPluginRecord>>
   uninstall(pluginId: string, removeData?: boolean): Promise<Result<null>>
+  reconcileCompatibility(): Promise<void>
 }
 
 async function checkDllsNotInUse(
@@ -58,6 +64,41 @@ async function checkDllsNotInUse(
   return ok(null)
 }
 
+async function ensureCompatibleBeforeEnable(input: {
+  readonly ctx: LifecycleOpsDeps
+  readonly record: PersistedPluginRecord
+  readonly manifest: Result<PluginManifest>
+  readonly now: () => number
+}): Promise<Result<null>> {
+  const { ctx, record, manifest, now } = input
+  if (!isOk(manifest)) {
+    if (record.state !== 'incompatible') return ok(null)
+    return fail('invalid', record.faultReason ?? '插件与当前环境不兼容，无法启用', {
+      code: 'plugin_incompatible'
+    })
+  }
+  const compat = checkManifestCompatibility(manifest.value, {
+    platform: ctx.deps.platform ?? process.platform,
+    workbenchVersion: ctx.deps.appVersion
+  })
+  if (compat.compatible) return ok(null)
+  const blocked: PersistedPluginRecord = {
+    ...record,
+    enabled: false,
+    state: 'incompatible',
+    faultReason: compat.reason,
+    updatedAt: now()
+  }
+  await ctx.stateStore.update((prev) => ({
+    ...prev,
+    plugins: { ...prev.plugins, [record.id]: blocked }
+  }))
+  await ctx.onRegistryMutated(record.id, manifest.value)
+  return fail('invalid', compat.reason ?? '插件与当前环境不兼容，无法启用', {
+    code: 'plugin_incompatible'
+  })
+}
+
 async function setEnabledImpl(input: {
   readonly ctx: LifecycleOpsDeps
   readonly pluginId: string
@@ -75,9 +116,10 @@ async function setEnabledImpl(input: {
     const latest = (await ctx.stateStore.read()).plugins[pluginId]
     return ok(latest ?? { ...record, enabled: false, state: 'installed_disabled' })
   }
-  if (record.state === 'incompatible') {
-    return fail('invalid', '插件与当前环境不兼容，无法启用', { code: 'plugin_incompatible' })
-  }
+  const paths = await ctx.getPaths()
+  const manifest = await readManifestFromDir(resolvePluginRootDir(paths.baseRoot, record))
+  const compatCheck = await ensureCompatibleBeforeEnable({ ctx, record, manifest, now })
+  if (!isOk(compatCheck)) return compatCheck
   ctx.workerHost.resetFault(pluginId)
   const next: PersistedPluginRecord = {
     ...record,
@@ -91,8 +133,6 @@ async function setEnabledImpl(input: {
     ...prev,
     plugins: { ...prev.plugins, [pluginId]: next }
   }))
-  const paths = await ctx.getPaths()
-  const manifest = await readManifestFromDir(resolvePluginRootDir(paths.baseRoot, next))
   await ctx.onRegistryMutated(pluginId, isOk(manifest) ? manifest.value : undefined)
   if (
     isOk(manifest) &&
@@ -102,6 +142,38 @@ async function setEnabledImpl(input: {
     await ctx.workerManager.ensureActive(pluginId, 'onStartup')
   }
   return ok((await ctx.stateStore.read()).plugins[pluginId] ?? next)
+}
+
+function buildRolledBackRecord(input: {
+  readonly record: PersistedPluginRecord
+  readonly manifest: PluginManifest
+  readonly deps: PluginsDeps
+  readonly reason: string | undefined
+  readonly now: () => number
+}): PersistedPluginRecord {
+  const { record, manifest, deps, reason, now } = input
+  const compat = checkManifestCompatibility(manifest, {
+    platform: deps.platform ?? process.platform,
+    workbenchVersion: deps.appVersion
+  })
+  const nextState = !compat.compatible
+    ? 'incompatible'
+    : record.enabled
+      ? 'enabled_dormant'
+      : 'installed_disabled'
+  return {
+    ...record,
+    name: manifest.name,
+    activeVersion: record.previousVersion ?? record.activeVersion,
+    previousVersion: null,
+    enabled: compat.compatible ? record.enabled : false,
+    grantedPermissions: record.previousPermissions ?? manifest.permissions,
+    previousPermissions: undefined,
+    state: nextState,
+    faultReason: !compat.compatible ? compat.reason : (reason ?? null),
+    crashTimestamps: [],
+    updatedAt: now()
+  }
 }
 
 async function rollbackImpl(input: {
@@ -130,18 +202,13 @@ async function rollbackImpl(input: {
   )
   const manifest = await readManifestFromDir(targetDir)
   if (!isOk(manifest)) return manifest
-  const restored: PersistedPluginRecord = {
-    ...record,
-    name: manifest.value.name,
-    activeVersion: record.previousVersion,
-    previousVersion: null,
-    grantedPermissions: record.previousPermissions ?? manifest.value.permissions,
-    previousPermissions: undefined,
-    state: record.enabled ? 'enabled_dormant' : 'installed_disabled',
-    faultReason: reason ?? null,
-    crashTimestamps: [],
-    updatedAt: now()
-  }
+  const restored = buildRolledBackRecord({
+    record,
+    manifest: manifest.value,
+    deps: ctx.deps,
+    reason,
+    now
+  })
   await ctx.stateStore.update((prev) => ({
     ...prev,
     plugins: { ...prev.plugins, [pluginId]: restored }
@@ -194,11 +261,100 @@ async function uninstallImpl(
   return ok(null)
 }
 
+async function reconcileCompatibilityImpl(ctx: LifecycleOpsDeps, now: () => number): Promise<void> {
+  const [paths, state] = await Promise.all([ctx.getPaths(), ctx.stateStore.read()])
+  const updates: Record<string, PersistedPluginRecord> = {}
+  const env = {
+    platform: ctx.deps.platform ?? process.platform,
+    workbenchVersion: ctx.deps.appVersion
+  }
+  for (const record of Object.values(state.plugins)) {
+    const manifest = await readManifestFromDir(resolvePluginRootDir(paths.baseRoot, record))
+    if (!isOk(manifest)) continue
+    const compat = checkManifestCompatibility(manifest.value, env)
+    if (!compat.compatible) {
+      if (
+        record.state !== 'incompatible' ||
+        record.enabled ||
+        record.faultReason !== compat.reason
+      ) {
+        updates[record.id] = {
+          ...record,
+          enabled: false,
+          state: 'incompatible',
+          faultReason: compat.reason,
+          updatedAt: now()
+        }
+      }
+    } else if (record.state === 'incompatible') {
+      updates[record.id] = {
+        ...record,
+        enabled: false,
+        state: 'installed_disabled',
+        faultReason: null,
+        updatedAt: now()
+      }
+    }
+  }
+  if (Object.keys(updates).length === 0) return
+  await ctx.stateStore.update((prev) => ({
+    ...prev,
+    plugins: { ...prev.plugins, ...updates }
+  }))
+}
+
+async function setPermissionsImpl(input: {
+  readonly ctx: LifecycleOpsDeps
+  readonly pluginId: string
+  readonly grantedPermissions: readonly PluginPermission[]
+  readonly now: () => number
+}): Promise<Result<PersistedPluginRecord>> {
+  const { ctx, pluginId, grantedPermissions, now } = input
+  const state = await ctx.stateStore.read()
+  const record = state.plugins[pluginId]
+  if (!record) return fail('invalid', '找不到指定插件', { code: 'plugin_not_found' })
+  const paths = await ctx.getPaths()
+  const manifestRes = await readManifestFromDir(resolvePluginRootDir(paths.baseRoot, record))
+  if (!isOk(manifestRes)) return manifestRes
+  const declared = manifestRes.value.permissions
+  const requestedSet = new Set<PluginPermission>(grantedPermissions)
+  const nextGranted = declared.filter((perm) => requestedSet.has(perm))
+  const wasRunning = ctx.workerHost.isRunning(pluginId)
+  if (wasRunning) {
+    await ctx.workerManager.deactivate(pluginId, 'enabled_dormant')
+  }
+  const latest = (await ctx.stateStore.read()).plugins[pluginId] ?? record
+  const updated: PersistedPluginRecord = {
+    ...latest,
+    grantedPermissions: nextGranted,
+    updatedAt: now()
+  }
+  await ctx.stateStore.update((prev) => ({
+    ...prev,
+    plugins: { ...prev.plugins, [pluginId]: updated }
+  }))
+  await ctx.onRegistryMutated(pluginId, manifestRes.value)
+  if (
+    updated.enabled &&
+    updated.state !== 'incompatible' &&
+    manifestRes.value.tier !== 'declarative' &&
+    (wasRunning ||
+      manifestRes.value.activationEvents.includes('onStartup') ||
+      ctx.panels.hasOpenViews(pluginId))
+  ) {
+    await ctx.workerManager.ensureActive(pluginId, 'permissionsChanged')
+  }
+  return ok((await ctx.stateStore.read()).plugins[pluginId] ?? updated)
+}
+
 export function createLifecycleOps(ctx: LifecycleOpsDeps): LifecycleOps {
   const now = ctx.deps.now ?? Date.now
   return {
     setEnabled: (pluginId, enabled) => setEnabledImpl({ ctx, pluginId, enabled, now }),
+    setPermissions: (pluginId, grantedPermissions) =>
+      setPermissionsImpl({ ctx, pluginId, grantedPermissions, now }),
     rollback: (pluginId, reason) => rollbackImpl({ ctx, pluginId, reason, now }),
-    uninstall: (pluginId, removeData = false) => uninstallImpl(ctx, pluginId, removeData)
+    uninstall: (pluginId, removeData = false) => uninstallImpl(ctx, pluginId, removeData),
+    reconcileCompatibility: () => reconcileCompatibilityImpl(ctx, now)
   }
 }

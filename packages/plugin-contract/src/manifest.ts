@@ -3,7 +3,7 @@ import type { JsonSchemaObject, PluginWindowStyleOverride } from './dto'
 import type { PluginPermission, PluginTier } from './lifecycle'
 import type { DeclarativeNode } from './ui-schema'
 
-export const PLUGIN_CONTRACT_VERSION = '1.0.0'
+export const PLUGIN_CONTRACT_VERSION = '1.1.0'
 export const PLUGIN_SCHEMA_VERSION = 1
 export const PLUGIN_DEFAULT_MEMORY_MB = 96
 export const PLUGIN_MIN_MEMORY_MB = 64

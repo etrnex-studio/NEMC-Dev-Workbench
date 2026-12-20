@@ -146,12 +146,36 @@ export type ListingDetailView = Omit<
 
 export type ListingPage = Page<ListingRowView>
 
-/** 组件的图标、名称、类别与状态；取自组件详情，主进程按账号短时缓存。 */
+/** 平台图片槽位约定：5 为组件图标，1001 起为组件轮播图（按槽位编号升序）。 */
+export const PLATFORM_ICON_SLOT = 5
+const PLATFORM_CAROUSEL_SLOT_MIN = 1001
+const PLATFORM_CAROUSEL_SLOT_MAX = 1099
+
+export const isPlatformCarouselSlot = (slotId: number): boolean =>
+  Number.isInteger(slotId) &&
+  slotId >= PLATFORM_CAROUSEL_SLOT_MIN &&
+  slotId <= PLATFORM_CAROUSEL_SLOT_MAX
+
+/** 平台组件的图片来源标识：槽位（5 图标 / 1001+ 轮播图）、资源中心首页轮播推广图或视频封面。 */
+export type PlatformImageRef =
+  | { readonly kind: 'slot'; readonly slotId: number }
+  | { readonly kind: 'banner' }
+  | { readonly kind: 'video-cover'; readonly index: number }
+
+/** 平台图片的选取目标：组件图标、首张可用轮播图，或具体图片来源。 */
+export type PlatformImageTarget = 'icon' | 'first-carousel' | PlatformImageRef
+
+/** 可用作项目卡片背景的平台图片条目（轮播图、首页轮播推广图、视频封面），仅含允许显示的地址。 */
+export type ItemBackgroundImage = PlatformImageRef & { readonly url: string }
+
+/** 组件的图标、背景候选图、名称、类别与状态；取自组件详情，主进程按账号短时缓存。 */
 export interface ItemBrief {
   readonly id: string
   readonly name: string
   /** 图标槽位的图片；没有或不可显示时为空。 */
   readonly iconUrl: string
+  /** 平台背景候选图（按顺序：轮播图 1001+ → 首页轮播推广图 → 视频封面）；没有或不可显示时为空数组。 */
+  readonly backgroundImages: readonly ItemBackgroundImage[]
   readonly typeName: string
   readonly status: ListingStatus
   readonly priceType: ListingPriceType

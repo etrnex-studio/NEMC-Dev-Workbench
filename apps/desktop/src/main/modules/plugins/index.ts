@@ -11,7 +11,12 @@ import type {
 import { createPluginsRuntime, type PluginsService } from './plugins.service'
 
 export { PLUGINS_DIR } from './storage'
-export type { McpPluginsPort, PluginsDeps, TestingPluginsPort } from './plugins.ports'
+export type {
+  McpPluginsPort,
+  PluginsDeps,
+  PluginsPlatformPort,
+  TestingPluginsPort
+} from './plugins.ports'
 
 export interface PluginsModule {
   readonly service: PluginsService

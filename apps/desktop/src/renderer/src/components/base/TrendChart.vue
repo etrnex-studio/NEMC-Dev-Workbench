@@ -3,8 +3,8 @@
  * 折线图 / 柱状图：多条序列、横向类目轴、自动刻度、悬停提示、图例开关。
  * 只负责展示，数据与文案由调用方传入；颜色取 token。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { niceTicks } from './chart-scale'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { niceTicks, tooltipStyle } from './chart-scale'
 
 export interface ChartSeries {
   readonly name: string
@@ -28,18 +28,38 @@ const props = withDefaults(
 const TONES = ['primary', 'info', 'warning', 'purple', 'cyan', 'error']
 // 按容器的实际宽度布局（1 个单位 = 1 像素），文字与线宽不随宽度放大
 const box = ref<HTMLElement | null>(null)
+const tip = ref<HTMLElement | null>(null)
 const width = ref(600)
+const tipWidth = ref(0)
 let observer: ResizeObserver | undefined
+let tipObserver: ResizeObserver | undefined
+
+function measureTip(): void {
+  if (tip.value) tipWidth.value = Math.ceil(tip.value.getBoundingClientRect().width)
+}
+
 onMounted(() => {
   observer = new ResizeObserver(([entry]) => {
     if (entry) width.value = Math.max(240, Math.round(entry.contentRect.width))
   })
   if (box.value) observer.observe(box.value)
+  tipObserver = new ResizeObserver(() => measureTip())
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  tipObserver?.disconnect()
+})
 const PAD = { left: 48, right: 12, top: 12, bottom: 24 }
 const hidden = ref<ReadonlySet<string>>(new Set())
 const hover = ref<number | null>(null)
+
+watch(tip, (el, prev) => {
+  if (prev) tipObserver?.unobserve(prev)
+  if (el) {
+    tipObserver?.observe(el)
+    measureTip()
+  }
+})
 
 const visible = computed(() => props.series.filter((s) => !hidden.value.has(s.name)))
 const ticks = computed(() => {
@@ -75,6 +95,20 @@ const tipText = (s: ChartSeries): string => {
   const v = hover.value === null ? undefined : s.values[hover.value]
   return `${s.name}：${v === null || v === undefined ? '-' : props.format(v)}`
 }
+
+const tipPosition = computed(() =>
+  hover.value === null
+    ? undefined
+    : tooltipStyle({
+        cursorX: x(hover.value),
+        containerWidth: width.value,
+        tipWidth: tipWidth.value
+      })
+)
+
+watch([hover, visible, width], () => {
+  if (hover.value !== null) void nextTick(measureTip)
+})
 
 function toggle(name: string): void {
   const next = new Set(hidden.value)
@@ -159,12 +193,11 @@ function onMove(e: MouseEvent): void {
         </template>
       </svg>
       <Transition name="nw-fade">
-        <div v-if="hover !== null" class="chart__tip" :style="{ left: `${x(hover)}px` }">
+        <div v-if="hover !== null" ref="tip" class="chart__tip" :style="tipPosition">
           <b>{{ labels[hover] }}</b>
           <span v-for="(s, i) in visible" :key="s.name">
-            <i
-              :style="{ background: toneOf(s, series.indexOf(s) >= 0 ? series.indexOf(s) : i) }"
-            />{{ tipText(s) }}
+            <i :style="{ background: toneOf(s, series.indexOf(s) >= 0 ? series.indexOf(s) : i) }" />
+            <span class="chart__tip-text">{{ tipText(s) }}</span>
           </span>
         </div>
       </Transition>
@@ -211,16 +244,12 @@ function onMove(e: MouseEvent): void {
 
 .chart__box {
   position: relative;
+  min-width: 0;
 }
 
 .chart__svg {
   display: block;
   width: 100%;
-}
-
-.chart__box {
-  min-width: 0;
-  overflow: hidden;
 }
 
 .chart__grid line {
@@ -267,27 +296,44 @@ function onMove(e: MouseEvent): void {
 .chart__tip {
   position: absolute;
   top: 8px;
+  z-index: 5;
   display: grid;
   gap: 2px;
   min-width: 120px;
+  max-width: calc(100% - 16px);
   padding: var(--nw-sp-2) var(--nw-sp-3);
   border: 1px solid var(--nw-border-strong);
   border-radius: var(--nw-radius-md);
   background: var(--nw-bg-overlay);
+  box-shadow: var(--nw-shadow-md, 0 8px 24px rgba(0, 0, 0, 0.24));
   font-size: var(--nw-fs-sm);
+  line-height: 1.4;
   pointer-events: none;
-  transform: translateX(-50%);
   white-space: nowrap;
 }
 
-.chart__tip span {
+.chart__tip b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart__tip > span {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   color: var(--nw-text-2);
 }
 
+.chart__tip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .chart__tip i {
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;

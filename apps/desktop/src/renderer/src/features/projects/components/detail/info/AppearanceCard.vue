@@ -59,7 +59,12 @@ const looks = useAppearanceMenu(toRef(props, 'project'), (next) => emit('changed
               <template #icon><ChevronDown :size="14" /></template>
             </NButton>
           </NDropdown>
-          <NDropdown trigger="click" :options="looks.background.value" @select="looks.select">
+          <NDropdown
+            trigger="click"
+            :options="looks.background.value"
+            @select="looks.select"
+            @update:show="(show: boolean) => show && looks.loadBriefs()"
+          >
             <NButton size="small" :disabled="looks.busy.value">
               {{ t('projects.info.appearance.changeBackground') }}
               <template #icon><ChevronDown :size="14" /></template>

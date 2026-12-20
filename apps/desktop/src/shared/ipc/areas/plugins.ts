@@ -1,5 +1,6 @@
 /** plugins 模块的 IPC 契约：插件安装、生命周期控制、视图桥与长任务中心。 */
 import type {
+  PluginPermission,
   PluginProjectAssetEntry,
   ProjectAssetFilter,
   ProjectSnapshot
@@ -25,6 +26,10 @@ export interface PluginsContract {
   'plugins:pick-dev-dir': { request: null; response: string | null }
   'plugins:install-confirm': { request: PluginInstallConfirmInput; response: PluginDetail }
   'plugins:set-enabled': { request: { pluginId: string; enabled: boolean }; response: PluginDetail }
+  'plugins:set-permissions': {
+    request: { pluginId: string; grantedPermissions: readonly PluginPermission[] }
+    response: PluginDetail
+  }
   'plugins:rollback': { request: { pluginId: string }; response: PluginDetail }
   'plugins:uninstall': { request: { pluginId: string; removeData?: boolean }; response: null }
   'plugins:run-command': {
@@ -116,6 +121,7 @@ export const PLUGINS_CHANNELS = [
   'plugins:pick-dev-dir',
   'plugins:install-confirm',
   'plugins:set-enabled',
+  'plugins:set-permissions',
   'plugins:rollback',
   'plugins:uninstall',
   'plugins:run-command',

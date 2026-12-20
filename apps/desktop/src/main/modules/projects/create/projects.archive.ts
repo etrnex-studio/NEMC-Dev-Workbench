@@ -21,7 +21,7 @@ import type { ArchivePlanView, ProjectType } from '../../../../shared/dto/projec
 import { extractZip, zipBudget, type ZipBudget } from '../../../infra/zip-archive'
 import { idFor, initRepo, newEntry, ownerFor } from './projects.create'
 import type { IndexAccess } from '../projects.index'
-import { platformCover } from '../info/projects.appearance'
+import { platformAppearance } from '../info/projects.appearance'
 import { writeMarker } from '../projects.marker'
 import { accountKey, newSalt } from '../packaging/projects.owner'
 import type { ProjectsDeps } from '../projects.ports'
@@ -226,19 +226,17 @@ async function workbenchFor(
   return attachPlatformBinding(deps, base, plan.componentId)
 }
 
-/** 来自平台组件时把组件图标存为封面，随首次提交一起入库；下载失败只记日志。 */
-async function withCover(
+/** 来自平台组件时把组件图标存为封面、首张轮播图存为背景，随首次提交一起入库；缺图或失败只记日志。 */
+async function withPlatformAppearance(
   deps: ProjectsDeps,
   plan: ArchivePlan,
   workbench: WorkbenchFile
 ): Promise<WorkbenchFile> {
   if (!plan.componentId) return workbench
-  const cover = await platformCover(plan.root, plan.componentId, deps)
-  if (!isOk(cover)) {
-    deps.logger.warn('projects', `没有取到组件图标：${cover.message}`)
-    return workbench
-  }
-  return { ...workbench, appearance: { ...workbench.appearance, cover: cover.value } }
+  const { appearance, warnings } = await platformAppearance(plan.root, plan.componentId, deps)
+  for (const warning of warnings) deps.logger.warn('projects', warning)
+  if (!appearance.cover && !appearance.background) return workbench
+  return { ...workbench, appearance: { ...workbench.appearance, ...appearance } }
 }
 
 /** 确认导入：忠实移入资源库 projects/（目录名由项目名生成），删除解压目录。 */
@@ -247,7 +245,11 @@ export async function importArchive(
   index: IndexAccess,
   input: { plan: ArchivePlan; name: string; initGit: boolean; type: ProjectType | null }
 ): Promise<Result<{ entry: ProjectEntry; warning: string | null }>> {
-  const workbench = await withCover(deps, input.plan, await workbenchFor(deps, { ...input, index }))
+  const workbench = await withPlatformAppearance(
+    deps,
+    input.plan,
+    await workbenchFor(deps, { ...input, index })
+  )
   const taken = new Set(await readdir(index.dirs.projects).catch(() => [] as string[]))
   const dir = safeDirName(input.name, taken)
   const path = join(index.dirs.projects, dir)

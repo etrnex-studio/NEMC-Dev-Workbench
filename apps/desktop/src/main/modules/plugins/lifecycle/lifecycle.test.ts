@@ -442,4 +442,120 @@ describe('12 态生命周期状态机', () => {
     expect(pluginRoots['icon-demo']).toBeUndefined()
     expect(iconRoots['icon-demo']).toBeDefined()
   })
+
+  it('启动与启用前复检 engines.workbench，低版工作台转入 incompatible，升级后自动恢复可启用', async () => {
+    const devDir = join(tempRoot, 'dev-compat')
+    await mkdir(devDir, { recursive: true })
+    await writeFile(join(devDir, 'index.mjs'), 'export async function activate() {}')
+    await writeFile(
+      join(devDir, 'plugin.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: 'compat-runtime',
+        name: 'Compat Runtime',
+        version: '1.0.0',
+        tier: 'worker',
+        main: 'index.mjs',
+        engines: { pluginApi: '^1.1.0', workbench: '>=0.4.0' },
+        activationEvents: ['onStartup'],
+        permissions: []
+      })
+    )
+
+    // 先在 0.4.0-beta 工作台安装并启用
+    const { deps: depsHigh } = buildDeps(tempRoot, { appVersion: '0.4.0-beta' })
+    const modHigh = createPluginsModule(depsHigh)
+    const prev = await modHigh.service.inspectSource({ kind: 'dev-dir', dirPath: devDir })
+    expect(isOk(prev) && prev.value.compatible).toBe(true)
+    if (!isOk(prev)) return
+    const installed = await modHigh.service.installConfirm({
+      previewId: prev.value.previewId,
+      enableNow: true,
+      grantedPermissions: []
+    })
+    expect(isOk(installed) && installed.value.enabled).toBe(true)
+
+    // 换用较低版本 0.3.1-beta 启动：自动标记 incompatible 且禁用
+    const { deps: depsLow } = buildDeps(tempRoot, { appVersion: '0.3.1-beta' })
+    const modLow = createPluginsModule(depsLow)
+    await modLow.start()
+    const detailLow = await modLow.service.get('compat-runtime')
+    expect(isOk(detailLow) && detailLow.value.state).toBe('incompatible')
+    expect(isOk(detailLow) && detailLow.value.enabled).toBe(false)
+    expect(isOk(detailLow) && detailLow.value.faultReason).toContain('0.3.1-beta')
+
+    // 低版本尝试手动启用必须被拦截
+    const blockedEnable = await modLow.service.setEnabled('compat-runtime', true)
+    expect(!isOk(blockedEnable) && blockedEnable.code).toBe('plugin_incompatible')
+
+    // 升级回 0.4.0-beta 启动：自动从 incompatible 恢复为 installed_disabled 并允许再次启用
+    const modUpgraded = createPluginsModule(depsHigh)
+    await modUpgraded.start()
+    const detailRecovered = await modUpgraded.service.get('compat-runtime')
+    expect(isOk(detailRecovered) && detailRecovered.value.state).toBe('installed_disabled')
+    const reEnabled = await modUpgraded.service.setEnabled('compat-runtime', true)
+    expect(isOk(reEnabled) && reEnabled.value.enabled).toBe(true)
+  })
+
+  it('支持安装后动态增删权限、自动清理清单已移除的旧权限并重启活跃 Worker', async () => {
+    const devDir = join(tempRoot, 'dev-perms')
+    await mkdir(devDir, { recursive: true })
+    await writeFile(join(devDir, 'index.mjs'), 'export async function activate() {}')
+    await writeFile(
+      join(devDir, 'plugin.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: 'perms-demo',
+        name: 'Perms Demo',
+        version: '1.0.0',
+        tier: 'worker',
+        main: 'index.mjs',
+        engines: { pluginApi: '^1.1.0' },
+        activationEvents: ['onStartup'],
+        permissions: ['fs:data']
+      })
+    )
+
+    const { deps } = buildDeps(tempRoot)
+    const mod = createPluginsModule(deps)
+    const prev = await mod.service.inspectSource({ kind: 'dev-dir', dirPath: devDir })
+    if (!isOk(prev)) throw new Error('inspect failed')
+    const installed = await mod.service.installConfirm({
+      previewId: prev.value.previewId,
+      enableNow: true,
+      grantedPermissions: ['fs:data']
+    })
+    expect(isOk(installed) && installed.value.grantedPermissions).toEqual(['fs:data'])
+
+    // 模拟插件更新清单：新增 platform:read、移除旧权限 fs:data
+    await writeFile(
+      join(devDir, 'plugin.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: 'perms-demo',
+        name: 'Perms Demo',
+        version: '1.0.0',
+        tier: 'worker',
+        main: 'index.mjs',
+        engines: { pluginApi: '^1.1.0' },
+        activationEvents: ['onStartup'],
+        permissions: ['platform:read', 'platform:write']
+      })
+    )
+    const refreshed = await mod.service.get('perms-demo')
+    expect(isOk(refreshed) && refreshed.value.manifest.permissions).toEqual([
+      'platform:read',
+      'platform:write'
+    ])
+    expect(isOk(refreshed) && refreshed.value.grantedPermissions).toEqual(['fs:data'])
+
+    // 授予 platform:read 并传入旧权限 fs:data：宿主仅保留清单内合法声明项，并保持插件活跃
+    const updated = await mod.service.setPermissions('perms-demo', ['platform:read', 'fs:data'])
+    expect(isOk(updated) && updated.value.grantedPermissions).toEqual(['platform:read'])
+    expect(isOk(updated) && updated.value.state).toBe('active')
+
+    // 全部撤销
+    const revoked = await mod.service.setPermissions('perms-demo', [])
+    expect(isOk(revoked) && revoked.value.grantedPermissions).toEqual([])
+  })
 })

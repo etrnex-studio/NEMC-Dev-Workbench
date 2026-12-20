@@ -21,19 +21,19 @@ export const GAME_MOCKUPS: Readonly<
 > = {
   modCenter: {
     background: modCenter,
-    areas: { icon: { left: 20, top: 17, width: 14.08, height: 25 } }
+    areas: { icon: { left: 19.95, top: 16.48, width: 14.48, height: 25.74 } }
   },
   itemDetail: {
     background: itemDetail,
     areas: {
-      carousel: { left: 14.8, top: 26, width: 40.85, height: 40 },
-      detail: { left: 61.5, top: 42, width: 33, height: 40 }
+      carousel: { left: 14.48, top: 25.74, width: 41.67, height: 41.2 },
+      detail: { left: 61.25, top: 42.59, width: 33.23, height: 39.63 }
     }
   },
   // 手机版资源中心推荐页：“猜你喜欢”的大轮播图（编辑页的首页轮播推广图 940×450 与推广位共用）
   resourceCenter: {
     background: resourceCenter,
-    areas: { banner: { left: 19.8, top: 46.3, width: 47.1, height: 39.8 } }
+    areas: { banner: { left: 19.79, top: 46.3, width: 47.14, height: 39.81 } }
   }
 }
 

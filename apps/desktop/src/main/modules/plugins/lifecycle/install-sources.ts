@@ -258,6 +258,7 @@ export function previewToDto(
     readonly signatureVerified: boolean
     readonly compatible: boolean
     readonly compatibilityReason: string | null
+    readonly compatibilityWarnings?: readonly string[]
     readonly isUpgrade: boolean
     readonly previousVersion: string | null
   },
@@ -274,6 +275,7 @@ export function previewToDto(
     signatureVerified: p.signatureVerified,
     compatible: p.compatible,
     compatibilityReason: p.compatibilityReason,
+    ...(p.compatibilityWarnings?.length ? { compatibilityWarnings: p.compatibilityWarnings } : {}),
     isUpgrade: p.isUpgrade,
     previousVersion: p.previousVersion,
     permissions: perms,

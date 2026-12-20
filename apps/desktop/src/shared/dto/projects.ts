@@ -1,5 +1,6 @@
 /** 资源库与本地项目的视图模型（docs/architecture/project-management.md）。 */
 import type { Failure, ProjectType } from '@workbench/shared'
+import type { PlatformImageRef } from './listing'
 
 export interface LibraryStatus {
   /** 是否已经确认资源库位置；false 时 path 是建议的位置。 */
@@ -350,12 +351,25 @@ export interface ImportSummary {
   readonly failed: readonly (ImportFailure & { readonly key: string; readonly name: string })[]
 }
 
-/** 项目封面与背景的修改；file 经系统对话框选择，platform 从关联的组件下载图标。 */
+/** 项目封面与背景的修改；file 经系统对话框选择，platform 从关联的组件下载图标、轮播图、推广图或视频封面。 */
 export type AppearanceChange =
   | { readonly target: 'cover'; readonly source: 'file' | 'pack' | 'default' }
   | { readonly target: 'cover'; readonly source: 'gradient'; readonly preset: number }
-  | { readonly target: 'cover'; readonly source: 'platform'; readonly componentId: string }
+  | {
+      readonly target: 'cover'
+      readonly source: 'platform'
+      readonly componentId: string
+      /** 指定平台图片来源；省略时取组件图标（槽位 5）。 */
+      readonly image?: PlatformImageRef
+    }
   | { readonly target: 'background'; readonly source: 'file' | 'default' }
+  | {
+      readonly target: 'background'
+      readonly source: 'platform'
+      readonly componentId: string
+      /** 指定平台图片来源（轮播图、首页轮播推广图或视频封面）；省略时取第一张可用轮播图。 */
+      readonly image?: PlatformImageRef
+    }
 
 /** 项目信息的修改（.mcwb）；省略的字段不变。 */
 export interface ProjectInfoChange {

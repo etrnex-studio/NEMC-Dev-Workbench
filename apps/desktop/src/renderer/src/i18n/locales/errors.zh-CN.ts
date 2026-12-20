@@ -86,7 +86,10 @@ export default {
   plan_account_changed: '推送后切换了账号，组件没有关联到项目；请切回原账号后在项目页关联',
   push_uuids_reset: '包的 UUID 有变化，推送的 UUID 设置已重置；请回到项目的平台页重新推送',
   no_icon: '这个组件还没有图标',
-  demo_cover: '演示账号的组件图标不能下载为封面',
+  no_carousel: '这个组件还没有轮播图',
+  no_banner: '这个组件还没有首页轮播推广图',
+  no_video_cover: '这个组件还没有视频封面',
+  demo_cover: '演示账号的组件图片不能下载',
   demo_package: '演示账号不能下载平台上的资源包，请改为选择本地压缩包',
   // Git 与 GitHub
   git_missing: '没有可用的 Git，请先在设置中检测',

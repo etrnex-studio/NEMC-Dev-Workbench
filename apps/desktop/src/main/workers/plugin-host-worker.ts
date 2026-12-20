@@ -7,32 +7,21 @@ import {
   isPluginRpcMessage,
   PLUGIN_RPC_VERSION,
   type PluginHostApi,
-  type PluginPermission,
   type PluginRpcCapability,
   type PluginRpcError,
   type PluginRpcEvent,
   type PluginRpcRequest,
   type PluginRpcResponse,
-  type PluginSidecarHandle,
   type PluginSidecarOutputChunk,
-  type PluginTestingLaunchContext,
-  type ProjectSnapshot,
-  type TestInstanceInfo
+  type PluginTestingLaunchContext
 } from '@workbench/plugin-contract'
+import { createWorkerHostApi, type PluginInitPayload } from './plugin-host-api'
 
 interface LegacyRequest {
   readonly id: number
   readonly kind: string
   readonly entryPath?: string
   readonly payload?: unknown
-}
-
-interface PluginInitPayload {
-  readonly pluginId: string
-  readonly version: string
-  readonly entryPath: string
-  readonly dataDir: string
-  readonly grantedPermissions: readonly PluginPermission[]
 }
 
 interface LoadedPluginModule {
@@ -180,95 +169,13 @@ function callHost<T = unknown>(
   }
 }
 
-function addSubscribedHandler<K, V>(map: Map<K, Set<V>>, key: K, handler: V): () => void {
-  const bucket = map.get(key) ?? new Set<V>()
-  bucket.add(handler)
-  map.set(key, bucket)
-  return () => {
-    const current = map.get(key)
-    if (!current) return
-    current.delete(handler)
-    if (current.size === 0) map.delete(key)
-  }
-}
-
 function createHostApi(state: HarnessState, init: PluginInitPayload): PluginHostApi {
-  const perms = new Set<PluginPermission>(init.grantedPermissions)
-  const invoke = <T = unknown>(cap: PluginRpcCapability, method: string, payload?: unknown) =>
-    callHost<T>(state, cap, method)(payload)
-  return {
-    context: {
-      pluginId: init.pluginId,
-      version: init.version,
-      dataDir: init.dataDir,
-      sharedDir: (toolId, version) =>
-        invoke<string | null>('context', 'sharedDir', { toolId, version }),
-      capabilities: { has: (cap) => perms.has(cap), list: () => [...perms] }
-    },
-    projects: createProjectsHostApi(invoke),
-    testing: {
-      listInstances: () => invoke<readonly TestInstanceInfo[]>('testing', 'listInstances'),
-      mcdkBridge: {
-        callTool: (instanceId, tool, args) =>
-          invoke('testing', 'mcdkBridge.callTool', { instanceId, tool, args }),
-        executeCode: (instanceId, side, code) =>
-          invoke('testing', 'mcdkBridge.executeCode', { instanceId, side, code })
-      },
-      registerLaunchHook: (hook) => {
-        state.launchHooks.add(hook)
-        return () => state.launchHooks.delete(hook)
-      }
-    },
-    tasks: createTasksHostApi(state, invoke),
-    ui: createUiHostApi(invoke),
-    sidecar: {
-      spawn: (specId: string, args?: readonly string[]) =>
-        invoke<PluginSidecarHandle>('sidecar', 'spawn', { specId, args }),
-      kill: (handleId: string) => invoke<void>('sidecar', 'kill', { handleId }),
-      onOutput: (handleId, cb) => addSubscribedHandler(state.sidecarOutputHandlers, handleId, cb)
-    },
-    storage: {
-      getState: <T = unknown>(key: string) => invoke<T | undefined>('storage', 'getState', { key }),
-      setState: (key: string, val: unknown) =>
-        invoke<void>('storage', 'setState', { key, value: val })
-    }
-  }
-}
-
-type HostInvoker = <T = unknown>(
-  cap: PluginRpcCapability,
-  method: string,
-  payload?: unknown
-) => Promise<T>
-
-function createTasksHostApi(state: HarnessState, invoke: HostInvoker): PluginHostApi['tasks'] {
-  return {
-    start: (spec) => invoke('tasks', 'start', spec),
-    progress: (taskId, patch) => invoke('tasks', 'progress', { taskId, patch }),
-    log: (taskId, line) => invoke('tasks', 'log', { taskId, line }),
-    finish: (taskId, outcome) => invoke('tasks', 'finish', { taskId, outcome }),
-    onCancel: (taskId, cb) => addSubscribedHandler(state.taskCancelHandlers, taskId, cb)
-  }
-}
-
-function createUiHostApi(invoke: HostInvoker): PluginHostApi['ui'] {
-  return {
-    setViewSchema: (viewId, schema) => invoke('ui', 'setViewSchema', { viewId, schema }),
-    postIframeMessage: (viewId, message) => invoke('ui', 'postIframeMessage', { viewId, message }),
-    registerMediaArtifact: (filePath, mimeType, viewId) =>
-      invoke('ui', 'registerMediaArtifact', { filePath, mimeType, ...(viewId ? { viewId } : {}) })
-  }
-}
-
-function createProjectsHostApi(invoke: HostInvoker): PluginHostApi['projects'] {
-  return {
-    getSnapshot: (projectId) =>
-      invoke<ProjectSnapshot | null>('projects', 'getSnapshot', { projectId }),
-    list: () => invoke<readonly ProjectSnapshot[]>('projects', 'list'),
-    listAssets: (projectId, filter) => invoke('projects', 'listAssets', { projectId, filter }),
-    resolveAssetMedia: (projectId, relativePath) =>
-      invoke('projects', 'resolveAssetMedia', { projectId, relativePath })
-  }
+  return createWorkerHostApi({
+    init,
+    invoke: <T = unknown>(cap: PluginRpcCapability, method: string, payload?: unknown) =>
+      callHost<T>(state, cap, method)(payload),
+    subs: state
+  })
 }
 
 type MethodHandler = (state: HarnessState, payload: unknown) => Promise<unknown> | unknown

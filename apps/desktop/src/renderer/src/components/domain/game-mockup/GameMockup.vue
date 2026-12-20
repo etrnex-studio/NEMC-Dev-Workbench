@@ -40,9 +40,6 @@ const colors = { '--mockup-backdrop': MOCKUP_COLORS.backdrop, '--mockup-slot': M
   overflow: hidden;
   border-radius: var(--nw-radius-md);
   background: var(--mockup-backdrop);
-  /* 游戏内正文约为画面宽度的 1.35% */
-  font-size: 1.35cqw;
-  line-height: 1.6;
 }
 
 .mockup__bg {
@@ -58,6 +55,9 @@ const colors = { '--mockup-backdrop': MOCKUP_COLORS.backdrop, '--mockup-slot': M
   position: absolute;
   overflow: hidden;
   background: var(--mockup-slot);
+  /* 1:1 对照官方网页端详情预览：1920px 底图正文 24px（1.25cqw）、行高 36px（1.5）；必须在 container 子元素声明 cqw */
+  font-size: 1.25cqw;
+  line-height: 1.5;
 }
 
 .mockup__badge {

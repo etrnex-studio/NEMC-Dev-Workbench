@@ -41,7 +41,7 @@
 
 全面放行市场插件、GitHub 直连（`owner/repo[@tag]`）与本地侧载（`.nwplugin` / `.zip` / 本地开发目录链接）在用户权限确认后使用 MCDK C++ DLL、Sidecar 进程与 `mcdk.executeCode`，不按来源渠道硬性封锁能力；同时严格执行以下四条实用底线：
 
-1. **凭据隔离**：绝不向插件或 Worker 暴露网易平台 Cookie 会话分区、`userData/secrets.json` 及敏感环境变量；`projects` 快照接口仅返回脱敏后的项目语义信息与本地包路径。
+1. **凭据隔离与受控平台代理**：绝不向插件或 Worker 暴露网易平台 Cookie 会话分区、`userData/secrets.json` 及敏感环境变量；`projects` 快照接口仅返回脱敏后的项目语义信息与本地包路径。需要访问开发者平台内容时，统一经宿主代理 `api.platform` 走受控业务通道白名单，按 `platform:read`（中风险，全量只读）、`platform:write`（高风险，草稿/素材/反馈/活动写入）与 `platform:publish`（高风险，审核/自测/上架/删除/成员权限/资金操作）分级授权与风险提示，彻底阻断 `accounts:*`/`session:*`/`login:*` 通道。
 2. **下载与发行版 DLL 完整性校验**：远端 `.nwplugin` 压缩包、共享工具及发布版 MCDK DLL 在安装与测试启动前均强制校验 SHA256；本地开发目录链接跳过文件复制并标注开发态提示。
 3. **UI 归属标识不可移除**：所有声明式面板、项目动态标签页、独立工具窗、编辑器宿主与沙箱 iframe 顶部由宿主外壳强制渲染 `插件 · <名称>` 与信任徽章（`official` / `verified` / `community` / `local`），插件无法移除或遮盖。
 4. **运行时熔断与无插件安全启动兜底**：Tier 1 Worker `60s` 内崩溃达 `3` 次自动熔断；开发测试支持一键“无插件安全启动”（`safeMode: true`），在进入存档前异常退出时记录并展示 `injectedPlugins` 闪退归因。

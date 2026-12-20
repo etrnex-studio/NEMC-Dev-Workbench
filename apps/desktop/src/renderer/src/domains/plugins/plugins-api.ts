@@ -1,5 +1,6 @@
 /** 插件系统渲染进程 IPC 适配器：集中封装 plugins:* 通道与事件订阅。 */
 import type {
+  PluginPermission,
   PluginProjectAssetEntry,
   ProjectAssetFilter,
   ProjectSnapshot
@@ -32,6 +33,11 @@ export const pluginsApi = {
     invoke('plugins:install-confirm', input),
   setEnabled: (pluginId: string, enabled: boolean): Promise<Result<PluginDetail>> =>
     invoke('plugins:set-enabled', { pluginId, enabled }),
+  setPermissions: (
+    pluginId: string,
+    grantedPermissions: readonly PluginPermission[]
+  ): Promise<Result<PluginDetail>> =>
+    invoke('plugins:set-permissions', { pluginId, grantedPermissions }),
   rollback: (pluginId: string): Promise<Result<PluginDetail>> =>
     invoke('plugins:rollback', { pluginId }),
   uninstall: (pluginId: string, removeData?: boolean): Promise<Result<null>> =>

@@ -34,7 +34,7 @@ describe('生命周期与权限契约', () => {
   })
 
   it('正确识别权限与高危权限标记', () => {
-    expect(PLUGIN_PERMISSIONS.length).toBe(14)
+    expect(PLUGIN_PERMISSIONS.length).toBe(17)
     for (const perm of PLUGIN_PERMISSIONS) {
       expect(isValidPluginPermission(perm)).toBe(true)
       expect(getPermissionMeta(perm).permission).toBe(perm)
@@ -44,5 +44,23 @@ describe('生命周期与权限契约', () => {
     expect(isHighRiskPermission('testing:mcdk-execute')).toBe(true)
     expect(isHighRiskPermission('sidecar:spawn')).toBe(true)
     expect(isHighRiskPermission('testing:packs')).toBe(false)
+    expect(getPermissionMeta('platform:read')).toEqual({
+      permission: 'platform:read',
+      domain: 'platform',
+      risk: 'medium',
+      highRisk: false
+    })
+    expect(getPermissionMeta('platform:write')).toEqual({
+      permission: 'platform:write',
+      domain: 'platform',
+      risk: 'high',
+      highRisk: true
+    })
+    expect(getPermissionMeta('platform:publish')).toEqual({
+      permission: 'platform:publish',
+      domain: 'platform',
+      risk: 'high',
+      highRisk: true
+    })
   })
 })

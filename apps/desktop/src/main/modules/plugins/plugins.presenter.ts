@@ -124,8 +124,10 @@ export async function buildPluginDetail(input: {
   readonly tasks: TaskRegistry
   readonly workerHost: PluginWorkerHostPort
   readonly mcpPermissions?: Readonly<Record<string, 'allow' | 'ask' | 'deny'>>
+  readonly compatibilityWarnings?: readonly string[]
 }): Promise<PluginDetail> {
-  const { record, manifest, baseRoot, tasks, workerHost, mcpPermissions } = input
+  const { record, manifest, baseRoot, tasks, workerHost, mcpPermissions, compatibilityWarnings } =
+    input
   const summary = await buildPluginSummary({ record, manifest, baseRoot, tasks })
   const rootDir = resolvePluginRootDir(baseRoot, record)
   const contributes = manifest.contributes
@@ -147,7 +149,8 @@ export async function buildPluginDetail(input: {
     editorSlots: buildEditorSlotView(manifest),
     memoryLimitMb: manifest.resources?.memoryMb ?? PLUGIN_DEFAULT_MEMORY_MB,
     workerPid: workerHost.workerPid(record.id),
-    recentLogs: tasks.recentLogs(record.id)
+    recentLogs: tasks.recentLogs(record.id),
+    ...(compatibilityWarnings?.length ? { compatibilityWarnings } : {})
   }
 }
 

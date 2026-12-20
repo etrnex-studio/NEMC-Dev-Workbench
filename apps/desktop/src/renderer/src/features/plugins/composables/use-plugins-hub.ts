@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref, type ShallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { isOk } from '@workbench/shared'
+import { isOk, type Result } from '@workbench/shared'
+import type { PluginPermission } from '@workbench/plugin-contract'
 import { useMessage } from 'naive-ui'
 import type {
   PluginDetail,
@@ -49,6 +50,17 @@ function useMarketLoader(activeTab: Ref<PluginsHubTab>) {
   return { marketCatalog, marketLoading, loadMarket }
 }
 
+function createBusyRunner(flag: Ref<boolean>) {
+  return async (fn: () => Promise<void>): Promise<void> => {
+    flag.value = true
+    try {
+      await fn()
+    } finally {
+      flag.value = false
+    }
+  }
+}
+
 function useInstallFlow(activeTab: Ref<PluginsHubTab>, selectPlugin: (pluginId: string) => void) {
   const { t } = useI18n()
   const { run } = useRequest()
@@ -56,58 +68,52 @@ function useInstallFlow(activeTab: Ref<PluginsHubTab>, selectPlugin: (pluginId: 
   const inspectBusy = ref(false)
   const installPreview = shallowRef<PluginInstallPreview | null>(null)
   const installBusy = ref(false)
+  const withInspect = createBusyRunner(inspectBusy)
+  const withInstall = createBusyRunner(installBusy)
 
-  async function inspectSource(input: PluginInspectSourceInput): Promise<void> {
-    inspectBusy.value = true
-    try {
+  const inspectSource = (input: PluginInspectSourceInput) =>
+    withInspect(async () => {
       const preview = await run(() => pluginsApi.inspectSource(input))
       if (preview) installPreview.value = preview
-    } finally {
-      inspectBusy.value = false
-    }
-  }
+    })
 
-  async function pickAndInspectArchive(): Promise<void> {
-    const filePath = await run(() => pluginsApi.pickArchive())
-    if (filePath) await inspectSource({ kind: 'archive', filePath })
-  }
-
-  async function pickAndInspectDevDir(): Promise<void> {
-    const dirPath = await run(() => pluginsApi.pickDevDir())
-    if (dirPath) await inspectSource({ kind: 'dev-dir', dirPath })
-  }
-
-  async function confirmInstall(enableNow: boolean): Promise<void> {
-    const preview = installPreview.value
-    if (!preview) return
-    installBusy.value = true
-    try {
+  const confirmInstall = (enableNow: boolean, perms?: readonly PluginPermission[]) =>
+    withInstall(async () => {
+      const preview = installPreview.value
+      if (!preview) return
+      const granted = perms ?? preview.permissions.map((item) => item.permission)
+      const toast = enableNow
+        ? t('plugins.toast.installedAndEnabled')
+        : t('plugins.toast.installed')
       const detail = await run(
         () =>
           pluginsApi.installConfirm({
             previewId: preview.previewId,
             enableNow,
-            grantedPermissions: preview.permissions.map((item) => item.permission)
+            grantedPermissions: granted
           }),
-        enableNow ? t('plugins.toast.installedAndEnabled') : t('plugins.toast.installed')
+        toast
       )
       if (!detail) return
       installPreview.value = null
       activeTab.value = 'installed'
       await store.refresh()
       selectPlugin(detail.id)
-    } finally {
-      installBusy.value = false
-    }
-  }
+    })
 
   return {
     inspectBusy,
     installPreview,
     installBusy,
     inspectSource,
-    pickAndInspectArchive,
-    pickAndInspectDevDir,
+    pickAndInspectArchive: async () => {
+      const filePath = await run(() => pluginsApi.pickArchive())
+      if (filePath) await inspectSource({ kind: 'archive', filePath })
+    },
+    pickAndInspectDevDir: async () => {
+      const dirPath = await run(() => pluginsApi.pickDevDir())
+      if (dirPath) await inspectSource({ kind: 'dev-dir', dirPath })
+    },
     confirmInstall
   }
 }
@@ -200,65 +206,46 @@ function usePluginLifecycle(state: HubState) {
   const { run } = useRequest()
   const store = usePluginsStore()
   const actionBusy = ref(false)
-
-  async function withBusy(fn: () => Promise<void>): Promise<void> {
-    actionBusy.value = true
-    try {
-      await fn()
-    } finally {
-      actionBusy.value = false
-    }
-  }
-
-  const toggleEnabled = (pluginId: string, enabled: boolean): Promise<void> =>
+  const withBusy = createBusyRunner(actionBusy)
+  const runDetail = (pluginId: string, call: () => Promise<Result<PluginDetail>>, toast: string) =>
     withBusy(async () => {
-      const toast = enabled ? t('plugins.toast.enabled') : t('plugins.toast.disabled')
-      const detail = await run(() => store.setEnabled(pluginId, enabled), toast)
+      const detail = await run(call, toast)
       if (detail && state.selectedId.value === pluginId) state.selectedDetail.value = detail
     })
-
-  const reloadPlugin = (pluginId: string): Promise<void> =>
-    withBusy(async () => {
-      if (!(await run(() => store.setEnabled(pluginId, false)))) return
-      const on = await run(() => store.setEnabled(pluginId, true), t('plugins.toast.reloaded'))
-      if (on && state.selectedId.value === pluginId) state.selectedDetail.value = on
-    })
-
-  const rollbackPlugin = (pluginId: string): Promise<void> =>
-    withBusy(async () => {
-      const detail = await run(() => store.rollback(pluginId), t('plugins.toast.rolledBack'))
-      if (detail && state.selectedId.value === pluginId) state.selectedDetail.value = detail
-    })
-
-  const uninstallPlugin = (pluginId: string, removeData: boolean): Promise<void> =>
-    withBusy(async () => {
-      const ok = await run(
-        () => store.uninstall(pluginId, removeData),
-        t('plugins.toast.uninstalled')
-      )
-      if (ok !== undefined && state.selectedId.value === pluginId) {
-        state.selectedId.value = null
-        state.selectedDetail.value = null
-      }
-    })
-
-  async function executeCommand(pluginId: string, commandId: string): Promise<void> {
-    const res = await run(() => store.runCommand(pluginId, commandId))
-    if (res !== undefined) message.success(t('plugins.toast.commandRan'))
-  }
-
-  async function openViewWindow(pluginId: string, viewId: string): Promise<void> {
-    await run(() => pluginsApi.openView({ pluginId, viewId, mode: 'window' }))
-  }
 
   return {
     actionBusy,
-    toggleEnabled,
-    reloadPlugin,
-    rollbackPlugin,
-    uninstallPlugin,
-    executeCommand,
-    openViewWindow
+    toggleEnabled: (id: string, enabled: boolean) =>
+      runDetail(
+        id,
+        () => store.setEnabled(id, enabled),
+        enabled ? t('plugins.toast.enabled') : t('plugins.toast.disabled')
+      ),
+    reloadPlugin: (id: string) =>
+      withBusy(async () => {
+        if (!(await run(() => store.setEnabled(id, false)))) return
+        const on = await run(() => store.setEnabled(id, true), t('plugins.toast.reloaded'))
+        if (on && state.selectedId.value === id) state.selectedDetail.value = on
+      }),
+    rollbackPlugin: (id: string) =>
+      runDetail(id, () => store.rollback(id), t('plugins.toast.rolledBack')),
+    updatePermissions: (id: string, perms: readonly PluginPermission[]) =>
+      runDetail(id, () => store.setPermissions(id, perms), t('plugins.toast.permissionsUpdated')),
+    uninstallPlugin: (id: string, removeData: boolean) =>
+      withBusy(async () => {
+        const res = await run(() => store.uninstall(id, removeData), t('plugins.toast.uninstalled'))
+        if (res !== undefined && state.selectedId.value === id) {
+          state.selectedId.value = null
+          state.selectedDetail.value = null
+        }
+      }),
+    executeCommand: async (id: string, cid: string) => {
+      if ((await run(() => store.runCommand(id, cid))) !== undefined) {
+        message.success(t('plugins.toast.commandRan'))
+      }
+    },
+    openViewWindow: (id: string, viewId: string) =>
+      run(() => pluginsApi.openView({ pluginId: id, viewId, mode: 'window' })).then(() => undefined)
   }
 }
 

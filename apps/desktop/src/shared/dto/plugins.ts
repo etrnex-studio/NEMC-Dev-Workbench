@@ -48,6 +48,7 @@ export interface PluginInstallPreview {
   readonly signatureVerified: boolean
   readonly compatible: boolean
   readonly compatibilityReason: string | null
+  readonly compatibilityWarnings?: readonly string[]
   readonly isUpgrade: boolean
   readonly previousVersion: string | null
   readonly permissions: readonly PluginPermissionPromptItem[]
@@ -121,6 +122,7 @@ export interface PluginDetail extends PluginSummary {
   readonly memoryLimitMb: number
   readonly workerPid: number | null
   readonly recentLogs: readonly string[]
+  readonly compatibilityWarnings?: readonly string[]
 }
 
 export interface PluginRegistryEntry {
