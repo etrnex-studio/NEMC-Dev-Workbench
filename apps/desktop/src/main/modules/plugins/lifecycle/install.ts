@@ -52,6 +52,7 @@ interface PendingPreview {
   readonly signatureVerified: boolean
   readonly compatible: boolean
   readonly compatibilityReason: string | null
+  readonly compatibilityWarnings: readonly string[]
   readonly isUpgrade: boolean
   readonly previousVersion: string | null
 }
@@ -300,6 +301,7 @@ async function inspectSourceImpl(params: {
   ])
   const compat = checkManifestCompatibility(stage.value.manifest, {
     platform: ctx.deps.platform ?? process.platform,
+    workbenchVersion: ctx.deps.appVersion,
     mcdkVersion: mcdkVer,
     devpackVersion: devpackVer
   })
@@ -317,6 +319,7 @@ async function inspectSourceImpl(params: {
     icon,
     compatible: compat.compatible,
     compatibilityReason: compat.reason,
+    compatibilityWarnings: compat.warnings,
     isUpgrade: existing !== undefined,
     previousVersion: existing?.activeVersion ?? null
   }

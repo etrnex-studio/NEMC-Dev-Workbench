@@ -50,6 +50,15 @@ const mcpToolsOpen = ref(false)
       <InfoRow v-if="detail.previousVersion" :label="t('plugins.detail.previousVersion')">
         {{ detail.previousVersion }}
       </InfoRow>
+      <InfoRow
+        v-if="detail.manifest.engines.workbench"
+        :label="t('plugins.detail.workbenchRange')"
+      >
+        {{ detail.manifest.engines.workbench }}
+      </InfoRow>
+      <InfoRow :label="t('plugins.detail.pluginApiRange')">
+        {{ detail.manifest.engines.pluginApi }}
+      </InfoRow>
     </InfoRows>
 
     <CollapsibleCard

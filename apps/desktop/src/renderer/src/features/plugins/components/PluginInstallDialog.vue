@@ -83,6 +83,16 @@ const highRiskReasons = computed(() => {
       </NAlert>
 
       <NAlert
+        v-if="preview.compatible && (preview.compatibilityWarnings?.length ?? 0) > 0"
+        type="warning"
+        :title="t('plugins.install.compatWarningsTitle')"
+      >
+        <div class="install-risks">
+          <div v-for="warn in preview.compatibilityWarnings" :key="warn">{{ warn }}</div>
+        </div>
+      </NAlert>
+
+      <NAlert
         v-if="preview.hasHighRisk || highRiskReasons.length > 0"
         type="warning"
         :title="t('plugins.install.highRiskTitle')"
@@ -99,6 +109,15 @@ const highRiskReasons = computed(() => {
         </InfoRow>
         <InfoRow :label="t('plugins.detail.tier')">
           {{ t(`plugins.tiers.${preview.manifest.tier}`) }}
+        </InfoRow>
+        <InfoRow
+          v-if="preview.manifest.engines.workbench"
+          :label="t('plugins.detail.workbenchRange')"
+        >
+          {{ preview.manifest.engines.workbench }}
+        </InfoRow>
+        <InfoRow :label="t('plugins.detail.pluginApiRange')">
+          {{ preview.manifest.engines.pluginApi }}
         </InfoRow>
         <InfoRow :label="t('plugins.install.source')" :path="preview.source.ref" />
         <InfoRow

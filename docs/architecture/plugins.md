@@ -27,8 +27,9 @@
 
 `@workbench/plugin-contract` 对外提供统一冻结契约（`PLUGIN_CONTRACT_VERSION = '1.1.0'`、`PLUGIN_SCHEMA_VERSION = 1`）：
 
-1. **清单校验器（`validatePluginManifest(raw)`）**：
+1. **清单校验器（`validatePluginManifest(raw)`）与版本兼容性（`lifecycle/compat.ts`）**：
    - `id`：kebab-case 标识（`^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$`）；`name`：非空且不超过 64 字符；`version`：标准 SemVer。
+   - `engines`：`pluginApi` 必填，`workbench`、`mcdk`、`devpack` 可选（均须为非空版本范围字符串）。`pluginApi`（对照 `PLUGIN_CONTRACT_VERSION`）、`workbench`（对照工作台版本号，按主次修订号比较兼容预发布标签）与 `sidecar.platforms` 属**硬兼容性检查**，在安装预览、启动对账（`start()`）、启用（`setEnabled()`）、版本回滚（`rollback()`）及 Worker 激活前均做校验，不兼容时阻断并落入 `incompatible` 状态（工作台升级满足要求后自动恢复为 `installed_disabled`）。`mcdk` 与 `devpack` 版本缺失或不匹配作为**软告警**在安装预览与详情页提示，不阻断安装，测试启动时再按具体变体范围校验。
    - `tier`：`'declarative' | 'worker' | 'sidecar'`；仅 `'worker'` / `'sidecar'` 需要相对路径 `main`（禁止 `..` 与绝对路径）。
    - `icon`：可选 `PluginIconManifest`（相对包内光栅图标路径 `path`，或 `gradientPreset` + `label`）。
    - `activationEvents`：显式事件枚举，包含 `onCommand:<id>`、`onView:<viewId>`（覆盖 `plugins-hub` / `project-tab` / `tool-window` / `editor-dock` / `editor-domain` / `sidebar-page`）、`onProjectOpen`、`onBeforeTestLaunch`、`onMcpTool:<name>`、`onEditorDomain:<domain>`、`onStartup`，拒绝滥用无意义通配符 `*`。

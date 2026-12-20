@@ -20,9 +20,11 @@ import {
   createMcpPluginsAdapter,
   createTestingPluginsAdapter
 } from './integrations'
+import { checkManifestCompatibility } from './lifecycle'
 import { loadMarketCatalog, resolveMarketCatalogIcons } from './market'
 import { createInternalCore, type InternalCore } from './plugins.core'
 import { buildPluginDetail, buildPluginSummary } from './plugins.presenter'
+import { createSharedToolsAction, type SharedToolsInput } from './plugins.shared-tools'
 import type {
   EditorPluginsPort,
   McpPluginsPort,
@@ -31,7 +33,7 @@ import type {
   TestingPluginsPort
 } from './plugins.ports'
 import { createPanelActions, createProjectBridgeActions } from './runtime'
-import { commitSharedToolArchive, listSharedToolsView, sweepPluginTmp } from './storage'
+import { sweepPluginTmp } from './storage'
 
 export interface PluginsService {
   list(): Promise<Result<PluginListSnapshot>>
@@ -87,17 +89,7 @@ export interface PluginsService {
   cancelTask(taskId: string): Promise<Result<null>>
   dismissTask(taskId: string): Promise<Result<null>>
   clearFailedTasks(): Promise<Result<null>>
-  sharedTools(
-    input:
-      | { readonly action: 'list' }
-      | {
-          readonly action: 'install'
-          readonly toolId: string
-          readonly version: string
-          readonly sha256: string
-          readonly archivePath?: string
-        }
-  ): Promise<Result<readonly PluginSharedToolView[]>>
+  sharedTools(input: SharedToolsInput): Promise<Result<readonly PluginSharedToolView[]>>
 }
 
 export interface PluginsModuleRuntime {
@@ -115,12 +107,26 @@ async function detailOf(core: InternalCore, pluginId: string): Promise<Result<Pl
   const loaded = await core.getPlugin(pluginId)
   if (!loaded) return fail('invalid', '找不到指定插件', { code: 'plugin_not_found' })
   const hasMcpTools = (loaded.manifest.contributes?.mcpTools?.length ?? 0) > 0
-  const [paths, mcpPermissions] = await Promise.all([
+  const needsMcdk = Boolean(loaded.manifest.engines.mcdk)
+  const needsDevpack = Boolean(loaded.manifest.engines.devpack)
+  const [paths, mcpPermissions, mcdkVer, devpackVer] = await Promise.all([
     core.getPaths(),
     hasMcpTools && core.deps.mcpPermissions
       ? core.deps.mcpPermissions().catch(() => undefined)
-      : Promise.resolve(undefined)
+      : Promise.resolve(undefined),
+    needsMcdk && core.deps.mcdkVersion
+      ? core.deps.mcdkVersion().catch(() => null)
+      : Promise.resolve(null),
+    needsDevpack && core.deps.devpackVersion
+      ? core.deps.devpackVersion().catch(() => null)
+      : Promise.resolve(null)
   ])
+  const compat = checkManifestCompatibility(loaded.manifest, {
+    platform: core.deps.platform ?? process.platform,
+    workbenchVersion: core.deps.appVersion,
+    mcdkVersion: mcdkVer,
+    devpackVersion: devpackVer
+  })
   return ok(
     await buildPluginDetail({
       record: loaded.record,
@@ -128,7 +134,8 @@ async function detailOf(core: InternalCore, pluginId: string): Promise<Result<Pl
       baseRoot: paths.baseRoot,
       tasks: core.tasks,
       workerHost: core.workerHost,
-      mcpPermissions
+      mcpPermissions,
+      compatibilityWarnings: compat.warnings
     })
   )
 }
@@ -212,6 +219,7 @@ function createLifecycleActions(
   PluginsService,
   | 'installConfirm'
   | 'setEnabled'
+  | 'setPermissions'
   | 'rollback'
   | 'uninstall'
   | 'cancelTask'
@@ -235,64 +243,6 @@ function createLifecycleActions(
     cancelTask: async (taskId) => core.tasks.cancelTask(taskId),
     dismissTask: async (taskId) => core.tasks.dismissTask(taskId),
     clearFailedTasks: async () => core.tasks.clearFailedTasks()
-  }
-}
-
-async function installSharedToolAction(params: {
-  readonly core: InternalCore
-  readonly input: {
-    readonly toolId: string
-    readonly version: string
-    readonly sha256: string
-    readonly archivePath?: string
-  }
-  readonly paths: { readonly baseRoot: string; readonly tmpRoot: string }
-  readonly refs: readonly { id: string; version: string; sha256: string; pluginId: string }[]
-}): Promise<Result<readonly PluginSharedToolView[]>> {
-  const { core, input, paths, refs } = params
-  let archivePath = input.archivePath?.trim()
-  if (!archivePath) {
-    const picked = await core.deps.dialogs.chooseArchive()
-    if (!isOk(picked) || !picked.value.trim()) {
-      return fail('invalid', '未找到可用的共享工具安装包', { code: 'shared_tool_not_found' })
-    }
-    archivePath = picked.value
-  }
-  const committed = await commitSharedToolArchive({
-    baseRoot: paths.baseRoot,
-    tmpRoot: paths.tmpRoot,
-    toolId: input.toolId,
-    version: input.version,
-    expectedSha256: input.sha256,
-    archivePath,
-    reuseIfVerified: true,
-    now: core.now
-  })
-  return isOk(committed) ? ok(await listSharedToolsView(paths.baseRoot, refs)) : committed
-}
-
-function createSharedToolsAction(core: InternalCore): Pick<PluginsService, 'sharedTools'> {
-  return {
-    async sharedTools(input) {
-      const [paths, state] = await Promise.all([core.getPaths(), core.stateStore.read()])
-      const refs: { id: string; version: string; sha256: string; pluginId: string }[] = []
-      for (const record of Object.values(state.plugins)) {
-        const loaded = await core.getPlugin(record.id)
-        for (const tool of loaded?.manifest.contributes?.sharedTools ?? []) {
-          refs.push({ ...tool, pluginId: record.id })
-        }
-      }
-      const list = await listSharedToolsView(paths.baseRoot, refs)
-      if (input.action === 'list') return ok(list)
-      const hit = list.find(
-        (t) =>
-          t.id === input.toolId &&
-          t.version === input.version &&
-          t.sha256 === input.sha256.toLowerCase() &&
-          t.installed
-      )
-      return hit ? ok(list) : installSharedToolAction({ core, input, paths, refs })
-    }
   }
 }
 
@@ -348,6 +298,7 @@ export function createPluginsRuntime(deps: PluginsDeps): PluginsModuleRuntime {
     async start() {
       const paths = await core.getPaths()
       await sweepPluginTmp(paths.tmpRoot, paths.pendingDeleteRoot)
+      await core.lifecycleOps.reconcileCompatibility()
       await core.syncProtocolRoots()
       const state = await core.stateStore.read()
       for (const record of Object.values(state.plugins)) {

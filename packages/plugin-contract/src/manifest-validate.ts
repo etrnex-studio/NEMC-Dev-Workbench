@@ -53,10 +53,19 @@ function validateCoreFields(raw: UnknownRecord, issues: ManifestValidationIssue[
   }
 }
 
+const OPTIONAL_ENGINE_KEYS = ['workbench', 'mcdk', 'devpack'] as const
+
 function validateEnginesAndMain(raw: UnknownRecord, issues: ManifestValidationIssue[]): void {
   const engines = raw['engines']
   if (!isRecord(engines) || !isNonEmptyString(engines['pluginApi'])) {
     issues.push({ path: 'engines.pluginApi', message: 'engines.pluginApi 不能为空' })
+  } else {
+    for (const key of OPTIONAL_ENGINE_KEYS) {
+      const val = engines[key]
+      if (val !== undefined && !isNonEmptyString(val)) {
+        issues.push({ path: `engines.${key}`, message: `engines.${key} 必须为非空版本范围字符串` })
+      }
+    }
   }
   const tier = raw['tier']
   const main = raw['main']

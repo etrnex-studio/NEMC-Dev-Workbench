@@ -30,6 +30,10 @@ interface WorkerManagerDeps {
   readonly onUpgradeActivationFailed: (pluginId: string, reason: string) => Promise<void>
   readonly syncProtocolRoots: () => Promise<void>
   readonly emitChanged: (pluginId: string) => void
+  readonly checkHostCompat?: (manifest: PluginManifest) => {
+    readonly compatible: boolean
+    readonly reason: string | null
+  }
 }
 
 export interface WorkerManager {
@@ -78,6 +82,42 @@ function classifyWorkerError(
   return 'plugin_faulted'
 }
 
+async function checkRuntimeCompat(
+  ctx: WorkerManagerDeps,
+  pluginId: string,
+  manifest: PluginManifest
+): Promise<Result<null>> {
+  const compat = ctx.checkHostCompat?.(manifest)
+  if (!compat || compat.compatible) return ok(null)
+  await ctx.saveRecord(pluginId, (prev) => ({
+    ...prev,
+    enabled: false,
+    state: 'incompatible',
+    faultReason: compat.reason,
+    updatedAt: (ctx.deps.now ?? Date.now)()
+  }))
+  await ctx.syncProtocolRoots()
+  ctx.emitChanged(pluginId)
+  return fail('invalid', compat.reason ?? '插件与当前环境不兼容', {
+    code: 'plugin_incompatible'
+  })
+}
+
+function checkRecordRunnable(record: PersistedPluginRecord): Result<null> {
+  if (!record.enabled || record.state === 'installed_disabled') {
+    return fail('invalid', '插件未启用', { code: 'plugin_disabled' })
+  }
+  if (record.state === 'incompatible') {
+    return fail('invalid', record.faultReason ?? '插件与当前环境不兼容', {
+      code: 'plugin_incompatible'
+    })
+  }
+  if (record.state === 'faulted') {
+    return fail('invalid', record.faultReason ?? '插件处于熔断故障状态', { code: 'plugin_faulted' })
+  }
+  return ok(null)
+}
+
 async function preflightActivation(
   ctx: WorkerManagerDeps,
   pluginId: string
@@ -91,12 +131,10 @@ async function preflightActivation(
   const loaded = await ctx.getPlugin(pluginId)
   if (!loaded) return fail('invalid', '找不到指定插件', { code: 'plugin_not_found' })
   const { record, manifest, rootDir } = loaded
-  if (!record.enabled || record.state === 'installed_disabled') {
-    return fail('invalid', '插件未启用', { code: 'plugin_disabled' })
-  }
-  if (record.state === 'faulted') {
-    return fail('invalid', record.faultReason ?? '插件处于熔断故障状态', { code: 'plugin_faulted' })
-  }
+  const runnable = checkRecordRunnable(record)
+  if (!isOk(runnable)) return runnable
+  const compatRes = await checkRuntimeCompat(ctx, pluginId, manifest)
+  if (!isOk(compatRes)) return compatRes
   if (manifest.tier === 'declarative') return ok({ loaded, entryPath: '', skip: true })
   if (ctx.workerHost.isRunning(pluginId)) {
     ctx.workerHost.touchActivity(pluginId)

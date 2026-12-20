@@ -442,4 +442,58 @@ describe('12 态生命周期状态机', () => {
     expect(pluginRoots['icon-demo']).toBeUndefined()
     expect(iconRoots['icon-demo']).toBeDefined()
   })
+
+  it('启动与启用前复检 engines.workbench，低版工作台转入 incompatible，升级后自动恢复可启用', async () => {
+    const devDir = join(tempRoot, 'dev-compat')
+    await mkdir(devDir, { recursive: true })
+    await writeFile(join(devDir, 'index.mjs'), 'export async function activate() {}')
+    await writeFile(
+      join(devDir, 'plugin.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: 'compat-runtime',
+        name: 'Compat Runtime',
+        version: '1.0.0',
+        tier: 'worker',
+        main: 'index.mjs',
+        engines: { pluginApi: '^1.1.0', workbench: '>=0.4.0' },
+        activationEvents: ['onStartup'],
+        permissions: []
+      })
+    )
+
+    // 先在 0.4.0-beta 工作台安装并启用
+    const { deps: depsHigh } = buildDeps(tempRoot, { appVersion: '0.4.0-beta' })
+    const modHigh = createPluginsModule(depsHigh)
+    const prev = await modHigh.service.inspectSource({ kind: 'dev-dir', dirPath: devDir })
+    expect(isOk(prev) && prev.value.compatible).toBe(true)
+    if (!isOk(prev)) return
+    const installed = await modHigh.service.installConfirm({
+      previewId: prev.value.previewId,
+      enableNow: true,
+      grantedPermissions: []
+    })
+    expect(isOk(installed) && installed.value.enabled).toBe(true)
+
+    // 换用较低版本 0.3.1-beta 启动：自动标记 incompatible 且禁用
+    const { deps: depsLow } = buildDeps(tempRoot, { appVersion: '0.3.1-beta' })
+    const modLow = createPluginsModule(depsLow)
+    await modLow.start()
+    const detailLow = await modLow.service.get('compat-runtime')
+    expect(isOk(detailLow) && detailLow.value.state).toBe('incompatible')
+    expect(isOk(detailLow) && detailLow.value.enabled).toBe(false)
+    expect(isOk(detailLow) && detailLow.value.faultReason).toContain('0.3.1-beta')
+
+    // 低版本尝试手动启用必须被拦截
+    const blockedEnable = await modLow.service.setEnabled('compat-runtime', true)
+    expect(!isOk(blockedEnable) && blockedEnable.code).toBe('plugin_incompatible')
+
+    // 升级回 0.4.0-beta 启动：自动从 incompatible 恢复为 installed_disabled 并允许再次启用
+    const modUpgraded = createPluginsModule(depsHigh)
+    await modUpgraded.start()
+    const detailRecovered = await modUpgraded.service.get('compat-runtime')
+    expect(isOk(detailRecovered) && detailRecovered.value.state).toBe('installed_disabled')
+    const reEnabled = await modUpgraded.service.setEnabled('compat-runtime', true)
+    expect(isOk(reEnabled) && reEnabled.value.enabled).toBe(true)
+  })
 })

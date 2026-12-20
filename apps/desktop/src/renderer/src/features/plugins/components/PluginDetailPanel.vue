@@ -3,7 +3,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RefreshCw, RotateCcw, Trash2 } from 'lucide-vue-next'
-import { NAlert, NButton, NCheckbox, NSwitch, NTab, NTabs, NTag, NTooltip } from 'naive-ui'
+import { NButton, NCheckbox, NSwitch, NTab, NTabs, NTag, NTooltip } from 'naive-ui'
 import type { PluginDetail } from '../../../../../shared/dto/plugins'
 import AppDialog from '../../../components/base/AppDialog.vue'
 import EmptyState from '../../../components/base/EmptyState.vue'
@@ -13,6 +13,7 @@ import StatusDot from '../../../components/base/StatusDot.vue'
 import PluginIcon from '../../../components/domain/PluginIcon.vue'
 import { PluginViewHost } from '../../../domains/plugins'
 import { stateDotPulse, stateDotTone, stateTagTone } from '../composables/plugins-badges'
+import PluginDetailAlerts from './PluginDetailAlerts.vue'
 import PluginDetailOverview from './PluginDetailOverview.vue'
 
 const props = defineProps<{
@@ -166,11 +167,7 @@ function confirmUninstall(): void {
       </div>
     </header>
 
-    <div v-if="detail.state === 'faulted' || detail.faultReason" class="detail-alert-wrap">
-      <NAlert type="error" :title="t('plugins.detail.faultTitle')">
-        {{ detail.faultReason || t('plugins.detail.faultFallback') }}
-      </NAlert>
-    </div>
+    <PluginDetailAlerts :detail="detail" />
 
     <div class="detail-nav">
       <NTabs v-model:value="detailTab" type="line" size="small" class="detail-tabs">
@@ -351,10 +348,6 @@ function confirmUninstall(): void {
   align-items: center;
   gap: var(--nw-sp-1);
   flex: none;
-}
-
-.detail-alert-wrap {
-  padding: 0 var(--nw-sp-5) var(--nw-sp-3);
 }
 
 .detail-nav {

@@ -24,6 +24,24 @@ describe('validatePluginManifest', () => {
     expect(PLUGIN_SCHEMA_VERSION).toBe(1)
     const res = validatePluginManifest(baseManifest())
     expect(res.ok).toBe(true)
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        engines: { pluginApi: '^1.1.0', workbench: '>=0.3.2', mcdk: '>=1.0.0', devpack: '>=3.0.0' }
+      }).ok
+    ).toBe(true)
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        engines: { pluginApi: '^1.1.0', workbench: '' }
+      }).ok
+    ).toBe(false)
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        engines: { pluginApi: '^1.1.0', mcdk: 123 }
+      }).ok
+    ).toBe(false)
   })
 
   it('允许无 main 的声明式插件，但拒绝缺少 main 的 worker/sidecar 插件', () => {

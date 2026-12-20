@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import type { PluginManifest } from '@workbench/plugin-contract'
 import type { LoadedActivePlugin } from './integrations'
-import { createInstallManager, createLifecycleOps } from './lifecycle'
+import { checkManifestCompatibility, createInstallManager, createLifecycleOps } from './lifecycle'
 import { createMarketCacheStore, readManifestFromDir } from './market'
 import { resolveOrFallbackManifest } from './plugins.presenter'
 import type { PluginsDeps, PluginWorkerHostPort } from './plugins.ports'
@@ -225,7 +225,12 @@ function wireLifecycleAndWorkers(input: {
     saveRecord,
     onUpgradeActivationFailed: onUpgradeFail('升级后首次激活失败，已自动回滚：'),
     syncProtocolRoots,
-    emitChanged: stores.emitChanged
+    emitChanged: stores.emitChanged,
+    checkHostCompat: (manifest) =>
+      checkManifestCompatibility(manifest, {
+        platform: deps.platform ?? process.platform,
+        workbenchVersion: deps.appVersion
+      })
   })
   refs.workerManager = workerManager
   const baseDeps = {
