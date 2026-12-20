@@ -37,9 +37,15 @@ const { t } = useI18n()
 .preview__detail {
   height: 100%;
   overflow-y: auto;
-  padding: 2% 4%;
+  padding: 1cqw;
   background: var(--nw-on-color);
   scrollbar-width: thin;
+}
+
+.preview__detail :deep(.nw-rich-content),
+.preview__detail :deep(.nw-rich-content.ql-container) {
+  font-size: inherit;
+  line-height: inherit;
 }
 
 .preview__note {
