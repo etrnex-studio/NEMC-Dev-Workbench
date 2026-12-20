@@ -201,6 +201,7 @@ async function onClick(e: MouseEvent): Promise<void> {
   font-family: var(--nw-mono);
   font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
+  user-select: none;
 }
 
 .amd-body :deep(.amd-code__copy) {

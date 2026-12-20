@@ -151,6 +151,7 @@ const mergeOptions = computed(() =>
   background: var(--nw-bg-base);
   border-bottom: 1px solid var(--nw-border);
   -webkit-app-region: drag;
+  user-select: none;
   flex-shrink: 0;
 }
 

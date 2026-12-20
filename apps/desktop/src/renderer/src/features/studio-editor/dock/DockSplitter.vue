@@ -54,6 +54,7 @@ onBeforeUnmount(() => {
 .splitter {
   flex-shrink: 0;
   background: var(--nw-border);
+  user-select: none;
   transition: background-color 120ms ease;
 }
 

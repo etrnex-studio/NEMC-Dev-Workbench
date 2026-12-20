@@ -28,7 +28,10 @@ const columns = computed<DataTableColumns<LicenseEntry>>(() => [
 ])
 const rowProps = (row: LicenseEntry) => ({
   class: 'about__row',
-  onClick: () => (selected.value = row)
+  onClick: () => {
+    if (typeof window !== 'undefined' && window.getSelection()?.toString().trim()) return
+    selected.value = row
+  }
 })
 </script>
 

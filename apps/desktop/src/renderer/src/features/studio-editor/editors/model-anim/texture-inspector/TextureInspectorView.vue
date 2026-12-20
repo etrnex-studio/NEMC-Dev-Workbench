@@ -243,6 +243,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   padding: 24px;
   background: var(--nw-bg-base);
+  user-select: none;
 }
 .tex-view__canvas {
   border: 1px solid var(--nw-border-strong);

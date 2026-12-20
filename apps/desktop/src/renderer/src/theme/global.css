@@ -6,9 +6,14 @@ body,
   margin: 0;
 }
 
-html,
-body {
+html:not([data-ui-selection='free']),
+html:not([data-ui-selection='free']) body {
   user-select: none;
+}
+
+html[data-ui-selection='free'],
+html[data-ui-selection='free'] body {
+  user-select: text;
 }
 
 body {
@@ -32,19 +37,35 @@ textarea,
   user-select: text;
 }
 
-.nw-selectable {
+pre,
+code {
   user-select: text;
 }
 
-.nw-selectable :is(button, .n-button) {
+.nw-selectable,
+.n-descriptions-table-content,
+.n-data-table-td,
+.n-alert-body__title,
+.n-alert-body__content,
+.n-message__content,
+.n-notification-main__header,
+.n-notification-main__description,
+.n-notification-main__content,
+.n-dialog__content {
+  user-select: text;
+}
+
+html:not([data-ui-selection='free']) .n-descriptions-table-content__label,
+html:not([data-ui-selection='free']) .n-tag {
   user-select: none;
 }
 
-.n-alert-body__content {
-  user-select: text;
-}
-
-.n-alert-body__content :is(button, .n-button) {
+:is(button, .n-button),
+:is(button, .n-button) :is(pre, code),
+.n-tabs-tab,
+.n-base-selection,
+.n-data-table-td--selection,
+.n-data-table-td--expand {
   user-select: none;
 }
 

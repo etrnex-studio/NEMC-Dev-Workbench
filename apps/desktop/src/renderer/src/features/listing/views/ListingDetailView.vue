@@ -49,7 +49,7 @@ watch(id, (value) => value && void detail.load(), { immediate: true })
         :crumbs="[t('nav.groups.works'), t('nav.listing')]"
       >
         <template #meta>
-          <span>{{ id }}</span>
+          <span class="nw-selectable">{{ id }}</span>
         </template>
         <template #actions>
           <NButton @click="back">

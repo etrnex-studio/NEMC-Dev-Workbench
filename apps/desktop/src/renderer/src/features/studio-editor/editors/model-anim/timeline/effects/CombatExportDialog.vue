@@ -131,7 +131,7 @@ async function handleExport(): Promise<void> {
 
       <div class="ce-field">
         <span class="ce-label">{{ t('studioEditor.modelAnim.timeline.combatPreview') }}</span>
-        <pre class="ce-preview">{{ exportPreview.text }}</pre>
+        <pre class="ce-preview nw-selectable">{{ exportPreview.text }}</pre>
       </div>
     </div>
 

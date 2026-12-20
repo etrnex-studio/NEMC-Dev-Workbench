@@ -22,7 +22,7 @@ const L = (k: string): string => t(`studioEditor.modelAnim.controller.${k}`)
           </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody class="nw-selectable">
         <tr v-for="(r, i) in [...transitionLog].reverse()" :key="`${r.tick}-${i}`">
           <td>{{ r.tick }}</td>
           <td>{{ `${r.timeSec.toFixed(2)}s` }}</td>

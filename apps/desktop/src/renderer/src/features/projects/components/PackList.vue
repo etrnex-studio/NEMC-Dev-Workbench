@@ -15,7 +15,7 @@ const { t } = useI18n()
       <NTag size="small" :bordered="false" :type="PACK_TONES[pack.kind]">
         {{ t(`projects.packKinds.${pack.kind}`) }}
       </NTag>
-      <span class="pack__main">
+      <span class="pack__main nw-selectable">
         <span class="pack__name" :title="pack.name">{{ pack.name }}</span>
         <span class="pack__path" :title="pack.path">{{ pack.path }}</span>
         <span class="pack__uuid">{{ pack.uuid }}</span>

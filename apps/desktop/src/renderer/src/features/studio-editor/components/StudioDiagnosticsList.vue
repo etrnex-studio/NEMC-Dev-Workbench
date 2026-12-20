@@ -26,6 +26,11 @@ function sendDiag(diag: JsonUiDiagnostic, idx: number): void {
     t('studioEditor.agentChat.fixDiagPrompt', { path: diag.nodePath, msg: diag.message })
   )
 }
+
+function onSelectDiag(nodePath: string): void {
+  if (typeof window !== 'undefined' && window.getSelection()?.toString().trim()) return
+  emit('selectNode', nodePath)
+}
 </script>
 
 <template>
@@ -37,16 +42,16 @@ function sendDiag(diag: JsonUiDiagnostic, idx: number): void {
       tabindex="0"
       class="diag-row"
       :class="`diag-row--${diag.severity}`"
-      @click="emit('selectNode', diag.nodePath)"
+      @click="onSelectDiag(diag.nodePath)"
       @keydown.enter="emit('selectNode', diag.nodePath)"
     >
       <div class="diag-row__head">
-        <span class="diag-row__path">{{ diag.nodePath }}</span>
+        <span class="diag-row__path nw-selectable">{{ diag.nodePath }}</span>
         <NButton size="small" secondary @click.stop="sendDiag(diag, idx)">
           {{ t('studioEditor.agentChat.sendToAgent') }}
         </NButton>
       </div>
-      <span class="diag-row__msg">{{ diag.message }}</span>
+      <span class="diag-row__msg nw-selectable">{{ diag.message }}</span>
     </div>
     <p v-if="diagnostics.length === 0" class="diags__empty">
       {{ t('studioEditor.drawer.noDiagnostics') }}

@@ -34,7 +34,7 @@ const gap = computed(() => (props.finding.gap ? gapText(props.finding.gap, tr) :
       <TriangleAlert v-else :size="16" />
     </span>
     <div class="row__main">
-      <div class="row__text">{{ text }}</div>
+      <div class="row__text nw-selectable">{{ text }}</div>
       <div v-if="location || gap || finding.rule === 'not-whitelisted'" class="row__meta">
         <button
           v-if="location && finding.projectFile"
@@ -45,7 +45,7 @@ const gap = computed(() => (props.finding.gap ? gapText(props.finding.gap, tr) :
         >
           <MarqueeText :text="location" />
         </button>
-        <MarqueeText v-else-if="location" class="row__file" :text="location" />
+        <MarqueeText v-else-if="location" class="row__file nw-selectable" :text="location" />
         <NPopover
           v-if="gap"
           trigger="hover"

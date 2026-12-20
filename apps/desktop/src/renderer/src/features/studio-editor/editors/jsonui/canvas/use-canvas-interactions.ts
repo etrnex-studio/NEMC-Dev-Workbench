@@ -85,6 +85,10 @@ function createDragStarter(
 ) {
   return (kind: 'move' | 'resize', node: JsonUiSceneNode, e: MouseEvent): void => {
     if (!input.getEditablePaths().has(node.path)) return
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
+    e.preventDefault()
     const [sx, sy] = toLogicalPoint(input.overlayRef.value, input.getZoom(), e)
     const startX = e.clientX
     const startY = e.clientY

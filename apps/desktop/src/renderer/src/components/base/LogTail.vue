@@ -137,6 +137,7 @@ async function copyAll(): Promise<void> {
     <div
       ref="bodyRef"
       class="log-tail__body"
+      :class="{ 'nw-selectable': visibleLines.length > 0 }"
       :style="{ maxHeight: `${height}px` }"
       @scroll="onScroll"
     >
@@ -146,7 +147,7 @@ async function copyAll(): Promise<void> {
       <div
         v-for="item in visibleLines"
         :key="item.key"
-        class="log-tail__line nw-selectable"
+        class="log-tail__line"
         :class="`is-${item.level}`"
       >
         {{ item.text }}

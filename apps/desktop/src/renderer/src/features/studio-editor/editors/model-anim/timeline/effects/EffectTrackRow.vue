@@ -372,6 +372,7 @@ function onKeyDown(e: KeyboardEvent): void {
   border-radius: var(--nw-radius-sm);
   background: var(--nw-bg-raised);
   overflow: hidden;
+  user-select: none;
 }
 .ef-row__gutter {
   width: var(--nw-timeline-gutter-w, 176px);

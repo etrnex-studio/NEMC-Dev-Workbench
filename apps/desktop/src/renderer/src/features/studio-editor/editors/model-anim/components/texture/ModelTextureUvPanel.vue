@@ -242,6 +242,7 @@ onMounted(redrawUv)
   border-radius: var(--nw-radius-sm);
   padding: 6px;
   flex-shrink: 0;
+  user-select: none;
 }
 .tex-uv__canvas {
   width: 100%;

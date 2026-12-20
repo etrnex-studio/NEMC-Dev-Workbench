@@ -26,6 +26,7 @@ defineProps<{ text?: string }>()
   color: var(--nw-text-3);
   cursor: help;
   vertical-align: middle;
+  user-select: none;
   transition: color var(--nw-dur-fast) var(--nw-ease);
 }
 
