@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /** 插件安装与权限确认弹窗：展示清单预览、信任徽章、高危提醒并支持一步确认安装启用。 */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NAlert, NButton, NTag } from 'naive-ui'
+import type { PluginPermission } from '@workbench/plugin-contract'
+import { NAlert, NButton, NCheckbox, NTag } from 'naive-ui'
 import type { PluginInstallPreview } from '../../../../../shared/dto/plugins'
 import AppDialog from '../../../components/base/AppDialog.vue'
 import InfoRow from '../../../components/base/InfoRow.vue'
@@ -17,10 +18,30 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
-  confirm: [enableNow: boolean]
+  confirm: [enableNow: boolean, grantedPermissions: readonly PluginPermission[]]
 }>()
 
 const { t } = useI18n()
+const selectedPerms = ref<PluginPermission[]>([])
+
+watch(
+  () => props.preview?.previewId,
+  () => {
+    selectedPerms.value = props.preview
+      ? props.preview.permissions.map((item) => item.permission)
+      : []
+  },
+  { immediate: true }
+)
+
+function togglePerm(perm: PluginPermission, checked: boolean): void {
+  const next = new Set(selectedPerms.value)
+  if (checked) next.add(perm)
+  else next.delete(perm)
+  selectedPerms.value = (props.preview?.permissions ?? [])
+    .map((item) => item.permission)
+    .filter((p) => next.has(p))
+}
 
 const highRiskReasons = computed(() => {
   if (!props.preview) return []
@@ -139,7 +160,18 @@ const highRiskReasons = computed(() => {
             class="install-perm-row nw-rise"
             :style="{ '--i': index }"
           >
-            <span class="install-perm-row__code">{{ item.permission }}</span>
+            <NCheckbox
+              class="install-perm-row__check"
+              :checked="selectedPerms.includes(item.permission)"
+              :disabled="busy"
+              @update:checked="(v: boolean) => togglePerm(item.permission, v)"
+            />
+            <div class="install-perm-row__main">
+              <span class="install-perm-row__code">{{ item.permission }}</span>
+              <span class="install-perm-row__desc">
+                {{ t(`plugins.permissionLabels.${item.permission}`) }}
+              </span>
+            </div>
             <div class="install-perm-row__tags">
               <NTag v-if="item.newlyAdded" size="small" :bordered="false" type="warning">
                 {{ t('plugins.install.newlyAdded') }}
@@ -156,14 +188,17 @@ const highRiskReasons = computed(() => {
     <template #action>
       <div class="install-actions">
         <NButton :disabled="busy" @click="emit('close')">{{ t('common.cancel') }}</NButton>
-        <NButton :disabled="busy || !preview?.compatible" @click="emit('confirm', false)">
+        <NButton
+          :disabled="busy || !preview?.compatible"
+          @click="emit('confirm', false, selectedPerms)"
+        >
           {{ t('plugins.install.installOnly') }}
         </NButton>
         <NButton
           type="primary"
           :loading="busy"
           :disabled="!preview?.compatible"
-          @click="emit('confirm', true)"
+          @click="emit('confirm', true, selectedPerms)"
         >
           {{ t('plugins.install.installAndEnable') }}
         </NButton>
@@ -230,8 +265,9 @@ const highRiskReasons = computed(() => {
 
 .install-perms__list {
   display: grid;
-  gap: 6px;
-  max-height: 180px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  max-height: 220px;
   overflow-y: auto;
   padding: var(--nw-sp-2);
   border: 1px solid var(--nw-border);
@@ -241,9 +277,23 @@ const highRiskReasons = computed(() => {
 
 .install-perm-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--nw-sp-2);
+  min-width: 0;
+}
+
+.install-perm-row__check {
+  flex: none;
+  margin-top: 2px;
+}
+
+.install-perm-row__main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
 }
 
 .install-perm-row__code {
@@ -251,6 +301,14 @@ const highRiskReasons = computed(() => {
   font-family: var(--nw-mono);
   font-size: var(--nw-fs-xs);
   color: var(--nw-text);
+  overflow-wrap: anywhere;
+}
+
+.install-perm-row__desc {
+  min-width: 0;
+  font-size: var(--nw-fs-xs);
+  line-height: 1.4;
+  color: var(--nw-text-3);
   overflow-wrap: anywhere;
 }
 

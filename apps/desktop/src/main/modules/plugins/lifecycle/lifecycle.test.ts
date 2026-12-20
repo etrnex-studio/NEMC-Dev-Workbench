@@ -496,4 +496,66 @@ describe('12 态生命周期状态机', () => {
     const reEnabled = await modUpgraded.service.setEnabled('compat-runtime', true)
     expect(isOk(reEnabled) && reEnabled.value.enabled).toBe(true)
   })
+
+  it('支持安装后动态增删权限、自动清理清单已移除的旧权限并重启活跃 Worker', async () => {
+    const devDir = join(tempRoot, 'dev-perms')
+    await mkdir(devDir, { recursive: true })
+    await writeFile(join(devDir, 'index.mjs'), 'export async function activate() {}')
+    await writeFile(
+      join(devDir, 'plugin.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: 'perms-demo',
+        name: 'Perms Demo',
+        version: '1.0.0',
+        tier: 'worker',
+        main: 'index.mjs',
+        engines: { pluginApi: '^1.1.0' },
+        activationEvents: ['onStartup'],
+        permissions: ['fs:data']
+      })
+    )
+
+    const { deps } = buildDeps(tempRoot)
+    const mod = createPluginsModule(deps)
+    const prev = await mod.service.inspectSource({ kind: 'dev-dir', dirPath: devDir })
+    if (!isOk(prev)) throw new Error('inspect failed')
+    const installed = await mod.service.installConfirm({
+      previewId: prev.value.previewId,
+      enableNow: true,
+      grantedPermissions: ['fs:data']
+    })
+    expect(isOk(installed) && installed.value.grantedPermissions).toEqual(['fs:data'])
+
+    // 模拟插件更新清单：新增 platform:read、移除旧权限 fs:data
+    await writeFile(
+      join(devDir, 'plugin.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: 'perms-demo',
+        name: 'Perms Demo',
+        version: '1.0.0',
+        tier: 'worker',
+        main: 'index.mjs',
+        engines: { pluginApi: '^1.1.0' },
+        activationEvents: ['onStartup'],
+        permissions: ['platform:read', 'platform:write']
+      })
+    )
+    const refreshed = await mod.service.get('perms-demo')
+    expect(isOk(refreshed) && refreshed.value.manifest.permissions).toEqual([
+      'platform:read',
+      'platform:write'
+    ])
+    expect(isOk(refreshed) && refreshed.value.grantedPermissions).toEqual(['fs:data'])
+
+    // 授予 platform:read 并传入旧权限 fs:data：宿主仅保留清单内合法声明项，并保持插件活跃
+    const updated = await mod.service.setPermissions('perms-demo', ['platform:read', 'fs:data'])
+    expect(isOk(updated) && updated.value.grantedPermissions).toEqual(['platform:read'])
+    expect(isOk(updated) && updated.value.state).toBe('active')
+
+    // 全部撤销
+    const revoked = await mod.service.setPermissions('perms-demo', [])
+    expect(isOk(revoked) && revoked.value.grantedPermissions).toEqual([])
+  })
 })

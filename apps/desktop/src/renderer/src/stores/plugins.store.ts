@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 import { isOk, type Result } from '@workbench/shared'
-import type { PluginCommandContribution } from '@workbench/plugin-contract'
+import type { PluginCommandContribution, PluginPermission } from '@workbench/plugin-contract'
 import type {
   PluginDetail,
   PluginListSnapshot,
@@ -101,65 +101,42 @@ function createPluginActions(
   refs: PluginStoreRefs,
   refresh: () => Promise<Result<PluginListSnapshot>>
 ) {
-  async function fetchDetail(pluginId: string): Promise<Result<PluginDetail>> {
-    const result = await invoke('plugins:get', { pluginId })
-    if (isOk(result))
-      refs.detailsById.value = { ...refs.detailsById.value, [pluginId]: result.value }
-    return result
-  }
-
-  async function setEnabled(pluginId: string, enabled: boolean): Promise<Result<PluginDetail>> {
-    const result = await invoke('plugins:set-enabled', { pluginId, enabled })
-    if (isOk(result)) {
-      refs.detailsById.value = { ...refs.detailsById.value, [pluginId]: result.value }
-      void refresh()
-    }
-    return result
-  }
-
-  async function rollback(pluginId: string): Promise<Result<PluginDetail>> {
-    const result = await invoke('plugins:rollback', { pluginId })
-    if (isOk(result)) {
-      refs.detailsById.value = { ...refs.detailsById.value, [pluginId]: result.value }
-      void refresh()
-    }
-    return result
-  }
-
-  async function uninstall(pluginId: string, removeData?: boolean): Promise<Result<null>> {
-    const result = await invoke('plugins:uninstall', { pluginId, removeData })
-    if (isOk(result)) {
-      const next = { ...refs.detailsById.value }
-      delete next[pluginId]
-      refs.detailsById.value = next
-      void refresh()
-    }
-    return result
-  }
-
-  const cancelTask = (taskId: string): Promise<Result<null>> =>
-    invoke('plugins:cancel-task', { taskId })
-
-  const dismissTask = (taskId: string): Promise<Result<null>> =>
-    invoke('plugins:dismiss-task', { taskId })
-
-  const clearFailedTasks = (): Promise<Result<null>> => invoke('plugins:clear-failed-tasks', null)
-
-  const runCommand = (
+  const applyDetail = async (
     pluginId: string,
-    commandId: string,
-    projectId?: string | null
-  ): Promise<Result<unknown>> => invoke('plugins:run-command', { pluginId, commandId, projectId })
+    call: Promise<Result<PluginDetail>>,
+    refreshList = true
+  ): Promise<Result<PluginDetail>> => {
+    const result = await call
+    if (isOk(result)) {
+      refs.detailsById.value = { ...refs.detailsById.value, [pluginId]: result.value }
+      if (refreshList) void refresh()
+    }
+    return result
+  }
 
   return {
-    fetchDetail,
-    setEnabled,
-    rollback,
-    uninstall,
-    cancelTask,
-    dismissTask,
-    clearFailedTasks,
-    runCommand
+    fetchDetail: (pluginId: string) =>
+      applyDetail(pluginId, invoke('plugins:get', { pluginId }), false),
+    setEnabled: (pluginId: string, enabled: boolean) =>
+      applyDetail(pluginId, invoke('plugins:set-enabled', { pluginId, enabled })),
+    setPermissions: (pluginId: string, grantedPermissions: readonly PluginPermission[]) =>
+      applyDetail(pluginId, invoke('plugins:set-permissions', { pluginId, grantedPermissions })),
+    rollback: (pluginId: string) => applyDetail(pluginId, invoke('plugins:rollback', { pluginId })),
+    async uninstall(pluginId: string, removeData?: boolean): Promise<Result<null>> {
+      const result = await invoke('plugins:uninstall', { pluginId, removeData })
+      if (isOk(result)) {
+        const next = { ...refs.detailsById.value }
+        delete next[pluginId]
+        refs.detailsById.value = next
+        void refresh()
+      }
+      return result
+    },
+    cancelTask: (taskId: string) => invoke('plugins:cancel-task', { taskId }),
+    dismissTask: (taskId: string) => invoke('plugins:dismiss-task', { taskId }),
+    clearFailedTasks: () => invoke('plugins:clear-failed-tasks', null),
+    runCommand: (pluginId: string, commandId: string, projectId?: string | null) =>
+      invoke('plugins:run-command', { pluginId, commandId, projectId })
   }
 }
 

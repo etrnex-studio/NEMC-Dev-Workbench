@@ -117,7 +117,7 @@ function createPluginLookupHelpers(input: {
     if (!record) return null
     const paths = await stores.getPaths()
     const rootDir = resolvePluginRootDir(paths.baseRoot, record)
-    let manifest = manifestCache.get(pluginId)
+    let manifest = record.sourceKind === 'dev-dir' ? undefined : manifestCache.get(pluginId)
     if (!manifest || manifest.version !== record.activeVersion) {
       manifest = await resolveOrFallbackManifest(readManifestFromDir, rootDir, record)
       manifestCache.set(pluginId, manifest)

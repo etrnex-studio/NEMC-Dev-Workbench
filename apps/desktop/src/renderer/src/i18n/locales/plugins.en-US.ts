@@ -55,6 +55,28 @@ const plugins: typeof pluginsZh = {
     medium: 'Medium risk',
     high: 'High risk'
   },
+  permissionLabels: {
+    'testing:packs': 'Attach temporary behavior/resource packs during test launch',
+    'testing:mcdk-dll': 'Inject native MCDK DLL into test instances',
+    'testing:mcdk-bridge': 'Call MCDK debug tools on running test instances',
+    'testing:mcdk-execute': 'Execute arbitrary debug code in running test instances',
+    'testing:window-style': 'Override test game window style and resolution',
+    'testing:options-txt': 'Temporarily override options.txt in full-isolation tests',
+    'sidecar:spawn': 'Spawn declared local sidecar executables',
+    'network:github': 'Access GitHub API endpoints',
+    'network:http': 'Make outbound HTTPS network requests',
+    'fs:project-read': 'Read local project snapshots and asset files',
+    'fs:data': 'Read and write plugin private data directory',
+    'mcp:tools': 'Register custom tools with the workbench MCP server',
+    'editor:slots': 'Register custom domains and dock panels in Studio Editor',
+    'ui:webview': 'Render custom UI inside a sandboxed iframe',
+    'platform:read':
+      'Read-only access to developer platform listings, analytics, income, feedback, mail, and campaigns (no cookies or secrets)',
+    'platform:write':
+      'Modify platform drafts and settings, upload assets or packages, reply to feedback, and submit campaign forms',
+    'platform:publish':
+      'Irreversible actions: submit/cancel review, self-test, publish online, delete remote items, manage members, and settlements/deposits'
+  },
   states: {
     discovered: 'Discovered',
     invalid: 'Invalid',
@@ -182,7 +204,16 @@ const plugins: typeof pluginsZh = {
     workbenchRange: 'Workbench requirement',
     pluginApiRange: 'Plugin API requirement',
     commands: 'Commands',
-    permissions: 'Granted permissions',
+    permissions: 'Permissions',
+    permissionsSummary: 'Granted {granted} / {total}',
+    permissionPending: 'Not granted',
+    permissionObsolete: 'Removed from manifest',
+    grantAllPermissions: 'Grant all',
+    revokeAllPermissions: 'Revoke all',
+    cleanObsoletePermissions: 'Clean removed',
+    pendingPermissionsTitle: 'Plugin requests new ungranted permissions',
+    pendingPermissionsDesc:
+      'This plugin declares {n} permission(s) not yet granted. Review and toggle them in "Overview & Permissions".',
     mcpTools: 'MCP tools',
     incompatibleTitle: 'Plugin is incompatible with current workbench version',
     compatWarningsTitle: 'Environment version notices',
@@ -207,6 +238,7 @@ const plugins: typeof pluginsZh = {
     enabled: 'Plugin enabled',
     disabled: 'Plugin disabled',
     reloaded: 'Plugin reloaded',
+    permissionsUpdated: 'Plugin permissions updated',
     rolledBack: 'Rolled back to previous version',
     uninstalled: 'Plugin uninstalled',
     commandRan: 'Command executed'

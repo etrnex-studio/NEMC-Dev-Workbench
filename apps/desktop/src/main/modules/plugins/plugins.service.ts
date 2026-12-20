@@ -1,5 +1,6 @@
 /** 插件模块门面服务与启动/销毁生命周期：向外提供 IPC 服务与跨模块窄适配器。 */
 import type {
+  PluginPermission,
   PluginProjectAssetEntry,
   ProjectAssetFilter,
   ProjectSnapshot
@@ -44,6 +45,10 @@ export interface PluginsService {
   pickDevDir(): Promise<Result<string | null>>
   installConfirm(input: PluginInstallConfirmInput): Promise<Result<PluginDetail>>
   setEnabled(pluginId: string, enabled: boolean): Promise<Result<PluginDetail>>
+  setPermissions(
+    pluginId: string,
+    grantedPermissions: readonly PluginPermission[]
+  ): Promise<Result<PluginDetail>>
   rollback(pluginId: string): Promise<Result<PluginDetail>>
   uninstall(pluginId: string, removeData?: boolean): Promise<Result<null>>
   runCommand(input: {
@@ -233,6 +238,10 @@ function createLifecycleActions(
     },
     async setEnabled(pluginId, enabled) {
       const updated = await core.lifecycleOps.setEnabled(pluginId, enabled)
+      return isOk(updated) ? detailOf(core, pluginId) : updated
+    },
+    async setPermissions(pluginId, grantedPermissions) {
+      const updated = await core.lifecycleOps.setPermissions(pluginId, grantedPermissions)
       return isOk(updated) ? detailOf(core, pluginId) : updated
     },
     async rollback(pluginId) {

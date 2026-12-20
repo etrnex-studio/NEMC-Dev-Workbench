@@ -84,6 +84,16 @@ function lifecycleAndToolRoutes(plugins: PluginsService): AnyRoute[] {
       handle: (i) => plugins.setEnabled(i.pluginId, i.enabled)
     }),
     defineRoute({
+      channel: 'plugins:set-permissions',
+      schema: z
+        .object({
+          pluginId: z.string().min(1),
+          grantedPermissions: z.array(z.enum(PLUGIN_PERMISSIONS))
+        })
+        .strict(),
+      handle: (i) => plugins.setPermissions(i.pluginId, i.grantedPermissions)
+    }),
+    defineRoute({
       channel: 'plugins:rollback',
       schema: pluginIdSchema,
       handle: (i) => plugins.rollback(i.pluginId)

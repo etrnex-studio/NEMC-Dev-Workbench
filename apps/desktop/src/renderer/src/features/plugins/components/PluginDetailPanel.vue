@@ -2,6 +2,7 @@
 /** 插件详情与嵌入式宿主面板：无套娃统一表面、单行头栏操作、页签集成视图切换。 */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { PluginPermission } from '@workbench/plugin-contract'
 import { RefreshCw, RotateCcw, Trash2 } from 'lucide-vue-next'
 import { NButton, NCheckbox, NSwitch, NTab, NTabs, NTag, NTooltip } from 'naive-ui'
 import type { PluginDetail } from '../../../../../shared/dto/plugins'
@@ -29,6 +30,7 @@ const emit = defineEmits<{
   rollback: []
   uninstall: [removeData: boolean]
   runCommand: [commandId: string]
+  updatePermissions: [grantedPermissions: readonly PluginPermission[]]
   openWindow: [viewId: string]
   selectView: [viewId: string]
   clearLogs: []
@@ -230,6 +232,7 @@ function confirmUninstall(): void {
           :detail="detail"
           :busy="busy"
           @run-command="(cid) => emit('runCommand', cid)"
+          @update-permissions="(perms) => emit('updatePermissions', perms)"
         />
       </div>
 

@@ -1,5 +1,5 @@
 /** 插件启用/禁用、手动与自动版本回滚、DLL 占用检测及 Windows 延迟卸载操作。 */
-import type { PluginManifest } from '@workbench/plugin-contract'
+import type { PluginManifest, PluginPermission } from '@workbench/plugin-contract'
 import { fail, isOk, ok, type Result } from '@workbench/shared'
 import { pathExists } from '../../../infra/fs-probe'
 import type { JsonStore } from '../../../infra/json-store'
@@ -33,6 +33,10 @@ interface LifecycleOpsDeps {
 
 interface LifecycleOps {
   setEnabled(pluginId: string, enabled: boolean): Promise<Result<PersistedPluginRecord>>
+  setPermissions(
+    pluginId: string,
+    grantedPermissions: readonly PluginPermission[]
+  ): Promise<Result<PersistedPluginRecord>>
   rollback(pluginId: string, reason?: string): Promise<Result<PersistedPluginRecord>>
   uninstall(pluginId: string, removeData?: boolean): Promise<Result<null>>
   reconcileCompatibility(): Promise<void>
@@ -299,10 +303,56 @@ async function reconcileCompatibilityImpl(ctx: LifecycleOpsDeps, now: () => numb
   }))
 }
 
+async function setPermissionsImpl(input: {
+  readonly ctx: LifecycleOpsDeps
+  readonly pluginId: string
+  readonly grantedPermissions: readonly PluginPermission[]
+  readonly now: () => number
+}): Promise<Result<PersistedPluginRecord>> {
+  const { ctx, pluginId, grantedPermissions, now } = input
+  const state = await ctx.stateStore.read()
+  const record = state.plugins[pluginId]
+  if (!record) return fail('invalid', '找不到指定插件', { code: 'plugin_not_found' })
+  const paths = await ctx.getPaths()
+  const manifestRes = await readManifestFromDir(resolvePluginRootDir(paths.baseRoot, record))
+  if (!isOk(manifestRes)) return manifestRes
+  const declared = manifestRes.value.permissions
+  const requestedSet = new Set<PluginPermission>(grantedPermissions)
+  const nextGranted = declared.filter((perm) => requestedSet.has(perm))
+  const wasRunning = ctx.workerHost.isRunning(pluginId)
+  if (wasRunning) {
+    await ctx.workerManager.deactivate(pluginId, 'enabled_dormant')
+  }
+  const latest = (await ctx.stateStore.read()).plugins[pluginId] ?? record
+  const updated: PersistedPluginRecord = {
+    ...latest,
+    grantedPermissions: nextGranted,
+    updatedAt: now()
+  }
+  await ctx.stateStore.update((prev) => ({
+    ...prev,
+    plugins: { ...prev.plugins, [pluginId]: updated }
+  }))
+  await ctx.onRegistryMutated(pluginId, manifestRes.value)
+  if (
+    updated.enabled &&
+    updated.state !== 'incompatible' &&
+    manifestRes.value.tier !== 'declarative' &&
+    (wasRunning ||
+      manifestRes.value.activationEvents.includes('onStartup') ||
+      ctx.panels.hasOpenViews(pluginId))
+  ) {
+    await ctx.workerManager.ensureActive(pluginId, 'permissionsChanged')
+  }
+  return ok((await ctx.stateStore.read()).plugins[pluginId] ?? updated)
+}
+
 export function createLifecycleOps(ctx: LifecycleOpsDeps): LifecycleOps {
   const now = ctx.deps.now ?? Date.now
   return {
     setEnabled: (pluginId, enabled) => setEnabledImpl({ ctx, pluginId, enabled, now }),
+    setPermissions: (pluginId, grantedPermissions) =>
+      setPermissionsImpl({ ctx, pluginId, grantedPermissions, now }),
     rollback: (pluginId, reason) => rollbackImpl({ ctx, pluginId, reason, now }),
     uninstall: (pluginId, removeData = false) => uninstallImpl(ctx, pluginId, removeData),
     reconcileCompatibility: () => reconcileCompatibilityImpl(ctx, now)

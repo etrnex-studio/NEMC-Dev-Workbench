@@ -33,7 +33,7 @@
    - `tier`：`'declarative' | 'worker' | 'sidecar'`；仅 `'worker'` / `'sidecar'` 需要相对路径 `main`（禁止 `..` 与绝对路径）。
    - `icon`：可选 `PluginIconManifest`（相对包内光栅图标路径 `path`，或 `gradientPreset` + `label`）。
    - `activationEvents`：显式事件枚举，包含 `onCommand:<id>`、`onView:<viewId>`（覆盖 `plugins-hub` / `project-tab` / `tool-window` / `editor-dock` / `editor-domain` / `sidebar-page`）、`onProjectOpen`、`onBeforeTestLaunch`、`onMcpTool:<name>`、`onEditorDomain:<domain>`、`onStartup`，拒绝滥用无意义通配符 `*`。
-   - `permissions`：按 `<domain>:<action>` 声明（`testing:packs`、`testing:mcdk-dll`、`testing:mcdk-bridge`、`testing:mcdk-execute`、`testing:window-style`、`testing:options-txt`、`sidecar:spawn`、`network:github`、`network:http`、`fs:project-read`、`fs:data`、`mcp:tools`、`editor:slots`、`ui:webview`、`platform:read`、`platform:write`、`platform:publish`）。
+   - `permissions`：按 `<domain>:<action>` 声明（`testing:packs`、`testing:mcdk-dll`、`testing:mcdk-bridge`、`testing:mcdk-execute`、`testing:window-style`、`testing:options-txt`、`sidecar:spawn`、`network:github`、`network:http`、`fs:project-read`、`fs:data`、`mcp:tools`、`editor:slots`、`ui:webview`、`platform:read`〔中风险〕、`platform:write`〔高风险〕、`platform:publish`〔高风险〕）。
    - `contributes`：按需声明 `commands`、`views`（支持 `declarative` 与 `iframe`；`slot` 枚举 `PLUGIN_VIEW_SLOTS` 包含 `'plugins-hub' | 'project-tab' | 'tool-window' | 'editor-dock' | 'editor-domain' | 'sidebar-page'`，其中 `'sidebar-page'` 支持可选排序权重 `order`〔缺省 `100`〕与局部图标路径 `icon`）、`packs`（含 `worldStateImpact: 'none' | 'ephemeral' | 'mutating'`）、`mcdk`（DLL 路径、`injectionMode: 'config' | 'env'`、SHA256、版本范围、多 ABI `variants`、白名单 `windowStyle`、`optionsTxt`）、`sidecar`、`sharedTools`、`mcpTools`（仅允许 `read | local | write` 风险，禁止 `platform`）与 `editor`（`domains` 与 `dockTabs`）。
    - `resources.memoryMb`：Tier 1 堆内存申请，默认 `96`，合法范围 `64..256`。
 2. **版本化 JSON-RPC v1 信封与项目资产接口（`PluginProjectsApi`）**：
@@ -92,7 +92,7 @@ stateDiagram-v2
 
 ### 3.1 关键流转规则
 
-- **安装确认一步启用**：在 `pending_consent` 确认安装与权限后默认直接进入 `enabled_dormant`（若当前已打开对应视图或命中自启事件，立即续流至 `activating` → `active`），无需先经过禁用态二次开启。
+- **安装确认一步启用与运行时权限配置**：在 `pending_consent` 确认安装与权限时支持逐项勾选所需权限，默认直接进入 `enabled_dormant`（若当前已打开对应视图或命中自启事件，立即续流至 `activating` → `active`）；安装或更新后可在插件详情「概览与权限」通过 `plugins:set-permissions` 随时逐项授予新权限、撤销旧权限或一键清理清单已移除的过期权限（若 Worker 运行中会自动平滑重启使新权限即刻生效；`dev-dir` 侧载插件直读磁盘清单，无需重启应用即可识别新增/移除的权限声明）。
 - **不可变版本切换与回滚**：每个插件在 `packages/<pluginId>/versions/` 下最多保留 `activeVersion` 与 `previousVersion` 两份不可变目录。升级在独立新版本目录完成暂存与迁移钩子，再原子切换控制面指针；新版本首次激活失败时自动回滚 `activeVersion` 指向 `previousVersion`。
 - **卸载与 DLL 占用保护**：卸载前先经 `deactivating` 停机并整树清理 Sidecar；若检测到目标 DLL 正被运行中的测试实例占用，立即阻断卸载并提示先停止测试实例。
 
