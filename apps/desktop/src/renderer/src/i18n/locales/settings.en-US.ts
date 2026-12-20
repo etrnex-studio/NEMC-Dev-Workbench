@@ -241,6 +241,12 @@ export default {
     moss: 'Moss',
     system: 'Match system'
   },
+  textSelection: {
+    label: 'Text selection',
+    help: 'Content and data mode prevents accidental selection on buttons, title bars, and navigation while keeping inputs, code, logs, errors, rich text, and detail values selectable. Free selection enables selecting text across the interface except buttons, title bars, drag canvases, and timelines.',
+    desktop: 'Content and data only',
+    free: 'Allow free selection'
+  },
   about: {
     tagline: '[Unofficial] A local workbench for NetEase Minecraft (Bedrock) mod developers',
     runtime: 'Runtime',

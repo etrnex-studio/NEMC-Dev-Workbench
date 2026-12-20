@@ -14,7 +14,7 @@ import {
   type NLocale
 } from 'naive-ui'
 import { useSettingsStore } from '../stores/settings.store'
-import { applyTheme, naiveTheme } from '../theme/tokens'
+import { applyTheme, applyUiTextSelection, naiveTheme } from '../theme/tokens'
 
 const AppShell = defineAsyncComponent(() => import('../layouts/AppShell.vue'))
 
@@ -38,9 +38,10 @@ watch(
   },
   { immediate: true }
 )
-// 设置已在挂载前读好（main.ts）；主题切换或系统深浅色变化时立即换肤
+// 设置已在挂载前读好（main.ts）；主题、文本选择模式或系统深浅色变化时立即生效
 const theme = computed(() => naiveTheme(settings.activeTheme))
 watchEffect(() => applyTheme(settings.activeTheme))
+watchEffect(() => applyUiTextSelection(settings.uiTextSelection))
 
 const route = useRoute()
 /** 独立窗口的页面不需要外壳与账号会话；地址在窗口创建时就确定，首次渲染前即可判断。 */

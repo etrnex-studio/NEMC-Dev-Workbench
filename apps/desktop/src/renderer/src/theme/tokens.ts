@@ -3,6 +3,7 @@
  * 渲染进程中只有 theme/ 目录允许出现色值；组件通过 Naive 主题或 CSS 变量取值。
  */
 import type { GlobalTheme, GlobalThemeOverrides } from 'naive-ui'
+import type { UiTextSelectionMode } from '../../../shared/dto/settings'
 import type { ThemeName } from '../../../shared/theme'
 import { WINDOW_CHROME } from '../../../shared/window-chrome'
 import { slimDarkTheme } from './naive-dark'
@@ -143,6 +144,11 @@ export function applyTheme(name: ThemeName): void {
   }
   root.style.setProperty('--nw-segment-inset', segmentColors(palette).inset)
   root.style.colorScheme = palette.scheme
+}
+
+/** 把界面文本选择模式写到文档根节点，供全局 CSS 切换桌面模式与自由模式。 */
+export function applyUiTextSelection(mode: UiTextSelectionMode): void {
+  document.documentElement.dataset['uiSelection'] = mode
 }
 
 function commonOverrides(c: ThemeColors): NonNullable<GlobalThemeOverrides['common']> {

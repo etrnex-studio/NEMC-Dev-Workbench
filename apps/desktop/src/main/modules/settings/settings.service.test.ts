@@ -17,6 +17,7 @@ function memoryStore(initial: AppSettings): JsonStore<AppSettings> & { writes: A
 const base: AppSettings = {
   locale: 'zh-CN',
   theme: 'dark',
+  uiTextSelection: 'desktop',
   gitPath: null,
   libraryPath: null,
   devpackDownloadDir: null,
@@ -38,8 +39,9 @@ describe('defaultSettings', () => {
     expect(defaultSettings('ja').locale).toBe('en-US')
   })
 
-  it('默认使用深色主题', () => {
+  it('默认使用深色主题与仅正文与数据的文本选择模式', () => {
     expect(defaultSettings('zh-CN').theme).toBe('dark')
+    expect(defaultSettings('zh-CN').uiTextSelection).toBe('desktop')
   })
 })
 
@@ -57,18 +59,29 @@ describe('createSettingsService', () => {
     const service = createSettingsService({ store: memoryStore(base), changed })
     await service.update({ theme: 'light' })
     expect(changed).toHaveBeenCalledWith({ ...base, theme: 'light' })
+    await service.update({ uiTextSelection: 'free' })
+    expect(changed).toHaveBeenLastCalledWith({
+      ...base,
+      theme: 'light',
+      uiTextSelection: 'free'
+    })
   })
 })
 
 describe('settings schema', () => {
-  it('旧版本的设置文件没有主题字段时按深色读取', () => {
-    expect(appSettingsSchema.parse({ locale: 'zh-CN' }).theme).toBe('dark')
+  it('旧版本的设置文件没有主题或文本选择字段时按默认值读取', () => {
+    const parsed = appSettingsSchema.parse({ locale: 'zh-CN' })
+    expect(parsed.theme).toBe('dark')
+    expect(parsed.uiTextSelection).toBe('desktop')
   })
 
-  it('界面可以改语言与主题，不能改其他字段或写入未知主题', () => {
+  it('界面可以改语言、主题与文本选择模式，不能改其他字段或写入未知值', () => {
     expect(appSettingsPatchSchema.safeParse({ theme: 'moss' }).success).toBe(true)
     expect(appSettingsPatchSchema.safeParse({ theme: 'system' }).success).toBe(true)
     expect(appSettingsPatchSchema.safeParse({ theme: 'neon' }).success).toBe(false)
+    expect(appSettingsPatchSchema.safeParse({ uiTextSelection: 'desktop' }).success).toBe(true)
+    expect(appSettingsPatchSchema.safeParse({ uiTextSelection: 'free' }).success).toBe(true)
+    expect(appSettingsPatchSchema.safeParse({ uiTextSelection: 'none' }).success).toBe(false)
     expect(appSettingsPatchSchema.safeParse({ gitPath: 'C:/git.exe' }).success).toBe(false)
   })
 
