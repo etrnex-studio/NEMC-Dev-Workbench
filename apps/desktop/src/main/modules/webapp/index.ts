@@ -13,7 +13,7 @@ import { listingRoutes } from './listing/listing.ipc'
 import { resourcesRoutes } from './resources/resources.ipc'
 import { shellRoutes } from './shell/shell.ipc'
 import type { WebappContext, WebappDeps } from './webapp.context'
-import { createCoverDownloader } from './webapp.cover-download'
+import { createPlatformImageDownloader } from './webapp.cover-download'
 import { createPackageDownloader } from './webapp.package-download'
 
 export type { WebappDeps } from './webapp.context'
@@ -34,7 +34,9 @@ export function createWebappModule(deps: WebappDeps) {
   ]
   return {
     routes,
-    downloadPackage: createPackageDownloader(deps),
-    coverImage: createCoverDownloader(deps)
+    projectPlatform: {
+      download: createPackageDownloader(deps),
+      ...createPlatformImageDownloader(deps)
+    }
   }
 }

@@ -9,6 +9,7 @@ import { createDemoPlatform } from '@workbench/nemc-api/demo'
 import { isOk, ok, type Result } from '@workbench/shared'
 import { describe, expect, it } from 'vitest'
 import { detailView } from './listing.detail'
+import { loadBriefs } from './listing.briefs'
 import {
   feedbackView,
   listingContext,
@@ -136,5 +137,45 @@ describe('上架管理视图加工', () => {
     expect(rows.map((r) => r.id)).toEqual(ids)
     expect(peak).toBeGreaterThan(1)
     expect(peak).toBeLessThanOrEqual(5)
+  })
+
+  it('loadBriefs 提取图标与背景候选图（轮播图、首页推广图、视频封面）并过滤不安全地址', async () => {
+    const client = {
+      siteConfig: { peItemTypes: async () => ok({ 2: 'AddOn' }) },
+      listing: {
+        detail: async () =>
+          ok({
+            name: '轮播测试',
+            type: 2,
+            status: 'online',
+            price: { priceType: 'free' },
+            images: [
+              { slotId: 1003, url: 'https://g79.gdl.netease.com/c3.png' },
+              { slotId: 5, url: 'https://g79.gdl.netease.com/icon.png' },
+              { slotId: 1001, url: 'https://g79.gdl.netease.com/c1.png' },
+              { slotId: 1002, url: 'http://unsafe.example.com/c2.png' },
+              { slotId: 7, url: 'https://g79.gdl.netease.com/vip.png' }
+            ],
+            bannerUrl: 'https://g79.gdl.netease.com/banner.png',
+            videos: [
+              { url: '', coverUrl: '', size: 0 },
+              {
+                url: 'https://g79.gdl.netease.com/v.mp4',
+                coverUrl: 'https://g79.gdl.netease.com/vcover.png',
+                size: 1024
+              }
+            ]
+          } as unknown as ListingDetail)
+      }
+    } as unknown as NemcClient
+    const briefs = value(await loadBriefs(client, ['100']))
+    expect(briefs).toHaveLength(1)
+    expect(briefs[0]?.iconUrl).toBe('https://g79.gdl.netease.com/icon.png')
+    expect(briefs[0]?.backgroundImages).toEqual([
+      { kind: 'slot', slotId: 1001, url: 'https://g79.gdl.netease.com/c1.png' },
+      { kind: 'slot', slotId: 1003, url: 'https://g79.gdl.netease.com/c3.png' },
+      { kind: 'banner', url: 'https://g79.gdl.netease.com/banner.png' },
+      { kind: 'video-cover', index: 1, url: 'https://g79.gdl.netease.com/vcover.png' }
+    ])
   })
 })

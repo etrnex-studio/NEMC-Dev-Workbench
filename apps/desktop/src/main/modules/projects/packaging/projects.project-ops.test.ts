@@ -1,8 +1,9 @@
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { isOk, ok } from '@workbench/shared'
+import { isOk, ok, fail } from '@workbench/shared'
 import { readManifest } from '@workbench/workspace-core'
+import { appearanceSchema } from '../projects.schema'
 import { cleanupTemps, createProject, exists, setup, temp } from '../__fixtures__/service-setup'
 
 afterEach(cleanupTemps)
@@ -129,5 +130,96 @@ describe('封面与背景', () => {
       cover: 'auto',
       background: 'cover'
     })
+  })
+
+  it('从关联平台组件轮播图、推广图与视频封面设置背景，拒绝未关联组件与非法槽位', async () => {
+    const calls: [string, unknown][] = []
+    const { service } = await setup(undefined, {
+      platform: {
+        download: async () => fail('invalid', 'demo'),
+        componentImage: async (componentId, target) => {
+          calls.push([componentId, target])
+          return ok(new Uint8Array([0xff, 0xd8, 0xff]))
+        },
+        componentImages: async () => fail('invalid', 'demo')
+      }
+    })
+    const project = await createProject(service, '轮播背景')
+    expect(
+      await service.appearance(project.id, {
+        target: 'background',
+        source: 'platform',
+        componentId: '100',
+        image: { kind: 'slot', slotId: 1002 }
+      })
+    ).toMatchObject({ code: 'not_bound' })
+
+    await service.bind(project.id, '100')
+    const picked = await service.appearance(project.id, {
+      target: 'background',
+      source: 'platform',
+      componentId: '100',
+      image: { kind: 'slot', slotId: 1002 }
+    })
+    expect(picked).toMatchObject({ kind: 'ok', value: { appearance: { background: 'image' } } })
+    expect(await exists(join(project.path, '.mcwb', 'images', 'background.jpg'))).toBe(true)
+
+    await service.appearance(project.id, {
+      target: 'background',
+      source: 'platform',
+      componentId: '100',
+      image: { kind: 'banner' }
+    })
+    await service.appearance(project.id, {
+      target: 'background',
+      source: 'platform',
+      componentId: '100',
+      image: { kind: 'video-cover', index: 0 }
+    })
+    await service.appearance(project.id, {
+      target: 'background',
+      source: 'platform',
+      componentId: '100'
+    })
+    expect(calls).toEqual([
+      ['100', { kind: 'slot', slotId: 1002 }],
+      ['100', { kind: 'banner' }],
+      ['100', { kind: 'video-cover', index: 0 }],
+      ['100', 'first-carousel']
+    ])
+
+    expect(
+      appearanceSchema.safeParse({
+        id: project.id,
+        change: {
+          target: 'background',
+          source: 'platform',
+          componentId: '100',
+          image: { kind: 'banner' }
+        }
+      }).success
+    ).toBe(true)
+    expect(
+      appearanceSchema.safeParse({
+        id: project.id,
+        change: {
+          target: 'background',
+          source: 'platform',
+          componentId: '100',
+          image: { kind: 'video-cover', index: 0 }
+        }
+      }).success
+    ).toBe(true)
+    expect(
+      appearanceSchema.safeParse({
+        id: project.id,
+        change: {
+          target: 'background',
+          source: 'platform',
+          componentId: '100',
+          image: { kind: 'slot', slotId: 7 }
+        }
+      }).success
+    ).toBe(false)
   })
 })

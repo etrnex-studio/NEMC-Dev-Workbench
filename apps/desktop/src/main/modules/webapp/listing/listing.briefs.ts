@@ -1,10 +1,15 @@
-import type { ListingQuery, NemcClient } from '@workbench/nemc-api'
+import type { ListingDetail, ListingQuery, NemcClient } from '@workbench/nemc-api'
 import { isOk, ok, runPool, type Result } from '@workbench/shared'
-import type { ItemBrief, ListingCounts, ListingCountsRequest } from '../../../../shared/dto/listing'
+import {
+  isPlatformCarouselSlot,
+  PLATFORM_ICON_SLOT,
+  type ItemBackgroundImage,
+  type ItemBrief,
+  type ListingCounts,
+  type ListingCountsRequest
+} from '../../../../shared/dto/listing'
 import { safeImageUrl } from '../../../infra/image-url'
 
-/** mc_consts 的图片槽位 5 是 256×256 的组件图标（docs/internal/platform/features/components.md §8.2）。 */
-const ICON_SLOT = 5
 const TTL_MS = 10 * 60_000
 const CONCURRENCY = 3
 
@@ -24,6 +29,26 @@ function cacheOf(client: NemcClient): Map<string, Entry> {
   return created
 }
 
+function collectBackgroundImages(d: ListingDetail): ItemBackgroundImage[] {
+  const carousels: ItemBackgroundImage[] = d.images
+    .filter((image) => isPlatformCarouselSlot(image.slotId))
+    .sort((a, b) => a.slotId - b.slotId)
+    .map((image) => ({
+      kind: 'slot' as const,
+      slotId: image.slotId,
+      url: safeImageUrl(image.url)
+    }))
+    .filter((image) => image.url !== '')
+  const extras: ItemBackgroundImage[] = []
+  const banner = safeImageUrl(d.bannerUrl)
+  if (banner) extras.push({ kind: 'banner', url: banner })
+  d.videos.forEach((video, index) => {
+    const cover = safeImageUrl(video.coverUrl)
+    if (cover) extras.push({ kind: 'video-cover', index, url: cover })
+  })
+  return [...carousels, ...extras]
+}
+
 async function readBrief(
   client: NemcClient,
   id: string,
@@ -32,11 +57,12 @@ async function readBrief(
   const detail = await client.listing.detail(id)
   if (!isOk(detail)) return null
   const d = detail.value
-  const icon = d.images.find((image) => image.slotId === ICON_SLOT)?.url ?? ''
+  const icon = d.images.find((image) => image.slotId === PLATFORM_ICON_SLOT)?.url ?? ''
   return {
     id,
     name: d.name,
     iconUrl: safeImageUrl(icon),
+    backgroundImages: collectBackgroundImages(d),
     typeName: typeNames[d.type] ?? '',
     status: d.status,
     priceType: d.price.priceType

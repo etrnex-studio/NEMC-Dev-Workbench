@@ -6,6 +6,7 @@ import {
   WORKBENCH_LIMITS
 } from '@workbench/workspace-core'
 import { z } from 'zod'
+import { isPlatformCarouselSlot, PLATFORM_ICON_SLOT } from '../../../shared/dto/listing'
 
 const path = z.string().min(1).max(1024)
 const id = z.string().regex(PROJECT_ID)
@@ -157,6 +158,20 @@ const preset = z
   .min(0)
   .max(COVER_PRESETS - 1)
 
+const imageSlotId = z
+  .number()
+  .int()
+  .refine(
+    (slotId) => slotId === PLATFORM_ICON_SLOT || isPlatformCarouselSlot(slotId),
+    '不支持的平台图片槽位'
+  )
+
+const platformImageRef = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('slot'), slotId: imageSlotId }).strict(),
+  z.object({ kind: z.literal('banner') }).strict(),
+  z.object({ kind: z.literal('video-cover'), index: z.number().int().min(0).max(20) }).strict()
+])
+
 export const appearanceSchema = idSchema
   .extend({
     change: z.union([
@@ -164,8 +179,15 @@ export const appearanceSchema = idSchema
         .object({ target: z.literal('cover'), source: z.enum(['file', 'pack', 'default']) })
         .strict(),
       z.object({ target: z.literal('cover'), source: z.literal('gradient'), preset }).strict(),
-      z.object({ target: z.literal('cover'), source: z.literal('platform'), componentId }).strict(),
-      z.object({ target: z.literal('background'), source: z.enum(['file', 'default']) }).strict()
+      z.object({ target: z.literal('background'), source: z.enum(['file', 'default']) }).strict(),
+      z
+        .object({
+          target: z.enum(['cover', 'background']),
+          source: z.literal('platform'),
+          componentId,
+          image: platformImageRef.optional()
+        })
+        .strict()
     ])
   })
   .strict()

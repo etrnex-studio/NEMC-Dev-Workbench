@@ -289,7 +289,7 @@ function createLocalAndEditor(
     vcs: input.vcs,
     identity: input.session.activeIdentity,
     publish: input.publish,
-    platform: { download: input.webapp.downloadPackage, coverImage: input.webapp.coverImage },
+    platform: input.webapp.projectPlatform,
     platformApi: {
       invoke: (channel, payload) => platformCall(channel as never, payload as never)
     },

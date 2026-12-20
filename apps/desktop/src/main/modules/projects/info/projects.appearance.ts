@@ -8,6 +8,7 @@ import {
   type WorkbenchFile
 } from '@workbench/workspace-core'
 import { fail, isOk, ok, type Result, mapOk } from '@workbench/shared'
+import type { PlatformImageTarget } from '../../../../shared/dto/listing'
 import type { AppearanceChange, ProjectAppearanceView } from '../../../../shared/dto/projects'
 import { projectIcon } from './projects.assets'
 import { writeMarker } from '../projects.marker'
@@ -144,6 +145,18 @@ export async function pickBytes(
   return ok(new Uint8Array(await readFile(path.value)))
 }
 
+/** 校验组件已绑定到当前项目后，按目标槽位下载平台图片。 */
+async function fetchBoundPlatformImage(
+  input: AppearanceInput,
+  req: { componentId: string; target: PlatformImageTarget },
+  deps: AppearanceDeps
+): Promise<Result<Uint8Array>> {
+  if (!input.workbench.bindings.some((b) => b.componentId === req.componentId)) {
+    return fail('invalid', '这个组件没有关联到项目', { code: 'not_bound' })
+  }
+  return deps.platform.componentImage(req.componentId, req.target)
+}
+
 /** 新的封面设置；图片类的来源先写入文件。 */
 async function nextCover(
   input: AppearanceInput,
@@ -157,15 +170,13 @@ async function nextCover(
       ? ok({ source: 'pack' })
       : fail('invalid', '项目里没有包图标', { code: 'no_pack_icon' })
   }
-  if (
-    change.source === 'platform' &&
-    !input.workbench.bindings.some((b) => b.componentId === change.componentId)
-  ) {
-    return fail('invalid', '这个组件没有关联到项目', { code: 'not_bound' })
-  }
   const bytes =
     change.source === 'platform'
-      ? await deps.platform.coverImage(change.componentId)
+      ? await fetchBoundPlatformImage(
+          input,
+          { componentId: change.componentId, target: change.image ?? 'icon' },
+          deps
+        )
       : await pickBytes(deps, 'coverImage')
   if (!isOk(bytes)) return bytes
   const file = await storeImage(input.dir, 'cover', { bytes: bytes.value, images: deps.images })
@@ -178,21 +189,73 @@ async function nextBackground(
   deps: AppearanceDeps
 ): Promise<Result<string | null>> {
   if (change.source === 'default') return ok(null)
-  const bytes = await pickBytes(deps, 'backgroundImage')
+  const bytes =
+    change.source === 'platform'
+      ? await fetchBoundPlatformImage(
+          input,
+          { componentId: change.componentId, target: change.image ?? 'first-carousel' },
+          deps
+        )
+      : await pickBytes(deps, 'backgroundImage')
   if (!isOk(bytes)) return bytes
   return storeImage(input.dir, 'background', { bytes: bytes.value, images: deps.images })
 }
 
-/** 从平台组件创建项目时，把组件图标存为封面；失败时由调用方跳过。 */
-export async function platformCover(
+async function storePlatformSlot(input: {
+  dir: string
+  kind: 'cover' | 'background'
+  result: Result<Uint8Array>
+  images: ImagePort
+}): Promise<{ file: string | null; warning: string | null }> {
+  const label = input.kind === 'cover' ? '组件图标' : '组件轮播图'
+  const emptyCode = input.kind === 'cover' ? 'no_icon' : 'no_carousel'
+  if (!isOk(input.result)) {
+    const warning =
+      input.result.code === emptyCode ? null : `没有取到${label}：${input.result.message}`
+    return { file: null, warning }
+  }
+  const stored = await storeImage(input.dir, input.kind, {
+    bytes: input.result.value,
+    images: input.images
+  })
+  return isOk(stored)
+    ? { file: stored.value, warning: null }
+    : { file: null, warning: `无法保存${label}：${stored.message}` }
+}
+
+export interface PlatformAppearanceResult {
+  readonly appearance: WorkbenchAppearance
+  readonly warnings: readonly string[]
+}
+
+/** 从平台组件创建项目时，同步下载组件图标作封面、首张轮播图作背景；缺图或失败互不影响。 */
+export async function platformAppearance(
   dir: string,
   componentId: string,
   deps: Pick<ProjectsDeps, 'images' | 'platform'>
-): Promise<Result<WorkbenchAppearance['cover']>> {
-  const bytes = await deps.platform.coverImage(componentId)
-  if (!isOk(bytes)) return bytes
-  const file = await storeImage(dir, 'cover', { bytes: bytes.value, images: deps.images })
-  return mapOk(file, (v) => ({ source: 'image', file: v }))
+): Promise<PlatformAppearanceResult> {
+  const fetched = await deps.platform.componentImages(componentId, {
+    cover: 'icon',
+    background: 'first-carousel'
+  })
+  if (!isOk(fetched)) {
+    return { appearance: {}, warnings: [`没有取到组件图片：${fetched.message}`] }
+  }
+  const [cover, background] = await Promise.all([
+    storePlatformSlot({ dir, kind: 'cover', result: fetched.value.cover, images: deps.images }),
+    storePlatformSlot({
+      dir,
+      kind: 'background',
+      result: fetched.value.background,
+      images: deps.images
+    })
+  ])
+  const warnings = [cover.warning, background.warning].filter((w): w is string => w !== null)
+  const appearance: WorkbenchAppearance = {
+    ...(cover.file ? { cover: { source: 'image', file: cover.file } } : {}),
+    ...(background.file ? { background: background.file } : {})
+  }
+  return { appearance, warnings }
 }
 
 function omit(value: WorkbenchAppearance, key: keyof WorkbenchAppearance): WorkbenchAppearance {

@@ -1,5 +1,6 @@
 /** 项目模块需要的外部能力；实现由组合根注入（git、github、library 模块与 infra），模块之间不互相导入。 */
 import type { Result } from '@workbench/shared'
+import type { PlatformImageTarget } from '../../../shared/dto/listing'
 import type { CloneProgress, ImportProgress, LibraryStatus } from '../../../shared/dto/projects'
 import type { JsonStore } from '../../infra/json-store'
 import type { Logger } from '../../infra/logger'
@@ -85,10 +86,14 @@ export interface ProjectsDeps {
     defaultName: string
     extensions: readonly string[]
   }) => Promise<Result<string>>
-  /** 平台组件的资源包与图标（由 webapp 模块经开发者会话完成）。 */
+  /** 平台组件的资源包、图标与轮播图（由 webapp 模块经开发者会话完成）。 */
   readonly platform: {
     download(componentId: string, dest: string): Promise<Result<{ fileName: string }>>
-    coverImage(componentId: string): Promise<Result<Uint8Array>>
+    componentImage(componentId: string, target?: PlatformImageTarget): Promise<Result<Uint8Array>>
+    componentImages<K extends string>(
+      componentId: string,
+      targets: Readonly<Record<K, PlatformImageTarget>>
+    ): Promise<Result<Record<K, Result<Uint8Array>>>>
   }
   readonly images: ImagePort
   readonly openPath: (path: string) => Promise<void>

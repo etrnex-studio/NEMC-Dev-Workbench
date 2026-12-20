@@ -206,7 +206,8 @@ describe('项目：压缩包导入与从平台组件创建', () => {
     expect(ids[1]).not.toBe(id)
   })
 
-  it('从平台组件创建：下载后识别，导入时自动关联该组件', async () => {
+  it('从平台组件创建：下载后识别，导入时自动关联该组件并默认保存图标与首张轮播图', async () => {
+    const requested: Record<string, unknown>[] = []
     const { service } = await setup(undefined, {
       platform: {
         download: async (_id: string, dest: string) => {
@@ -216,7 +217,15 @@ describe('项目：压缩包导入与从平台组件创建', () => {
           )
           return ok({ fileName: 'r101.zip' })
         },
-        coverImage: async () => ok(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))
+        componentImage: async () => ok(new Uint8Array([0x89, 0x50, 0x4e, 0x47])),
+        componentImages: async (_id, targets) => {
+          requested.push(targets)
+          return ok(
+            Object.fromEntries(
+              Object.keys(targets).map((k) => [k, ok(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))])
+            ) as Record<keyof typeof targets, ReturnType<typeof ok<Uint8Array>>>
+          )
+        }
       }
     })
     const plan = await service.platformFetch('100000000108')
@@ -231,9 +240,56 @@ describe('项目：压缩包导入与从平台组件创建', () => {
       initGit: false,
       type: null
     })
+    expect(requested).toEqual([{ cover: 'icon', background: 'first-carousel' }])
     expect(card).toMatchObject({
       kind: 'ok',
-      value: { componentIds: ['100000000108'], bindingCount: 1, appearance: { cover: 'image' } }
+      value: {
+        componentIds: ['100000000108'],
+        bindingCount: 1,
+        appearance: { cover: 'image', background: 'image' }
+      }
+    })
+    if (isOk(card)) {
+      expect(await exists(join(card.value.path, '.mcwb', 'images', 'cover.png'))).toBe(true)
+      expect(await exists(join(card.value.path, '.mcwb', 'images', 'background.jpg'))).toBe(true)
+    }
+  })
+
+  it('从平台组件创建：缺少图标时仍保存首张轮播图作为背景', async () => {
+    const { service } = await setup(undefined, {
+      platform: {
+        download: async (_id: string, dest: string) => {
+          await writeFile(
+            dest,
+            makeZip([{ name: 'manifest.json', data: bp('66666666-6666-4666-8666-666666666666') }])
+          )
+          return ok({ fileName: 'r102.zip' })
+        },
+        componentImage: async () => fail('invalid', '无图标', { code: 'no_icon' }),
+        componentImages: async (_id, targets) =>
+          ok(
+            Object.fromEntries(
+              Object.keys(targets).map((k) => [
+                k,
+                k === 'background'
+                  ? ok(new Uint8Array([0xff, 0xd8, 0xff]))
+                  : fail('invalid', '无图标', { code: 'no_icon' })
+              ])
+            ) as never
+          )
+      }
+    })
+    const plan = await service.platformFetch('100000000109')
+    if (!isOk(plan)) throw new Error(plan.message)
+    const card = await service.importArchive({
+      planId: plan.value.planId,
+      name: '仅轮播图组件',
+      initGit: false,
+      type: null
+    })
+    expect(card).toMatchObject({
+      kind: 'ok',
+      value: { appearance: { cover: 'auto', background: 'image' } }
     })
   })
 

@@ -92,7 +92,8 @@ export async function setup(
     chooseSave: async () => fail('invalid', '已取消', { code: 'cancelled' }),
     platform: {
       download: async () => fail('invalid', '演示', { code: 'demo' }),
-      coverImage: async () => fail('invalid', '演示', { code: 'demo' })
+      componentImage: async () => fail('invalid', '演示', { code: 'demo' }),
+      componentImages: async () => fail('invalid', '演示', { code: 'demo' })
     },
     // 测试中不解码图片：原样返回，尺寸记为 1×1
     images: { encode: (bytes) => ({ bytes, width: 1, height: 1 }) },
