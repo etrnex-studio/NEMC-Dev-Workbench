@@ -9,12 +9,15 @@ import {
   animEditTimelineSchema,
   animInspectSchema,
   animOpenSchema,
+  animPoseIkBatchSchema,
   animPoseIkSchema,
+  animRenderPreviewClipSchema,
   animRenderSheetSchema,
   animRigConfigSchema,
   animSessionsSchema,
   animSimulatePhysicsSchema,
   animValidateSaveSchema,
+  animValidateSchema,
   rendererRpcReplySchema,
   syncAnimMetaSchema
 } from './model-anim.agent-schema'
@@ -213,6 +216,11 @@ function modelAnimDraftAndRpcRoutes(service: StudioEditorService): AnyRoute[] {
       handle: (input) => ops()?.animDraftDiscard(input) ?? Promise.resolve(missingAgentOps())
     }),
     defineRoute({
+      channel: 'studio-editor:anim-validate',
+      schema: animValidateSchema,
+      handle: (input) => ops()?.animValidate(input) ?? Promise.resolve(missingAgentOps())
+    }),
+    defineRoute({
       channel: 'studio-editor:anim-validate-save',
       schema: animValidateSaveSchema,
       handle: (input) => ops()?.animValidateSave(input) ?? Promise.resolve(missingAgentOps())
@@ -254,9 +262,19 @@ function modelAnimOpsRoutes(service: StudioEditorService): AnyRoute[] {
       handle: (input) => ops()?.animRenderSheet(input) ?? Promise.resolve(missingAgentOps())
     }),
     defineRoute({
+      channel: 'studio-editor:anim-render-preview-clip',
+      schema: animRenderPreviewClipSchema,
+      handle: (input) => ops()?.animRenderPreviewClip(input) ?? Promise.resolve(missingAgentOps())
+    }),
+    defineRoute({
       channel: 'studio-editor:anim-pose-ik',
       schema: animPoseIkSchema,
       handle: (input) => ops()?.animPoseIk(input) ?? Promise.resolve(missingAgentOps())
+    }),
+    defineRoute({
+      channel: 'studio-editor:anim-pose-ik-batch',
+      schema: animPoseIkBatchSchema,
+      handle: (input) => ops()?.animPoseIkBatch(input) ?? Promise.resolve(missingAgentOps())
     }),
     defineRoute({
       channel: 'studio-editor:anim-simulate-physics',

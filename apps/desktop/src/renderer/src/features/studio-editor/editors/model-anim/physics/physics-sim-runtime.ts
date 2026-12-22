@@ -49,6 +49,53 @@ export interface DirtyDomains {
   readonly spring?: boolean
 }
 
+const RIGID_CFG_KEYS = new Set<keyof PhysicsSimConfig>([
+  'selectedBoneName',
+  'launchTimeSec',
+  'ghostEnabled',
+  'aimPickMode',
+  'launchMode',
+  'targetPos',
+  'arcHeightOffset',
+  'manualLinearVel',
+  'initialAngularVel',
+  'gravityY',
+  'groundY',
+  'halfExtents',
+  'centerOffset',
+  'customCollider',
+  'restitution',
+  'friction',
+  'linearDamping',
+  'angularDamping',
+  'maxDurationSec'
+])
+const SPRING_CFG_KEYS = new Set<keyof PhysicsSimConfig>([
+  'springGhostEnabled',
+  'selectedChainId',
+  'stiffness',
+  'damping',
+  'springMass',
+  'springDragFactor',
+  'gravityScale',
+  'windVec',
+  'maxAngleDeg',
+  'springMaxDepth',
+  'springAdditive',
+  'springToleranceDeg',
+  'gravityY'
+])
+
+export function classifyDirtyDomains(patch: Partial<PhysicsSimConfig>): DirtyDomains {
+  let rigid = false
+  let spring = false
+  for (const k of Object.keys(patch) as (keyof PhysicsSimConfig)[]) {
+    if (RIGID_CFG_KEYS.has(k)) rigid = true
+    if (SPRING_CFG_KEYS.has(k)) spring = true
+  }
+  return { rigid, spring }
+}
+
 export const boneSpaceKey = (
   tabId: string | undefined,
   clipId: string | undefined,
@@ -69,6 +116,7 @@ export function createSimRuntime(opts: UsePhysicsSimOptions) {
     simulating: ref(false),
     baking: ref(false),
     lastBakeCount: ref<number | null>(null),
+    ikFollowError: ref<string | null>(null),
     lastSpaceResult: shallowRef<{ readonly position: Vec3; readonly rotationDeg: Vec3 } | null>(
       null
     ),
@@ -162,9 +210,11 @@ function updateSecondaryFrames(r: SimRuntime): void {
       ? simulateSecondarySpringChain({
           doc,
           clip,
-          chain: chainWithCfg(ch, cfg),
+          chain: chainWithCfg(ch, cfg, doc),
           fps: 60,
-          gravityPxS2: cfg.gravityY
+          gravityPxS2: cfg.gravityY,
+          stanceBasePose: r.opts.stanceBasePose?.value,
+          ignoreChainRotationTracks: !cfg.springAdditive
         }).frames
       : []
 }
@@ -233,8 +283,12 @@ export function hydrateChainPatch(
   return {
     stiffness: ch.stiffness,
     damping: ch.damping,
+    springMass: ch.mass ?? 1,
+    springDragFactor: ch.dragFactor,
     gravityScale: ch.gravityScale,
     maxAngleDeg: ch.maxAngleDeg,
+    springMaxDepth: ch.maxDepth ?? Math.max(1, ch.boneNames.length),
+    ...(ch.additive !== undefined ? { springAdditive: ch.additive } : {}),
     windVec: ch.windVec,
     ...patch
   }

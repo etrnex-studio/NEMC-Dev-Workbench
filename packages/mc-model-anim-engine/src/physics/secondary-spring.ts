@@ -1,11 +1,20 @@
-/** 次级弹簧骨骼链固定步长求解器（披风/发饰/挂件惯性、重力、风场、躯干防穿模与角度钳位烘焙）。 */
+/** 次级弹簧骨骼链固定步长求解器（惯性、质量、重力、风场、分支拓扑与躯干防穿模）。 */
 import { unwrapEulerPair } from '../animation'
-import type { AnimationClip, EulerOrder, Mat4Tuple, SceneDocument, Vec3, Vec4 } from '../ir'
+import type {
+  AnimationClip,
+  EulerOrder,
+  Mat4Tuple,
+  SceneDocument,
+  StanceBasePoseConfig,
+  Vec3,
+  Vec4
+} from '../ir'
 import type { RigSecondarySpringChain } from '../ir/rig'
 import {
   degToRad,
   eulerFromQuat,
   mat4FromQuat,
+  mat4Identity,
   mat4Multiply,
   mat4TransformPoint,
   quatFromEuler,
@@ -23,6 +32,7 @@ import {
   type FkBoneTransform
 } from '../math'
 import { getFormatProfile } from '../profile'
+import { subtractStanceFromBoneDelta } from '../rig'
 import { DEFAULT_MC_GRAVITY_PX_S2 } from './ports'
 import {
   collectTorsoColliderBoxes,
@@ -31,6 +41,7 @@ import {
 } from './spring-anti-clip'
 import {
   buildCombinedPoses,
+  buildSpringSampleTimes,
   clampDirectionCone,
   findPoseLower,
   initSpringStates,
@@ -61,6 +72,9 @@ export interface SecondarySpringSimOptions {
   readonly gravityPxS2?: number
   readonly preRollCycles?: number
   readonly basePoses?: ReadonlyMap<string, FkBonePoseInput>
+  readonly stanceBasePose?: StanceBasePoseConfig
+  readonly startTimeSec?: number
+  readonly endTimeSec?: number
   readonly eulerOrder?: EulerOrder
   readonly ignoreChainRotationTracks?: boolean
 }
@@ -70,9 +84,20 @@ export interface SecondarySpringSimResult {
   readonly frames: readonly SecondarySpringFrameSample[]
 }
 
+interface ParentFrame {
+  readonly mat: Mat4Tuple
+  readonly quat: Vec4
+  readonly origin: Vec3
+}
+
 const REF_BONE_LENGTH_PX = 6
 const quatConj = (q: Vec4): Vec4 => [-q[0], -q[1], -q[2], q[3]]
 const computeSpringOmega = (s: number): number => Math.min(80, 4 + Math.max(0, s) * 26)
+
+function resolveSpringMass(raw: number | undefined): number {
+  if (raw === undefined || !Number.isFinite(raw) || raw <= 0) return 1
+  return Math.max(0.05, raw)
+}
 
 function integrateSpringSubsteps(opts: {
   readonly state: MutableSpringState
@@ -87,17 +112,23 @@ function integrateSpringSubsteps(opts: {
 }): void {
   const { state, chain, pivotWorld, restDir, length, dt } = opts
   const targetTip = vec3Add(pivotWorld, vec3Scale(restDir, length))
+  const mass = resolveSpringMass(chain.mass)
   const omega = computeSpringOmega(chain.stiffness)
-  const k = omega * omega
-  const c = 2 * chain.damping * omega + chain.dragFactor
-  const substeps = Math.max(4, Math.ceil((omega * dt) / 0.25))
+  const omegaEff = mass === 1 ? omega : omega / Math.sqrt(mass)
+  const k = mass === 1 ? omega * omega : (omega * omega) / mass
+  const c =
+    mass === 1
+      ? 2 * chain.damping * omega + chain.dragFactor
+      : 2 * chain.damping * omegaEff + chain.dragFactor / mass
+  const substeps = Math.max(4, Math.ceil((Math.max(omega, omegaEff) * dt) / 0.25))
   const subDt = dt / substeps
   const maxRad = degToRad(Math.max(0.1, chain.maxAngleDeg))
   const accScale = length / REF_BONE_LENGTH_PX
+  const windScale = mass === 1 ? accScale : accScale / mass
   const extAcc: Vec3 = [
-    chain.windVec[0] * accScale,
-    (opts.gravityPxS2 * chain.gravityScale + chain.windVec[1]) * accScale,
-    chain.windVec[2] * accScale
+    chain.windVec[0] * windScale,
+    opts.gravityPxS2 * chain.gravityScale * accScale + chain.windVec[1] * windScale,
+    chain.windVec[2] * windScale
   ]
   for (let s = 0; s < substeps; s++) {
     const fSpring = vec3Scale(vec3Sub(targetTip, state.tipPos), k)
@@ -128,10 +159,9 @@ interface SpringStepInput {
   readonly meta: SpringBoneMeta
   readonly state: MutableSpringState
   readonly chain: RigSecondarySpringChain
-  readonly parentMat: Mat4Tuple
-  readonly parentQuat: Vec4
-  readonly parentOrigin: Vec3
+  readonly parentFrame: ParentFrame
   readonly animPose: FkBonePoseInput | undefined
+  readonly stanceBasePose?: StanceBasePoseConfig
   readonly order: EulerOrder
   readonly gravityPxS2: number
   readonly dt: number
@@ -139,18 +169,28 @@ interface SpringStepInput {
   readonly torsoBoxes: readonly TorsoColliderBox[]
 }
 
+function resolveRestLocalQuat(
+  nodeRot: Vec3,
+  animPose: FkBonePoseInput | undefined,
+  order: EulerOrder
+): { readonly nodeQuat: Vec4; readonly restLocalQuat: Vec4 } {
+  const nodeQuat = quatFromEuler(nodeRot, order)
+  const animQuat =
+    animPose?.rotationQuat ??
+    (animPose?.rotationDeg ? quatFromEuler(animPose.rotationDeg, order) : null)
+  const restLocalQuat = animQuat ? quatNormalize(quatMultiply(nodeQuat, animQuat)) : nodeQuat
+  return { nodeQuat, restLocalQuat }
+}
+
 function stepSingleSpringBone(opts: SpringStepInput) {
-  const { meta, state, order } = opts
+  const { meta, state, order, parentFrame } = opts
   const localPos = vec3Add(
-    vec3Sub(meta.node.origin, opts.parentOrigin),
+    vec3Sub(meta.node.origin, parentFrame.origin),
     opts.animPose?.position ?? [0, 0, 0]
   )
-  const pivotWorld = mat4TransformPoint(opts.parentMat, localPos)
-  const restLocalQuat = quatFromEuler(
-    vec3Add(meta.node.rotation, opts.animPose?.rotationDeg ?? [0, 0, 0]),
-    order
-  )
-  const restWorldQuat = quatNormalize(quatMultiply(opts.parentQuat, restLocalQuat))
+  const pivotWorld = mat4TransformPoint(parentFrame.mat, localPos)
+  const { nodeQuat, restLocalQuat } = resolveRestLocalQuat(meta.node.rotation, opts.animPose, order)
+  const restWorldQuat = quatNormalize(quatMultiply(parentFrame.quat, restLocalQuat))
   const restDir = vec3Normalize(quatRotateVec3(restWorldQuat, meta.localAxis))
   integrateSpringSubsteps({
     state,
@@ -167,8 +207,16 @@ function stepSingleSpringBone(opts: SpringStepInput) {
   const simWorldQuat = quatNormalize(
     quatMultiply(quatFromTwoVectors(restDir, finalDir), restWorldQuat)
   )
-  const simLocalQuat = quatNormalize(quatMultiply(quatConj(opts.parentQuat), simWorldQuat))
-  const rawDeg = vec3Sub(eulerFromQuat(simLocalQuat, order), meta.node.rotation)
+  const simLocalQuat = quatNormalize(quatMultiply(quatConj(parentFrame.quat), simWorldQuat))
+  const relQuat = quatNormalize(quatMultiply(quatConj(nodeQuat), simLocalQuat))
+  const stripped = opts.stanceBasePose?.enabled
+    ? subtractStanceFromBoneDelta(
+        meta.node.name,
+        { rotationQuat: relQuat, eulerOrder: order },
+        opts.stanceBasePose
+      )
+    : null
+  const rawDeg = stripped?.rotationDeg ?? eulerFromQuat(relQuat, order)
   const rotationDeg: Vec3 = state.prevDeg ? unwrapEulerPair(state.prevDeg, rawDeg, order) : rawDeg
   state.prevDeg = rotationDeg
   return {
@@ -178,10 +226,35 @@ function stepSingleSpringBone(opts: SpringStepInput) {
       worldPos: pivotWorld,
       worldQuat: simWorldQuat
     },
-    nextWorldMat: mat4Multiply(opts.parentMat, mat4FromQuat(simLocalQuat, localPos, [1, 1, 1])),
-    nextWorldQuat: simWorldQuat,
-    nextOrigin: meta.node.origin
+    nextFrame: {
+      mat: mat4Multiply(parentFrame.mat, mat4FromQuat(simLocalQuat, localPos, [1, 1, 1])),
+      quat: simWorldQuat,
+      origin: meta.node.origin
+    }
   }
+}
+
+function resolveBoneParentFrame(opts: {
+  readonly doc: SceneDocument
+  readonly fkMap: ReadonlyMap<string, FkBoneTransform>
+  readonly simulatedFrames: ReadonlyMap<string, ParentFrame>
+  readonly meta: SpringBoneMeta
+  readonly fallbackName: string
+}): ParentFrame {
+  const { doc, fkMap, simulatedFrames, meta } = opts
+  const parentId = meta.node.parentId
+  if (!parentId) return { mat: mat4Identity(), quat: [0, 0, 0, 1], origin: [0, 0, 0] }
+  const simParent = simulatedFrames.get(parentId)
+  if (simParent) return simParent
+  const parentNode = doc.nodes[parentId]
+  const fk = fkMap.get(parentId)
+  if (fk && parentNode?.kind === 'group') {
+    return { mat: fk.worldMat, quat: fk.worldQuat, origin: parentNode.origin }
+  }
+  return resolveRootParentFrame(doc, fkMap, {
+    firstNode: meta.node,
+    fallbackName: opts.fallbackName
+  })
 }
 
 function stepChainFrame(opts: {
@@ -196,26 +269,29 @@ function stepChainFrame(opts: {
   readonly gravityPxS2: number
   readonly order: EulerOrder
   readonly basePoses?: ReadonlyMap<string, FkBonePoseInput>
+  readonly stanceBasePose?: StanceBasePoseConfig
 }): SecondarySpringFrameSample {
   const poses = buildCombinedPoses(opts)
   const fkMap = solveSceneForwardKinematics(opts.doc, { poses, eulerOrder: opts.order })
-  const rootFrame = resolveRootParentFrame(opts.doc, fkMap, {
-    firstNode: opts.metas[0]?.node,
-    fallbackName: opts.chain.rootBoneName
-  })
-  let [parentMat, parentQuat, parentOrigin] = [rootFrame.mat, rootFrame.quat, rootFrame.origin]
+  const simulatedFrames = new Map<string, ParentFrame>()
   const bones: SecondarySpringBoneSample[] = []
   for (let i = 0; i < opts.metas.length; i++) {
     const [meta, state] = [opts.metas[i], opts.states[i]]
     if (!meta || !state) continue
+    const parentFrame = resolveBoneParentFrame({
+      doc: opts.doc,
+      fkMap,
+      simulatedFrames,
+      meta,
+      fallbackName: opts.chain.rootBoneName
+    })
     const step = stepSingleSpringBone({
       meta,
       state,
       chain: opts.chain,
-      parentMat,
-      parentQuat,
-      parentOrigin,
+      parentFrame,
       animPose: findPoseLower(poses, meta.node.name),
+      stanceBasePose: opts.stanceBasePose,
       order: opts.order,
       gravityPxS2: opts.gravityPxS2,
       dt: opts.dt,
@@ -223,9 +299,7 @@ function stepChainFrame(opts: {
       torsoBoxes: opts.torsoBoxes
     })
     bones.push(step.sample)
-    parentMat = step.nextWorldMat
-    parentQuat = step.nextWorldQuat
-    parentOrigin = step.nextOrigin
+    simulatedFrames.set(meta.node.id, step.nextFrame)
   }
   return { time: opts.t, bones }
 }
@@ -241,35 +315,51 @@ function stripChainRotationTracks(
   return tracks.length === clip.tracks.length ? clip : { ...clip, tracks }
 }
 
-function runSpringSimLoop(opts: {
-  readonly doc: SceneDocument
-  readonly clip: AnimationClip
-  readonly chain: RigSecondarySpringChain
-  readonly metas: readonly SpringBoneMeta[]
-  readonly states: readonly MutableSpringState[]
-  readonly order: EulerOrder
-  readonly gravityPxS2: number
-  readonly basePoses?: ReadonlyMap<string, FkBonePoseInput>
-  readonly fps: number
-  readonly preRoll: number
-}): SecondarySpringFrameSample[] {
+function resolveSimWindow(opts: SecondarySpringSimOptions, dt: number) {
+  const hasRange = opts.startTimeSec !== undefined || opts.endTimeSec !== undefined
+  const rangeStart = hasRange ? Math.max(0, opts.startTimeSec ?? 0) : 0
+  const defaultEnd = Math.max(rangeStart + dt, opts.clip.length)
+  const rangeEnd = hasRange ? Math.max(rangeStart, opts.endTimeSec ?? defaultEnd) : defaultEnd
+  const duration = Math.max(dt, rangeEnd - rangeStart)
+  const isFullClip = !hasRange || (rangeStart <= 1e-6 && rangeEnd >= opts.clip.length - 1e-4)
+  const preRoll = opts.preRollCycles ?? (isFullClip && opts.clip.loop === 'loop' ? 1 : 0)
+  return { rangeStart, rangeEnd, duration, preRoll }
+}
+
+function runSpringSimLoop(
+  opts: SecondarySpringSimOptions & {
+    readonly metas: readonly SpringBoneMeta[]
+    readonly states: readonly MutableSpringState[]
+    readonly order: EulerOrder
+    readonly fps: number
+    readonly rangeStart: number
+    readonly rangeEnd: number
+    readonly duration: number
+    readonly preRoll: number
+    readonly includeChainKeyframes: boolean
+  }
+): SecondarySpringFrameSample[] {
   const dt = 1 / opts.fps
-  const duration = Math.max(dt, opts.clip.length)
-  const stepCount = Math.max(1, Math.round(duration * opts.fps))
+  const stepCount = Math.max(1, Math.round(opts.duration * opts.fps))
   const baseStep = {
     ...opts,
+    gravityPxS2: opts.gravityPxS2 ?? DEFAULT_MC_GRAVITY_PX_S2,
     torsoBoxes: collectTorsoColliderBoxes(opts.doc, opts.chain),
     dt
   }
   for (let p = 0; p < opts.preRoll; p++) {
-    for (let i = 0; i < stepCount; i++)
-      stepChainFrame({ ...baseStep, t: (i * duration) / stepCount })
+    for (let i = 0; i < stepCount; i++) {
+      stepChainFrame({ ...baseStep, t: opts.rangeStart + (i * opts.duration) / stepCount })
+    }
   }
   for (const st of opts.states) st.prevDeg = null
+  const sampleTimes = buildSpringSampleTimes({ ...opts, stepCount })
   const frames: SecondarySpringFrameSample[] = []
-  for (let i = 0; i <= stepCount; i++) {
-    const t = i === stepCount ? duration : Number(((i * duration) / stepCount).toFixed(6))
-    frames.push(stepChainFrame({ ...baseStep, t }))
+  let prevT = sampleTimes[0] ?? opts.rangeStart
+  for (let i = 0; i < sampleTimes.length; i++) {
+    const t = sampleTimes[i] as number
+    frames.push(stepChainFrame({ ...baseStep, t, dt: i === 0 ? dt : Math.max(1e-5, t - prevT) }))
+    prevT = t
   }
   return frames
 }
@@ -281,18 +371,11 @@ export function simulateSecondarySpringChain(
   const order = opts.eulerOrder ?? getFormatProfile(opts.doc.formatId).eulerOrder
   const metas = resolveChainMeta(opts.doc, opts.chain)
   if (metas.length === 0) return { chainId: opts.chain.id, frames: [] }
-  const clip =
-    opts.ignoreChainRotationTracks === false
-      ? opts.clip
-      : stripChainRotationTracks(opts.clip, opts.chain)
+  const preserveTrack = opts.ignoreChainRotationTracks === false
+  const clip = preserveTrack ? opts.clip : stripChainRotationTracks(opts.clip, opts.chain)
   const fps = Math.max(10, opts.fps ?? 60)
-  const initPoses = buildCombinedPoses({
-    clip,
-    t: 0,
-    doc: opts.doc,
-    basePoses: opts.basePoses,
-    order
-  })
+  const win = resolveSimWindow({ ...opts, clip }, 1 / fps)
+  const initPoses = buildCombinedPoses({ ...opts, clip, t: win.rangeStart, order })
   const states = initSpringStates(
     metas,
     solveSceneForwardKinematics(opts.doc, { poses: initPoses, eulerOrder: order })
@@ -300,16 +383,14 @@ export function simulateSecondarySpringChain(
   return {
     chainId: opts.chain.id,
     frames: runSpringSimLoop({
-      doc: opts.doc,
+      ...opts,
       clip,
-      chain: opts.chain,
       metas,
       states,
       order,
-      gravityPxS2: opts.gravityPxS2 ?? DEFAULT_MC_GRAVITY_PX_S2,
-      basePoses: opts.basePoses,
       fps,
-      preRoll: opts.preRollCycles ?? (clip.loop === 'loop' ? 1 : 0)
+      ...win,
+      includeChainKeyframes: preserveTrack
     })
   }
 }

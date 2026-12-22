@@ -31,6 +31,7 @@ import { createRapierWorldAdapter } from './sim/rapier-world-adapter'
 
 export type PhysicsSpaceKind = 'local' | 'world' | 'parent_override'
 export type PhysicsLaunchMode = 'target_aim' | 'velocity'
+export type PhysicsIkFollowChain = 'arm_l' | 'arm_r' | 'leg_l' | 'leg_r'
 
 const Z3: Vec3 = [0, 0, 0]
 export const round4 = (n: number): number => (Object.is(n, -0) ? 0 : Number(n.toFixed(4)))
@@ -67,10 +68,20 @@ export const DEFAULT_PHYSICS_SIM_CFG = {
   selectedChainId: '',
   stiffness: 0.45,
   damping: 0.35,
+  springMass: 1,
+  springDragFactor: 0.2,
   gravityScale: 1,
   windVec: Z3,
   maxAngleDeg: 45,
-  springToleranceDeg: 0.5
+  springMaxDepth: 1,
+  springAdditive: true,
+  springToleranceDeg: 0.5,
+  ikFollowChain: 'arm_l' as PhysicsIkFollowChain,
+  ikFollowRefBone: '',
+  ikFollowLocalOffset: Z3,
+  ikFollowStart: 0,
+  ikFollowEnd: 1,
+  ikFollowLockTorso: true
 }
 export type PhysicsSimConfig = Readonly<typeof DEFAULT_PHYSICS_SIM_CFG>
 

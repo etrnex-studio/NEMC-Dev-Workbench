@@ -70,11 +70,29 @@ function shouldAddLegBone(bone: string, filter?: LegMoveFilter): boolean {
   )
 }
 
+function buildLockedBoneSet(
+  rigMeta?: Meta | null,
+  override?: readonly string[]
+): ReadonlySet<string> {
+  const list = override ?? rigMeta?.lockedBones ?? []
+  return new Set(list.map((b) => b.toLowerCase()))
+}
+
+function appendChainBonesWithFlex(
+  touched: Set<string>,
+  chain: RigIkChain,
+  filter?: LegMoveFilter
+): void {
+  for (const b of chain.bones) if (shouldAddLegBone(b, filter)) touched.add(b)
+  if (chain.flexSplitBone && shouldAddLegBone(chain.flexSplitBone, filter))
+    touched.add(chain.flexSplitBone)
+}
+
 function appendGroundedLegBones(touched: Set<string>, rigMeta: Meta, filter?: LegMoveFilter): void {
   for (const id of GROUNDED_LEG_CHAIN_IDS) {
     const ch = rigMeta.ikChains.find((c) => c.id === id)
     if (!ch) continue
-    for (const b of ch.bones) if (shouldAddLegBone(b, filter)) touched.add(b)
+    appendChainBonesWithFlex(touched, ch, filter)
     if (!ch.bones.includes(ch.effector) && shouldAddLegBone(ch.effector, filter))
       touched.add(ch.effector)
   }
@@ -92,13 +110,14 @@ function appendPinnedChainBones(
 ): void {
   for (const pinId of pins) {
     const chain = rigMeta.ikChains.find((c) => c.id === pinId)
-    if (chain) for (const b of chain.bones) touched.add(b)
+    if (chain) appendChainBonesWithFlex(touched, chain)
   }
 }
 
 function appendDirectSpineBones(touched: Set<string>, doc: Doc, rigMeta: Meta): void {
   for (const [name, role] of Object.entries(rigMeta.boneRoles))
     if ((role === 'spine' || role === 'chest') && findGroupNodeByName(doc, name)) touched.add(name)
+  for (const name of rigMeta.spineChain ?? []) if (findGroupNodeByName(doc, name)) touched.add(name)
 }
 
 export interface TouchedCollectOpts {
@@ -146,14 +165,21 @@ function appendOptionalChainCouplings(
   appendPinnedChainBones(touched, opts.rigMeta, opts.pinnedChainIds)
 }
 
-/** 收集本次 FBIK 拖拽需要写入旋转关键帧的骨骼集合（按句柄严格隔离，零跨区污染）。 */
+/** 收集本次 FBIK 拖拽需要写入旋转关键帧的骨骼集合（按句柄严格隔离，自动收录 flexSplitBone 并排除 lockedBones）。 */
 export function collectTouchedRotationBones(opts: TouchedCollectOpts): Set<string> {
+  const lockedSet = buildLockedBoneSet(opts.rigMeta)
+  const filterLocked = (set: Set<string>): Set<string> => {
+    if (lockedSet.size === 0) return set
+    for (const name of [...set]) if (lockedSet.has(name.toLowerCase())) set.delete(name)
+    return set
+  }
   if (opts.handleKind === 'head_aim' && (opts.chestFollowWeight ?? 0) <= 1e-4) {
     const touched = new Set<string>()
     appendHeadLookAtBone(touched, opts.doc, opts.rigMeta)
-    return touched
+    return filterLocked(touched)
   }
-  const touched = new Set<string>(opts.chain?.bones ?? [])
+  const touched = new Set<string>()
+  if (opts.chain) appendChainBonesWithFlex(touched, opts.chain)
   const isChestMove = opts.handleKind === 'chest_move'
   const isPelvisDrag =
     Boolean(opts.pelvisBoneName) &&
@@ -168,20 +194,24 @@ export function collectTouchedRotationBones(opts: TouchedCollectOpts): Set<strin
     })
   appendDirectHandleBones(touched, opts)
   appendOptionalChainCouplings(touched, opts, isPelvisDrag)
-  return touched
+  return filterLocked(touched)
 }
 
-/** 提交骨盆位移动画关键帧（自动扣除基准姿态与叠加层偏移）。 */
+/** 提交骨盆位移动画关键帧（自动扣除基准姿态与叠加层偏移，尊重 lockedBones）。 */
 export function commitPelvisPositionDelta(opts: {
   readonly clip: AnimationClip
   readonly pelvisBoneName: string
   readonly handleKind?: string
   readonly timeSec: number
+  readonly rigMeta?: RigPhysicsMeta
+  readonly lockedBones?: readonly string[]
   readonly rigCtx: FbikRigContext
   readonly localPos: Float64Array
   readonly stanceBasePose?: StanceBasePoseConfig
   readonly layerBasePoses?: ReadonlyMap<string, EvaluatedBonePose>
 }): AnimationClip {
+  if (buildLockedBoneSet(opts.rigMeta, opts.lockedBones).has(opts.pelvisBoneName.toLowerCase()))
+    return opts.clip
   const h = opts.rigCtx.hierarchy
   const idx = h.indexByNameLower.get(opts.pelvisBoneName.toLowerCase())
   if (idx === undefined) return opts.clip
@@ -210,11 +240,13 @@ export function commitPelvisPositionDelta(opts: {
   })
 }
 
-/** 提交全部受影响骨骼的局部欧拉旋转关键帧。 */
+/** 提交全部受影响骨骼的局部欧拉旋转关键帧（尊重 lockedBones 硬拦截）。 */
 export function commitTouchedBoneRotations(opts: {
   readonly doc: SceneDocument
   readonly clip: AnimationClip
   readonly timeSec: number
+  readonly rigMeta?: RigPhysicsMeta
+  readonly lockedBones?: readonly string[]
   readonly rigCtx: FbikRigContext
   readonly localQuats: Float64Array
   readonly touched: ReadonlySet<string>
@@ -223,9 +255,11 @@ export function commitTouchedBoneRotations(opts: {
   readonly lastDragEulers?: Map<string, Vec3>
 }): AnimationClip {
   let nextClip = opts.clip
+  const lockedSet = buildLockedBoneSet(opts.rigMeta, opts.lockedBones)
   const { hierarchy: h, eulerOrder: order } = opts.rigCtx
   const q = opts.localQuats
   for (const bName of opts.touched) {
+    if (lockedSet.has(bName.toLowerCase())) continue
     const idx = h.indexByNameLower.get(bName.toLowerCase())
     if (idx === undefined) continue
     const i4 = idx * 4

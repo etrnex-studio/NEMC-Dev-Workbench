@@ -64,6 +64,7 @@ type RigCtx = FbikRigContext
 type SolveOpts = FbikSolveOptions
 
 function applyAimPairRotation(rigCtx: FbikRigContext, ws: FbikWorkspace, boneIdx: number): void {
+  if (rigCtx.internal.lockedMask[boneIdx] === 1) return
   const sc = ws.stepScratch
   const cLen = Math.sqrt(
     (sc[11] as number) ** 2 + (sc[12] as number) ** 2 + (sc[13] as number) ** 2
@@ -127,6 +128,7 @@ function measureResidualsAndCheck(ws: FbikWorkspace): boolean {
 function applyPinnedTranslation(rigCtx: FbikRigContext, ws: FbikWorkspace, effSlot: number): void {
   const { stepScratch: sc, fkWorkspace: fk, localPose: lp, effectiveTargets: tgts } = ws
   const effIdx = ws.effectorBoneIndices[effSlot] as number
+  if (rigCtx.internal.lockedMask[effIdx] === 1) return
   const eff3 = effIdx * 3
   for (let k = 0; k < 3; k++)
     sc[17 + k] =

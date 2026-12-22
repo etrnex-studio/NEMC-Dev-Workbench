@@ -13,8 +13,11 @@ import type {
 import type { ClipAudioBinding, RigSidecarDocument } from '../../ir/rig'
 import {
   parseClipAudioBinding,
+  parseFlexSplitWeights,
+  validateBoneNameArray,
   validatePhysicsCollider,
-  validateSecondaryChains
+  validateSecondaryChains,
+  validateSpineWeights
 } from './rig-physics-validate'
 import { validateBendConfig, validateStanceBasePose } from './rig-bend-validate'
 import { normalizeRigMeta } from './rig-normalize'
@@ -84,6 +87,47 @@ function validateRecordMap<T>(
   return out
 }
 
+function parseIkChainFlexFields(
+  item: Record<string, unknown>,
+  id: string,
+  errors: string[]
+): Pick<RigIkChain, 'flexSplitBone' | 'flexSplitWeights'> | null {
+  const rawFlexBone = item['flexSplitBone']
+  if (
+    rawFlexBone !== undefined &&
+    (typeof rawFlexBone !== 'string' || rawFlexBone.trim().length === 0 || rawFlexBone.length > 128)
+  ) {
+    errors.push(`ikChain ${id} has invalid flexSplitBone`)
+    return null
+  }
+  const flexWeights =
+    item['flexSplitWeights'] !== undefined
+      ? parseFlexSplitWeights(item['flexSplitWeights'])
+      : undefined
+  if (item['flexSplitWeights'] !== undefined && !flexWeights) {
+    errors.push(`ikChain ${id} has invalid flexSplitWeights`)
+    return null
+  }
+  return {
+    ...(typeof rawFlexBone === 'string' ? { flexSplitBone: rawFlexBone } : {}),
+    ...(flexWeights ? { flexSplitWeights: flexWeights } : {})
+  }
+}
+
+function parseIkChainPoleVector(
+  item: Record<string, unknown>,
+  id: string,
+  errors: string[]
+): { readonly ok: true; readonly pole?: Vec3 } | { readonly ok: false } {
+  if (item['poleVector'] === undefined) return { ok: true }
+  const pole = readVec3(item['poleVector'])
+  if (!pole) {
+    errors.push(`ikChain ${id} has invalid poleVector`)
+    return { ok: false }
+  }
+  return { ok: true, pole }
+}
+
 function validateSingleIkChain(item: unknown, errors: string[]): RigIkChain | null {
   if (!isRecord(item) || typeof item['id'] !== 'string' || typeof item['effector'] !== 'string') {
     errors.push('invalid ikChain entry')
@@ -96,17 +140,16 @@ function validateSingleIkChain(item: unknown, errors: string[]): RigIkChain | nu
     errors.push(`ikChain ${item['id']} must have bones`)
     return null
   }
-  const pole = item['poleVector'] !== undefined ? readVec3(item['poleVector']) : undefined
-  if (item['poleVector'] !== undefined && !pole) {
-    errors.push(`ikChain ${item['id']} has invalid poleVector`)
-    return null
-  }
+  const poleRes = parseIkChainPoleVector(item, item['id'], errors)
+  const flex = parseIkChainFlexFields(item, item['id'], errors)
+  if (!poleRes.ok || !flex) return null
   return {
     id: item['id'],
     name: typeof item['name'] === 'string' ? item['name'] : item['id'],
     bones,
     effector: item['effector'],
-    ...(pole ? { poleVector: pole } : {})
+    ...(poleRes.pole ? { poleVector: poleRes.pole } : {}),
+    ...flex
   }
 }
 
@@ -201,6 +244,42 @@ function validateCombatFramesArray(
   return out
 }
 
+function parseOptionalRigPhysicsMetaFields(
+  raw: Record<string, unknown>,
+  errors: string[]
+): Pick<
+  RigPhysicsMeta,
+  | 'combatFrames'
+  | 'physicsCollider'
+  | 'secondaryChains'
+  | 'lockedBones'
+  | 'spineChain'
+  | 'spineWeights'
+> {
+  const combatFrames = validateCombatFramesArray(raw['combatFrames'], 'combatFrames', errors)
+  const physicsCollider = validatePhysicsCollider(raw['physicsCollider'], errors)
+  const secondaryChains = validateSecondaryChains(raw['secondaryChains'], errors)
+  const lockedBones = validateBoneNameArray(raw['lockedBones'], {
+    label: 'lockedBones',
+    maxLen: 128,
+    errors
+  })
+  const spineChain = validateBoneNameArray(raw['spineChain'], {
+    label: 'spineChain',
+    maxLen: 8,
+    errors
+  })
+  const spineWeights = validateSpineWeights(raw['spineWeights'], spineChain, errors)
+  return {
+    ...(combatFrames ? { combatFrames } : {}),
+    ...(physicsCollider ? { physicsCollider } : {}),
+    ...(secondaryChains ? { secondaryChains } : {}),
+    ...(lockedBones !== undefined ? { lockedBones } : {}),
+    ...(spineChain !== undefined ? { spineChain } : {}),
+    ...(spineWeights !== undefined ? { spineWeights } : {})
+  }
+}
+
 /** 校验 RigPhysicsMeta 数据结构完整性。 */
 export function validateRigPhysicsMeta(raw: unknown): RigMetaValidationResult<RigPhysicsMeta> {
   const errors: string[] = []
@@ -229,9 +308,7 @@ export function validateRigPhysicsMeta(raw: unknown): RigMetaValidationResult<Ri
     errors,
     parse: (k, v) => validateSingleMass(k, v, errors)
   })
-  const combatFrames = validateCombatFramesArray(raw['combatFrames'], 'combatFrames', errors)
-  const physicsCollider = validatePhysicsCollider(raw['physicsCollider'], errors)
-  const secondaryChains = validateSecondaryChains(raw['secondaryChains'], errors)
+  const optionalFields = parseOptionalRigPhysicsMetaFields(raw, errors)
   if (errors.length > 0) return { valid: false, errors }
   return {
     valid: true,
@@ -243,9 +320,7 @@ export function validateRigPhysicsMeta(raw: unknown): RigMetaValidationResult<Ri
       jointLimits,
       massOverrides,
       fulcrumSensitivity: sens as number,
-      ...(combatFrames ? { combatFrames } : {}),
-      ...(physicsCollider ? { physicsCollider } : {}),
-      ...(secondaryChains ? { secondaryChains } : {})
+      ...optionalFields
     }
   }
 }

@@ -1,7 +1,12 @@
 /** studio_anim MCP 工具响应体积裁剪探针：draft_ops(compare) 剥离大 JSON blob 并保留字符统计。 */
 import { isOk, ok } from '@workbench/shared'
 import { describe, expect, it } from 'vitest'
-import { studioAnimDraftOps } from './studio-anim.tools'
+import { renderOutput } from '../define'
+import {
+  studioAnimDraftOps,
+  studioAnimRenderPreviewClip,
+  studioAnimRenderSheet
+} from './studio-anim.tools'
 
 describe('studio_anim MCP draft_ops(compare) Token 裁剪探针', () => {
   it('剥离 4 份多 KB JSON blob 并保留摘要与字符计数', async () => {
@@ -51,5 +56,85 @@ describe('studio_anim MCP draft_ops(compare) Token 裁剪探针', () => {
       expect(payload['baseSidecarChars']).toBe(bigSidecar.length)
       expect(payload['draftSidecarChars']).toBe(bigSidecar.length)
     }
+  })
+
+  it('render_sheet (WebP) 与 render_preview_clip 剥离文本块中的大 base64 载荷并保留 mimeType 与 trailMetrics', async () => {
+    const sheetRes = await studioAnimRenderSheet.run(
+      { tabId: 'tab_mcp_cmp', outputFormat: 'webp' },
+      {
+        call: async () =>
+          ok({
+            tabId: 'tab_mcp_cmp',
+            clipName: 'slash',
+            target: 'draft',
+            timestamps: [0],
+            views: ['three_quarter'],
+            pngBase64: 'V0VCUA==',
+            imageBase64: 'V0VCUA==',
+            mimeType: 'image/webp',
+            width: 256,
+            height: 256,
+            cellCount: 1,
+            diagnosticsByTime: [],
+            summaryIssues: [],
+            trailMetrics: [
+              {
+                target: 'prop:sword:tip',
+                peakSpeedPxPerSec: 40,
+                peakSpeedTimeSec: 0.3,
+                arcLengthPx: 20
+              }
+            ]
+          }) as never
+      }
+    )
+    const renderedSheet = renderOutput(sheetRes)
+    expect(renderedSheet.content[0]).toEqual({
+      type: 'image',
+      data: 'V0VCUA==',
+      mimeType: 'image/webp'
+    })
+    const sheetMeta = JSON.parse(
+      (renderedSheet.content[1] as { readonly text: string }).text
+    ) as Record<string, unknown>
+    expect('pngBase64' in sheetMeta).toBe(false)
+    expect('imageBase64' in sheetMeta).toBe(false)
+    expect(sheetMeta['trailMetrics']).toHaveLength(1)
+
+    const clipRes = await studioAnimRenderPreviewClip.run(
+      { tabId: 'tab_mcp_cmp', format: 'apng' },
+      {
+        call: async () =>
+          ok({
+            tabId: 'tab_mcp_cmp',
+            clipName: 'slash',
+            target: 'draft',
+            view: 'three_quarter',
+            format: 'apng',
+            mimeType: 'image/png',
+            dataBase64: 'iVBORw0KGgo=',
+            byteLength: 512,
+            width: 256,
+            height: 256,
+            frameCount: 12,
+            fps: 12,
+            playbackSpeed: '0.25x',
+            durationSec: 4,
+            startTimeSec: 0,
+            endTimeSec: 1
+          }) as never
+      }
+    )
+    const renderedClip = renderOutput(clipRes)
+    expect(renderedClip.content[0]).toEqual({
+      type: 'image',
+      data: 'iVBORw0KGgo=',
+      mimeType: 'image/png'
+    })
+    const clipMeta = JSON.parse(
+      (renderedClip.content[1] as { readonly text: string }).text
+    ) as Record<string, unknown>
+    expect('dataBase64' in clipMeta).toBe(false)
+    expect(clipMeta['byteLength']).toBe(512)
   })
 })

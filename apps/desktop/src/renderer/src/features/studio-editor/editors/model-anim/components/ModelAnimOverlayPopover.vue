@@ -99,6 +99,40 @@ const hasActiveOverlay = computed(
     (props.hasDraft && props.draftOverlayVisible)
 )
 
+const HEAT_LEGEND = [
+  ['slow', 'motionTrailSpeedSlow'],
+  ['mid', 'motionTrailSpeedMid'],
+  ['fast', 'motionTrailSpeedFast']
+] as const
+const ONION_LEGEND = [
+  ['pre', 'onionPreLegend'],
+  ['post', 'onionPostLegend']
+] as const
+type TrailSubKey = 'dots' | 'tangents' | 'unlockPos' | 'heatmap'
+const TRAIL_SUBS: readonly (readonly [TrailSubKey, string])[] = [
+  ['dots', 'motionTrailDots'],
+  ['tangents', 'motionTrailTangents'],
+  ['unlockPos', 'motionTrailUnlockPos'],
+  ['heatmap', 'motionTrailSpeedHeatmap']
+]
+const ONION_NUMS = [
+  ['preCount', 'onionPreCount', 0, 3, 2],
+  ['postCount', 'onionPostCount', 0, 3, 2],
+  ['frameStep', 'onionFrameStep', 1, 10, 1]
+] as const
+const isSpeedHeatmap = computed(() => (props.trailConfig.colorMode ?? 'solid') === 'speed_heatmap')
+function getTrailSub(k: TrailSubKey): boolean {
+  if (k === 'dots') return props.trailConfig.showDots ?? true
+  if (k === 'tangents') return props.trailConfig.showTangents ?? true
+  return k === 'unlockPos' ? props.unlockTrailPosition : isSpeedHeatmap.value
+}
+function setTrailSub(k: TrailSubKey, v: boolean): void {
+  if (k === 'unlockPos') emit('update:unlockTrailPosition', v)
+  else if (k === 'dots') emit('update:trailConfig', { showDots: v })
+  else if (k === 'tangents') emit('update:trailConfig', { showTangents: v })
+  else emit('update:trailConfig', { colorMode: v ? 'speed_heatmap' : 'solid' })
+}
+
 function clampInt(
   val: number | null,
   bounds: { readonly min: number; readonly max: number; readonly fb: number }
@@ -140,33 +174,20 @@ function clampInt(
             @update:value="(v) => emit('update:trailConfig', { enabled: v })"
           />
         </label>
-        <label class="ma-ov-pop__sw">
-          <span>{{ tr('motionTrailDots') }}</span>
+        <label v-for="[k, lbl] in TRAIL_SUBS" :key="k" class="ma-ov-pop__sw">
+          <span>{{ tr(lbl) }}</span>
           <NSwitch
             size="small"
             :disabled="!trailConfig.enabled"
-            :value="trailConfig.showDots ?? true"
-            @update:value="(v) => emit('update:trailConfig', { showDots: v })"
+            :value="getTrailSub(k)"
+            @update:value="(v) => setTrailSub(k, v)"
           />
         </label>
-        <label class="ma-ov-pop__sw">
-          <span>{{ tr('motionTrailTangents') }}</span>
-          <NSwitch
-            size="small"
-            :disabled="!trailConfig.enabled"
-            :value="trailConfig.showTangents ?? true"
-            @update:value="(v) => emit('update:trailConfig', { showTangents: v })"
-          />
-        </label>
-        <label class="ma-ov-pop__sw">
-          <span>{{ tr('motionTrailUnlockPos') }}</span>
-          <NSwitch
-            size="small"
-            :disabled="!trailConfig.enabled"
-            :value="unlockTrailPosition"
-            @update:value="(v) => emit('update:unlockTrailPosition', v)"
-          />
-        </label>
+        <div v-if="isSpeedHeatmap" class="ma-ov-pop__legend">
+          <span v-for="[cls, lbl] in HEAT_LEGEND" :key="cls" class="ma-ov-pop__swatch">
+            <i :class="`ma-ov-pop__chip ma-ov-pop__chip--${cls}`" />{{ tr(lbl) }}
+          </span>
+        </div>
       </div>
 
       <div class="ma-ov-pop__sec">
@@ -179,36 +200,18 @@ function clampInt(
           />
         </div>
         <div class="ma-ov-pop__grid">
-          <label v-for="k in ['preCount', 'postCount'] as const" :key="k" class="ma-ov-pop__field">
-            <span>{{ tr(k === 'preCount' ? 'onionPreCount' : 'onionPostCount') }}</span>
+          <label v-for="[k, lbl, min, max, fb] in ONION_NUMS" :key="k" class="ma-ov-pop__field">
+            <span>{{ tr(lbl) }}</span>
             <NInputNumber
               size="small"
               class="ma-ov-pop__num"
-              :min="0"
-              :max="3"
+              :min="min"
+              :max="max"
               :step="1"
               :disabled="!onionConfig.enabled"
               :value="onionConfig[k]"
               @update:value="
-                (v) => emit('update:onionConfig', { [k]: clampInt(v, { min: 0, max: 3, fb: 2 }) })
-              "
-            />
-          </label>
-        </div>
-        <div class="ma-ov-pop__grid">
-          <label class="ma-ov-pop__field">
-            <span>{{ tr('onionFrameStep') }}</span>
-            <NInputNumber
-              size="small"
-              class="ma-ov-pop__num"
-              :min="1"
-              :max="10"
-              :step="1"
-              :disabled="!onionConfig.enabled"
-              :value="onionConfig.frameStep"
-              @update:value="
-                (v) =>
-                  emit('update:onionConfig', { frameStep: clampInt(v, { min: 1, max: 10, fb: 1 }) })
+                (v) => emit('update:onionConfig', { [k]: clampInt(v, { min, max, fb }) })
               "
             />
           </label>
@@ -223,11 +226,8 @@ function clampInt(
           </label>
         </div>
         <div class="ma-ov-pop__legend">
-          <span class="ma-ov-pop__swatch">
-            <i class="ma-ov-pop__chip ma-ov-pop__chip--pre" />{{ tr('onionPreLegend') }}
-          </span>
-          <span class="ma-ov-pop__swatch">
-            <i class="ma-ov-pop__chip ma-ov-pop__chip--post" />{{ tr('onionPostLegend') }}
+          <span v-for="[cls, lbl] in ONION_LEGEND" :key="cls" class="ma-ov-pop__swatch">
+            <i :class="`ma-ov-pop__chip ma-ov-pop__chip--${cls}`" />{{ tr(lbl) }}
           </span>
         </div>
       </div>
@@ -331,13 +331,19 @@ function clampInt(
   border-bottom: none;
 }
 .ma-ov-pop__head,
+.ma-ov-pop__sw,
+.ma-ov-pop__field,
+.ma-ov-pop__lbl,
+.ma-ov-pop__readout {
+  color: var(--nw-text-2);
+}
+.ma-ov-pop__head,
 .ma-ov-pop__sw {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-height: var(--nw-h-sm);
-  color: var(--nw-text-2);
 }
 .ma-ov-pop__title {
   font-weight: 600;
@@ -351,7 +357,6 @@ function clampInt(
 }
 .ma-ov-pop__field {
   gap: 2px;
-  color: var(--nw-text-2);
 }
 .ma-ov-pop__num,
 .ma-ov-pop__readout {
@@ -379,11 +384,16 @@ function clampInt(
   border-radius: 2px;
   display: inline-block;
 }
-.ma-ov-pop__chip--pre {
+.ma-ov-pop__chip--pre,
+.ma-ov-pop__chip--fast {
   background: var(--nw-error);
 }
-.ma-ov-pop__chip--post {
+.ma-ov-pop__chip--post,
+.ma-ov-pop__chip--slow {
   background: var(--nw-info);
+}
+.ma-ov-pop__chip--mid {
+  background: var(--nw-gold);
 }
 .ma-ov-pop__slider-row {
   display: grid;
@@ -393,13 +403,11 @@ function clampInt(
   min-height: var(--nw-h-sm);
 }
 .ma-ov-pop__lbl {
-  color: var(--nw-text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .ma-ov-pop__readout {
   text-align: right;
-  color: var(--nw-text-2);
 }
 </style>

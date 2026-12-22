@@ -5,6 +5,7 @@ import type {
   EditorRendererRpcReply,
   EditorRendererRpcRequest,
   RenderContactSheetRpcResult,
+  RenderPreviewClipRpcResult,
   SimulatePhysicsRpcResult,
   StudioEditorPluginDockSpec,
   StudioEditorPluginDomainSpec
@@ -68,6 +69,7 @@ export interface ProjectEditorTarget {
 
 export interface EditorRendererRpcResultMap {
   readonly 'model-anim:render-contact-sheet': RenderContactSheetRpcResult
+  readonly 'model-anim:render-preview-clip': RenderPreviewClipRpcResult
   readonly 'model-anim:simulate-physics': SimulatePhysicsRpcResult
 }
 

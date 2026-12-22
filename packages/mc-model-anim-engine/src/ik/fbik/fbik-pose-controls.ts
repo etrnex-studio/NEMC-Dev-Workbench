@@ -127,6 +127,7 @@ function writeYUpLookQuat(s: Float64Array): boolean {
 
 function applySingleBoneAxisDelta(ctx: FbikRigContext, ws: FbikWorkspace, s: Float64Array): void {
   const bIdx = s[20] as number
+  if (bIdx < 0 || ctx.internal.lockedMask[bIdx] === 1) return
   const half = (s[19] as number) * 0.5
   const sn = Math.sin(half)
   const sc = ws.stepScratch
@@ -144,16 +145,6 @@ function applyAxisFromCtrl(rigCtx: FbikRigContext, ws: FbikWorkspace, s: Float64
   if ((s[20] as number) >= 0) return applySingleBoneAxisDelta(rigCtx, ws, s)
   const sb = ws.internal.spineScratch
   for (let k = 0; k < 3; k++) sb[35 + k] = s[16 + k] as number
-  const pair = getSpineBoneIndices(rigCtx)
-  const wIdx = pair[0] as number
-  const cIdx = pair[1] as number
-  const useW = wIdx >= 0 && (rigCtx.stiffness[wIdx] as number) < 0.999
-  const useC = cIdx >= 0 && (rigCtx.stiffness[cIdx] as number) < 0.999
-  if (!useW && !useC) return
-  sb[42] = useW ? (useC ? 0.42 : 1) : 0
-  sb[43] = useC ? (useW ? 0.58 : 1) : 0
-  sb[44] = wIdx
-  sb[45] = cIdx
   sb[54] = s[19] as number
   applyCoupledAxisAngle(rigCtx, ws, sb)
 }
@@ -300,11 +291,11 @@ export function applyPelvisRotationConstraint(rigCtx: FbikRigContext, ws: FbikWo
 }
 
 function resetSpineForLookAt(rigCtx: FbikRigContext, ws: FbikWorkspace): void {
-  const pair = getSpineBoneIndices(rigCtx)
+  const { spineChainIndices: chain, spineChainCount: n, lockedMask } = rigCtx.internal
   let lowest = -1
-  for (let i = 0; i < 2; i++) {
-    const idx = pair[i] as number
-    if (idx < 0 || (rigCtx.stiffness[idx] as number) >= 0.999) continue
+  for (let i = 0; i < n; i++) {
+    const idx = chain[i] as number
+    if (idx < 0 || lockedMask[idx] === 1 || (rigCtx.stiffness[idx] as number) >= 0.999) continue
     for (let k = 0; k < 4; k++)
       ws.localPose.localQuat[idx * 4 + k] = rigCtx.restLocalQuats[idx * 4 + k] as number
     if (lowest < 0) lowest = idx
@@ -333,13 +324,24 @@ function writeHeadQuatWithRoll(ws: FbikWorkspace, h3: number): boolean {
   return true
 }
 
+function isHeadLookAtEnabled(rigCtx: FbikRigContext, ws: FbikWorkspace): boolean {
+  if (((ws.stepScratch[SC_POSE_CTRL_MASK] as number) & 4) === 0) return false
+  const la = ws.internal.poseControls.lookAt
+  const headIdx = la[1] as number
+  return (
+    headIdx >= 0 &&
+    headIdx < rigCtx.hierarchy.boneCount &&
+    rigCtx.internal.lockedMask[headIdx] !== 1 &&
+    (la[2] as number) > 1e-6
+  )
+}
+
 /** 世界 Y-Up 稳定头部注视（消除抬头转头时的寄生歪头，支持可选歪头角与轻微胸椎联动）。 */
 export function stepStabilizedHeadLookAt(rigCtx: FbikRigContext, ws: FbikWorkspace): void {
-  if (((ws.stepScratch[SC_POSE_CTRL_MASK] as number) & 4) === 0) return
+  if (!isHeadLookAtEnabled(rigCtx, ws)) return
   const ctrl = ws.internal.poseControls
   const headIdx = ctrl.lookAt[1] as number
   const weight = ctrl.lookAt[2] as number
-  if (headIdx < 0 || headIdx >= rigCtx.hierarchy.boneCount || weight <= 1e-6) return
   const h3 = headIdx * 3
   const chestW = ctrl.lookAt[10] as number
   if (

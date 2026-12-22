@@ -11,7 +11,11 @@ import {
   type SceneDocument,
   type SceneNode
 } from '@workbench/mc-model-anim-engine'
-import type { ProjectAssetEntry } from '../../../../../../../shared/dto/studio-editor'
+import type {
+  BuiltinPropPreset,
+  PrimitiveBoxPropSpec,
+  ProjectAssetEntry
+} from '../../../../../../../shared/dto/studio-editor'
 import MarqueeText from '../../../../../components/base/MarqueeText.vue'
 import { batchSetNodesLocked, batchSetNodesVisible } from '../components/outliner-ops'
 import RigAttachmentsSection from '../components/outliner/RigAttachmentsSection.vue'
@@ -65,6 +69,8 @@ const emit = defineEmits<{
   'update:attachments': [attachments: readonly AttachmentEntry[]]
   addProjectAttachment: [filePath: string]
   addExternalAttachment: []
+  addBuiltinPresetAttachment: [preset: BuiltinPropPreset, targetBone?: string]
+  addPrimitiveBoxAttachment: [spec: PrimitiveBoxPropSpec, targetBone?: string]
   updateAttachment: [
     id: string,
     patch: Partial<
@@ -257,6 +263,8 @@ function toggleBatchLocked(): void {
             :loading="attachmentsLoading"
             @add-project="(fp) => emit('addProjectAttachment', fp)"
             @add-external="emit('addExternalAttachment')"
+            @add-builtin-preset="(preset, bone) => emit('addBuiltinPresetAttachment', preset, bone)"
+            @add-primitive-box="(spec, bone) => emit('addPrimitiveBoxAttachment', spec, bone)"
             @update-attachment="(id, patch) => emit('updateAttachment', id, patch)"
             @toggle-visible="(id) => emit('toggleAttachmentVisible', id)"
             @remove-attachment="(id) => emit('removeAttachment', id)"

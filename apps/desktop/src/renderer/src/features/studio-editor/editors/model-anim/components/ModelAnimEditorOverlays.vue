@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMessage } from 'naive-ui'
 import type {
+  AnimValidateResult,
   AnimValidateSaveResult,
   ModelAnimDraftComparison
 } from '../../../../../../../shared/dto/studio-editor'
@@ -42,7 +43,7 @@ const confirm = useConfirm()
 const { failureText } = useRequest()
 
 const saveDialogOpen = ref(false)
-const saveValidation = ref<AnimValidateSaveResult | null>(null)
+const saveValidation = ref<AnimValidateResult | AnimValidateSaveResult | null>(null)
 const savingValidated = ref(false)
 
 const diffOpen = ref(false)
@@ -77,10 +78,10 @@ async function openValidatedSave(): Promise<void> {
     await props.onDirectSave?.()
     return
   }
-  const res = await studioEditorApi.animValidateSave({
+  const res = await studioEditorApi.animValidate({
     tabId: props.tabId,
-    targetPlatform: 'bedrock',
-    confirmSave: false
+    target: 'auto',
+    targetPlatform: 'bedrock'
   })
   if (res.kind !== 'ok') {
     const msg = failureText(res)

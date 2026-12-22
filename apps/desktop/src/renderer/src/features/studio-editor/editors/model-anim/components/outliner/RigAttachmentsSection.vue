@@ -2,10 +2,32 @@
 /** 骨骼/定位点附着模型编辑区：支持项目/外部只读挂件增删、目标骨骼切换与偏移/旋转/缩放微调。 */
 import { computed, h, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NSelect, NTag, NTooltip, type SelectOption } from 'naive-ui'
-import { AlertTriangle, Eye, EyeOff, FolderOpen, Plus, Trash2 } from 'lucide-vue-next'
+import {
+  NButton,
+  NDropdown,
+  NSelect,
+  NTag,
+  NTooltip,
+  type DropdownOption,
+  type SelectOption
+} from 'naive-ui'
+import {
+  AlertTriangle,
+  Box,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  FolderOpen,
+  Plus,
+  Sword,
+  Trash2
+} from 'lucide-vue-next'
 import type { Vec3 } from '@workbench/mc-model-anim-engine'
-import type { ProjectAssetEntry } from '../../../../../../../../shared/dto/studio-editor'
+import type {
+  BuiltinPropPreset,
+  PrimitiveBoxPropSpec,
+  ProjectAssetEntry
+} from '../../../../../../../../shared/dto/studio-editor'
 import MarqueeText from '../../../../../../components/base/MarqueeText.vue'
 import type { AttachmentEntry } from '../../composables'
 import Vec3Row from '../../inspector/Vec3Row.vue'
@@ -24,6 +46,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   addProject: [filePath: string]
   addExternal: []
+  addBuiltinPreset: [preset: BuiltinPropPreset, targetBone?: string]
+  addPrimitiveBox: [spec: PrimitiveBoxPropSpec, targetBone?: string]
   updateAttachment: [
     id: string,
     patch: Partial<
@@ -82,6 +106,47 @@ function handleAddProject(): void {
   pickedPath.value = null
 }
 
+const BUILTIN_PRESET_ITEMS: readonly (readonly [BuiltinPropPreset, string])[] = [
+  ['mc_sword', 'presetSword'],
+  ['mc_chokuto', 'presetChokuto'],
+  ['mc_axe', 'presetAxe'],
+  ['mc_spear', 'presetSpear'],
+  ['mc_shield', 'presetShield']
+]
+const DEFAULT_PRIMITIVE_BOX: PrimitiveBoxPropSpec = {
+  size: [2, 16, 2],
+  pivotOffset: [0, 0, 0],
+  tipMarker: true
+}
+const presetDropdownOptions = computed<DropdownOption[]>(() =>
+  BUILTIN_PRESET_ITEMS.map(([key, labelKey]) => ({
+    key,
+    label: t(`studioEditor.modelAnim.attachments.${labelKey}`)
+  }))
+)
+function resolvePresetTargetBone(preferLeft: boolean): string | undefined {
+  const candidates = preferLeft
+    ? ['leftitem', 'lefthand', 'leftarm']
+    : ['rightitem', 'righthand', 'rightarm']
+  for (const cand of candidates) {
+    const found = props.availableBones.find((b) => b.toLowerCase() === cand)
+    if (found) return found
+  }
+  return undefined
+}
+function handleSelectPreset(key: string | number): void {
+  const preset = String(key) as BuiltinPropPreset
+  emit('addBuiltinPreset', preset, resolvePresetTargetBone(preset === 'mc_shield'))
+}
+function handleAddPrimitiveBox(): void {
+  emit('addPrimitiveBox', DEFAULT_PRIMITIVE_BOX, resolvePresetTargetBone(false))
+}
+function attachmentBadgeKey(sourceKind: string): string | null {
+  if (sourceKind === 'external') return 'readonlyExternalBadge'
+  if (sourceKind === 'builtin_preset') return 'builtinPresetBadge'
+  if (sourceKind === 'primitive_box') return 'primitiveBoxBadge'
+  return null
+}
 function toTuple(v: Vec3): Vec3Tuple {
   return [v[0], v[1], v[2]]
 }
@@ -129,18 +194,42 @@ function toTuple(v: Vec3): Vec3Tuple {
       {{ t('studioEditor.modelAnim.attachments.addExternal') }}
     </NButton>
 
+    <div class="rig-att__quick-row">
+      <NDropdown trigger="click" :options="presetDropdownOptions" @select="handleSelectPreset">
+        <NButton size="small" secondary class="rig-att__quick-btn" :disabled="loading">
+          <template #icon><Sword :size="13" /></template>
+          <span class="rig-att__quick-lbl">{{
+            t('studioEditor.modelAnim.attachments.builtinPresetBtn')
+          }}</span>
+          <ChevronDown :size="12" class="rig-att__caret" />
+        </NButton>
+      </NDropdown>
+      <NButton
+        size="small"
+        secondary
+        class="rig-att__quick-btn"
+        :disabled="loading"
+        @click="handleAddPrimitiveBox"
+      >
+        <template #icon><Box :size="13" /></template>
+        <span class="rig-att__quick-lbl">{{
+          t('studioEditor.modelAnim.attachments.addPrimitiveBoxBtn')
+        }}</span>
+      </NButton>
+    </div>
+
     <div v-if="attachments.length > 0" class="rig-att__list">
       <div v-for="att in attachments" :key="att.id" class="rig-att__card">
         <div class="rig-att__card-head">
           <MarqueeText class="rig-att__name" :text="att.name" />
           <NTag
-            v-if="att.sourceKind === 'external'"
+            v-if="attachmentBadgeKey(att.sourceKind)"
             size="small"
             :bordered="false"
             type="info"
             class="rig-att__tag"
           >
-            {{ t('studioEditor.modelAnim.attachments.readonlyExternalBadge') }}
+            {{ t(`studioEditor.modelAnim.attachments.${attachmentBadgeKey(att.sourceKind)}`) }}
           </NTag>
           <NButton
             size="small"
@@ -237,6 +326,29 @@ function toTuple(v: Vec3): Vec3Tuple {
 }
 .rig-att__ext-btn {
   width: 100%;
+}
+.rig-att__quick-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+.rig-att__quick-btn {
+  width: 100%;
+  min-width: 0;
+}
+.rig-att__quick-btn :deep(.n-button__content) {
+  min-width: 0;
+  overflow: hidden;
+  gap: 4px;
+}
+.rig-att__quick-lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rig-att__caret {
+  flex-shrink: 0;
 }
 .rig-att__list {
   display: flex;

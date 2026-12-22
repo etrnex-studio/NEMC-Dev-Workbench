@@ -8,6 +8,7 @@ import {
   type SceneDocument,
   type StanceBasePoseConfig
 } from '@workbench/mc-model-anim-engine'
+import { bakeIkFollowToClip } from '@workbench/mc-model-anim-engine/physics'
 import { fail, isOk, ok, type Result } from '@workbench/shared'
 import type {
   AnimSimulatePhysicsInput,
@@ -47,9 +48,10 @@ function unbakeRapierSamples(
   const profile = getFormatProfile(opts.doc.formatId)
   const order = profile.eulerOrder
   const useQuatFk = Boolean(opts.stanceBasePose?.enabled || profile.quaternionInterpolation)
+  const boneName = opts.input.boneName ?? ''
   const { samples, usedEulerComp } = toLocalPhysicsSamples({
     doc: opts.doc,
-    boneName: opts.input.boneName,
+    boneName,
     worldSamples: res.samples.map((s) => ({
       time: Math.max(0, s.timeSec - opts.startTimeSec),
       position: s.position,
@@ -64,7 +66,7 @@ function unbakeRapierSamples(
   })
   const unbaked = unbakeSamplesToBoneTracks({
     samples,
-    boneName: opts.input.boneName,
+    boneName,
     eulerOrder: order,
     posTolerance: opts.input.posTolerance,
     rotToleranceDeg: opts.input.rotToleranceDeg
@@ -108,7 +110,7 @@ async function runRapierPhysicsViaRpc(
     params: {
       tabId,
       mode: input.mode === 'obb_bounce' ? 'obb_bounce' : 'throw_catch',
-      boneName: input.boneName,
+      boneName: input.boneName ?? '',
       clipName: clip.name,
       startTimeSec,
       endTimeSec,
@@ -139,6 +141,53 @@ async function runRapierPhysicsViaRpc(
   )
 }
 
+function runIkFollowMode(
+  v: ResolvedModelAnimContext,
+  clip: AnimationClip,
+  input: AnimSimulatePhysicsInput
+): Result<SimModeResult> {
+  const chain = input.chain
+  const referenceBone = input.referenceBone ?? input.spaceReferenceBone
+  if (!chain || !referenceBone) {
+    return fail('invalid', 'ik_follow 模式必须指定 chain 与 referenceBone', {
+      code: 'invalid_request'
+    })
+  }
+  const startTimeSec = input.startTimeSec ?? 0
+  const endTimeSec = input.endTimeSec ?? Math.max(startTimeSec + 1, clip.length)
+  const effectiveLockedBones = [...(input.lockedBones ?? v.sidecar.rigMeta.lockedBones ?? [])]
+  try {
+    const nextClip = bakeIkFollowToClip({
+      doc: v.doc,
+      clip,
+      rigMeta: v.sidecar.rigMeta,
+      stanceBasePose: v.sidecar.stanceBasePose,
+      chain,
+      referenceBone,
+      localOffset: input.localOffset,
+      poleDirection: input.poleDirection,
+      startTimeSec,
+      endTimeSec,
+      sampleFps: input.sampleFps ?? 30,
+      rotToleranceDeg: input.rotToleranceDeg ?? 1.0,
+      lockedBones: effectiveLockedBones,
+      lockTorso: input.lockTorso
+    })
+    return ok({
+      nextClip,
+      apexTimeSec: null,
+      apexPos: null,
+      bounceTimestampsSec: [],
+      keyframeCount: nextClip.tracks.reduce((s, t) => s + t.keyframes.length, 0),
+      endTimeSec,
+      effectiveLockedBones
+    })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    return fail('invalid', msg, { code: 'invalid_request' })
+  }
+}
+
 function dispatchPhysicsMode(
   ctx: EditorRuntimeContext,
   opts: {
@@ -151,6 +200,9 @@ function dispatchPhysicsMode(
   }
 ): Promise<Result<SimModeResult>> {
   const { input, v, clip } = opts
+  if (input.mode === 'ik_follow') {
+    return Promise.resolve(runIkFollowMode(v, clip, input))
+  }
   if (input.mode === 'secondary_spring' || input.mode === 'space_switch') {
     return Promise.resolve(ok(runSecondaryOrSpaceSwitch(v, clip, input)))
   }
@@ -230,7 +282,25 @@ function commitPhysicsEdit(opts: {
   })
 }
 
-/** 执行物理模拟（次级弹簧/空间切换/弹道瞄准/Rapier 刚体抛接弹跳）并抽稀烘焙入草稿。 */
+function validatePhysicsInput(input: AnimSimulatePhysicsInput): Result<void> {
+  if (input.mode === 'ik_follow') {
+    if (!input.chain) {
+      return fail('invalid', 'ik_follow 模式必须指定目标四肢链 chain', { code: 'invalid_request' })
+    }
+    if (!input.referenceBone && !input.spaceReferenceBone) {
+      return fail('invalid', 'ik_follow 模式必须指定参考骨骼 referenceBone', {
+        code: 'invalid_request'
+      })
+    }
+    return ok(undefined)
+  }
+  if (!input.boneName) {
+    return fail('invalid', '缺少目标骨骼名称 boneName', { code: 'invalid_request' })
+  }
+  return ok(undefined)
+}
+
+/** 执行物理模拟（次级弹簧/区间 IK 附着/空间切换/弹道瞄准/Rapier 刚体抛接弹跳）并抽稀烘焙入草稿。 */
 export async function animSimulatePhysicsOp(
   ctx: EditorRuntimeContext,
   opts: {
@@ -240,6 +310,8 @@ export async function animSimulatePhysicsOp(
   }
 ): Promise<Result<AnimSimulatePhysicsResult>> {
   const { session, rpc, input } = opts
+  const validRes = validatePhysicsInput(input)
+  if (!isOk(validRes)) return validRes
   const target = input.target ?? 'draft'
   const snapRes = await preparePhysicsSnapshot({ ctx, tabId: session.tabId, input, target })
   if (!isOk(snapRes)) return snapRes
@@ -272,7 +344,7 @@ export async function animSimulatePhysicsOp(
     target,
     clipName: simOut.nextClip.name,
     mode: input.mode,
-    boneName: input.boneName,
+    boneName: input.boneName ?? input.chain ?? '',
     startTimeSec: input.startTimeSec ?? 0,
     endTimeSec: simOut.endTimeSec,
     apexTimeSec: simOut.apexTimeSec,
@@ -281,6 +353,7 @@ export async function animSimulatePhysicsOp(
     keyframeCount: simOut.keyframeCount,
     posTolerance: input.posTolerance ?? 0.15,
     rotToleranceDeg: input.rotToleranceDeg ?? 1.0,
+    ...(simOut.effectiveLockedBones ? { effectiveLockedBones: simOut.effectiveLockedBones } : {}),
     draftSummary: commitRes.value
   })
 }

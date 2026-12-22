@@ -1,9 +1,10 @@
-/** 窗口级渲染器 RPC 分发器：接管激活态、后台标签、刚打开窗口与纹理子模式下的离屏 Contact Sheet 与物理模拟。 */
+/** 窗口级渲染器 RPC 分发器：接管激活态、后台标签、刚打开窗口与纹理子模式下的离屏 Contact Sheet、动图预览与物理模拟。 */
 import { inferRigPhysicsMeta, type RigSidecarDocument } from '@workbench/mc-model-anim-engine'
 import type { Ref } from 'vue'
 import type {
   EditorRendererRpcRequest,
   RenderContactSheetRpcParams,
+  RenderPreviewClipRpcParams,
   SimulatePhysicsRpcParams
 } from '../../../../../shared/dto/studio-editor'
 import { studioEditorApi } from '../studio-editor-api'
@@ -19,6 +20,7 @@ import {
 import { runSimulatePhysicsRpc } from '../editors/model-anim/physics/physics-space-ops'
 import type { ExtendedWebGLRendererHost } from '../editors/model-anim/rendering'
 import { renderContactSheetPng } from '../editors/model-anim/rendering/contact-sheet'
+import { renderPreviewClip } from '../editors/model-anim/rendering/preview-clip'
 
 export { provideWindowRpcRegistry, type WindowActiveRpcContext }
 
@@ -37,16 +39,16 @@ function resolveDraftContactSheetOverrides(
   return { doc: expanded.doc, rigMeta: expanded.rigMeta, bendConfig: draftSidecar.bendConfig }
 }
 
-async function runContactSheetRpc(
+function buildSharedRenderSceneArgs(
   scene: ResolvedRpcTabScene,
   webglHost: ExtendedWebGLRendererHost,
-  params: RenderContactSheetRpcParams
+  params: RenderContactSheetRpcParams | RenderPreviewClipRpcParams
 ) {
   const renderer = webglHost.ensureRenderer()
   if (!renderer) throw new Error('WebGL renderer unavailable')
   const draftSidecar = parseRpcSidecarJson(params.draftSidecarJson)
   const overrides = resolveDraftContactSheetOverrides(scene, params.targetMode, draftSidecar)
-  return renderContactSheetPng({
+  return {
     renderer,
     doc: overrides.doc,
     profile: scene.profile,
@@ -55,17 +57,57 @@ async function runContactSheetRpc(
     liveClip: resolveRpcClipFromText(params.animText, params.clipName),
     draftClip: resolveRpcClipFromText(params.draftAnimText, params.clipName),
     targetMode: params.targetMode,
-    timestamps: params.timestamps,
-    views: params.views,
-    cellWidth: params.cellWidth,
-    cellHeight: params.cellHeight,
     showGuides: params.showGuides,
+    motionTrails: params.motionTrails,
     stanceBasePose: scene.stanceBasePose,
     draftStanceBasePose: draftSidecar?.stanceBasePose,
     rigMeta: overrides.rigMeta,
     bendConfig: overrides.bendConfig,
     sourceDoc: scene.sourceDoc,
     attachments: scene.attachments
+  }
+}
+
+async function runContactSheetRpc(
+  scene: ResolvedRpcTabScene,
+  webglHost: ExtendedWebGLRendererHost,
+  params: RenderContactSheetRpcParams
+) {
+  const out = await renderContactSheetPng({
+    ...buildSharedRenderSceneArgs(scene, webglHost, params),
+    timestamps: params.timestamps,
+    views: params.views,
+    cellWidth: params.cellWidth,
+    cellHeight: params.cellHeight,
+    outputFormat: params.outputFormat
+  })
+  return {
+    pngBase64: out.pngBase64,
+    mimeType: out.mimeType,
+    imageBase64: out.imageBase64,
+    width: out.width,
+    height: out.height,
+    cellCount: out.cellCount,
+    ...(out.trailMetrics ? { trailMetrics: out.trailMetrics } : {})
+  }
+}
+
+async function runPreviewClipRpc(
+  scene: ResolvedRpcTabScene,
+  webglHost: ExtendedWebGLRendererHost,
+  params: RenderPreviewClipRpcParams
+) {
+  return renderPreviewClip({
+    ...buildSharedRenderSceneArgs(scene, webglHost, params),
+    view: params.view,
+    format: params.format,
+    playbackSpeed: params.playbackSpeed,
+    fps: params.fps,
+    maxFrames: params.maxFrames,
+    width: params.width,
+    height: params.height,
+    startTimeSec: params.startTimeSec,
+    endTimeSec: params.endTimeSec
   })
 }
 
@@ -85,7 +127,10 @@ export function bindWindowRendererRpc(opts: {
     if (req.windowId && req.windowId !== opts.windowId.value) return
     try {
       const attachmentSpecs =
-        req.method === 'model-anim:render-contact-sheet' ? req.params.attachments : []
+        req.method === 'model-anim:render-contact-sheet' ||
+        req.method === 'model-anim:render-preview-clip'
+          ? req.params.attachments
+          : []
       const scene = await resolveRpcTabScene({
         tabId: req.tabId,
         projectId: opts.projectId.value,
@@ -98,7 +143,9 @@ export function bindWindowRendererRpc(opts: {
       const result =
         req.method === 'model-anim:render-contact-sheet'
           ? await runContactSheetRpc(scene, opts.webglHost, req.params)
-          : await runPhysicsRpc(scene, req.params)
+          : req.method === 'model-anim:render-preview-clip'
+            ? await runPreviewClipRpc(scene, opts.webglHost, req.params)
+            : await runPhysicsRpc(scene, req.params)
       await studioEditorApi.replyRendererRpc({ requestId: req.requestId, ok: true, result })
     } catch (err) {
       await studioEditorApi.replyRendererRpc({

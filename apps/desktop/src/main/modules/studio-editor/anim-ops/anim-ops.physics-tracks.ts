@@ -1,4 +1,4 @@
-/** 程序化物理轨道合并、次级弹簧链、Transform 空间切换与解析抛物线瞄准烘焙。 */
+/** 程序化物理轨道合并、次级弹簧链、区间 IK 附着、Transform 空间切换与解析抛物线瞄准烘焙。 */
 import {
   bakeBoneTransformSpaceRange,
   bakeSecondaryChainToClip,
@@ -25,6 +25,7 @@ import {
   type Vec3,
   type Vec4
 } from '@workbench/mc-model-anim-engine'
+import { collectSpringChainBoneNames } from '@workbench/mc-model-anim-engine/physics'
 import type { AnimSimulatePhysicsInput } from '../../../../shared/dto/studio-editor'
 import type { ResolvedModelAnimContext } from '../model-anim'
 
@@ -35,6 +36,7 @@ export interface SimModeResult {
   readonly bounceTimestampsSec: readonly number[]
   readonly keyframeCount: number
   readonly endTimeSec: number
+  readonly effectiveLockedBones?: readonly string[]
 }
 
 function resolveTrackQuatFlag(
@@ -69,9 +71,7 @@ function mergeTrackChannelRange(
   )
   const merged = [...kept, ...opts.track.keyframes].sort((a, b) => a.time - b.time)
   const tracks = [...clip.tracks]
-  if (merged.length === 0) {
-    return idx >= 0 ? tracks.filter((_, i) => i !== idx) : tracks
-  }
+  if (merged.length === 0) return idx >= 0 ? tracks.filter((_, i) => i !== idx) : tracks
   const quatFlag = resolveTrackQuatFlag(opts.track.channel, opts.forceEulerRot, existing)
   const nextTrack: BoneTrack = {
     boneName: existing?.boneName ?? opts.track.boneName,
@@ -94,10 +94,7 @@ export function mergePhysicsTracks(
   }
 ): AnimationClip {
   const [posTrack, rotTrack] = tracks
-  const withPos = {
-    ...clip,
-    tracks: mergeTrackChannelRange(clip, { track: posTrack, ...range })
-  }
+  const withPos = { ...clip, tracks: mergeTrackChannelRange(clip, { track: posTrack, ...range }) }
   return {
     ...withPos,
     length: Math.max(clip.length, range.endTimeSec),
@@ -105,24 +102,60 @@ export function mergePhysicsTracks(
   }
 }
 
-function collectDescendantBoneNames(doc: SceneDocument, root: BoneGroupNode): string[] {
-  const out: string[] = [root.name]
-  const visited = new Set<string>([root.id])
-  const queue: BoneGroupNode[] = [root]
-  while (queue.length > 0) {
-    const cur = queue.shift()
-    if (!cur) continue
-    for (const cid of cur.children) {
-      if (visited.has(cid)) continue
-      visited.add(cid)
-      const child = doc.nodes[cid]
-      if (child?.kind === 'group') {
-        out.push(child.name)
-        queue.push(child)
-      }
-    }
+function findGroupNode(doc: SceneDocument, name: string): BoneGroupNode | undefined {
+  const lower = name.toLowerCase()
+  return Object.values(doc.nodes).find(
+    (n): n is BoneGroupNode => n.kind === 'group' && n.name.toLowerCase() === lower
+  )
+}
+
+const DEFAULT_SPRING_PARAMS = {
+  stiffness: 0.45,
+  damping: 0.35,
+  mass: 1,
+  gravityScale: 1,
+  windVec: [0, 0, 0] as Vec3,
+  dragFactor: 0.2,
+  maxAngleDeg: 45,
+  maxDepth: 1,
+  additive: true
+}
+
+function resolveSpringBoneNames(
+  doc: SceneDocument,
+  existing: RigSecondarySpringChain | undefined,
+  opts: {
+    readonly rootName: string
+    readonly maxDepth?: number
+    readonly excludeBones?: readonly string[]
   }
-  return out
+): readonly string[] {
+  const effectiveDepth = opts.maxDepth ?? existing?.maxDepth
+  if (existing && effectiveDepth === undefined) {
+    if (!opts.excludeBones || opts.excludeBones.length === 0) return existing.boneNames
+    const excludeLower = new Set(opts.excludeBones.map((n) => n.toLowerCase()))
+    return existing.boneNames.filter((n) => !excludeLower.has(n.toLowerCase()))
+  }
+  const root = findGroupNode(doc, opts.rootName)
+  if (!root) return opts.rootName ? [opts.rootName] : []
+  return collectSpringChainBoneNames(doc, root, {
+    maxDepth: effectiveDepth ?? 1,
+    excludeBones: opts.excludeBones
+  })
+}
+
+function mergeSpringPhysicsParams(base: RigSecondarySpringChain, input: AnimSimulatePhysicsInput) {
+  return {
+    stiffness: input.stiffness ?? base.stiffness,
+    damping: input.damping ?? base.damping,
+    mass: input.mass ?? base.mass ?? 1,
+    gravityScale: input.gravityScale ?? base.gravityScale,
+    windVec: input.windVec
+      ? ([input.windVec[0], input.windVec[1], input.windVec[2]] as Vec3)
+      : base.windVec,
+    dragFactor: input.dragFactor ?? base.dragFactor,
+    maxAngleDeg: input.maxAngleDeg ?? base.maxAngleDeg
+  }
 }
 
 function resolveSpringChain(
@@ -130,24 +163,33 @@ function resolveSpringChain(
   doc: SceneDocument,
   input: AnimSimulatePhysicsInput
 ): RigSecondarySpringChain {
+  const boneName = input.boneName ?? ''
+  const lower = boneName.toLowerCase()
   const existing = sidecar.rigMeta.secondaryChains?.find(
-    (c) => c.id === input.springChainId || c.rootBoneName === input.boneName
+    (c) =>
+      (input.springChainId && c.id === input.springChainId) ||
+      c.rootBoneName.toLowerCase() === lower
   )
-  if (existing) return existing
-  const root = Object.values(doc.nodes).find(
-    (n): n is BoneGroupNode =>
-      n.kind === 'group' && n.name.toLowerCase() === input.boneName.toLowerCase()
-  )
+  const base: RigSecondarySpringChain = existing ?? {
+    ...DEFAULT_SPRING_PARAMS,
+    id: `spr_${boneName}`,
+    rootBoneName: boneName,
+    boneNames: []
+  }
+  const rootName = boneName || base.rootBoneName
+  const excludeBones = input.excludeBones ?? base.excludeBones
   return {
-    id: input.springChainId ?? `spr_${input.boneName}`,
-    rootBoneName: input.boneName,
-    boneNames: root ? collectDescendantBoneNames(doc, root) : [input.boneName],
-    stiffness: 0.45,
-    damping: 0.35,
-    gravityScale: 1,
-    windVec: [0, 0, 0],
-    dragFactor: 0.2,
-    maxAngleDeg: 45
+    id: input.springChainId ?? base.id,
+    rootBoneName: rootName,
+    boneNames: resolveSpringBoneNames(doc, existing, {
+      rootName,
+      maxDepth: input.maxDepth,
+      excludeBones
+    }),
+    ...mergeSpringPhysicsParams(base, input),
+    maxDepth: input.maxDepth ?? base.maxDepth ?? 1,
+    ...(excludeBones ? { excludeBones } : {}),
+    additive: input.additive ?? base.additive ?? true
   }
 }
 
@@ -155,15 +197,22 @@ function runSecondarySpringMode(opts: {
   readonly v: ResolvedModelAnimContext
   readonly clip: AnimationClip
   readonly input: AnimSimulatePhysicsInput
+  readonly startTime: number
   readonly endTime: number
 }): SimModeResult {
-  const { v, clip, input, endTime } = opts
+  const { v, clip, input, startTime, endTime } = opts
+  const chain = resolveSpringChain(v.sidecar, v.doc, input)
+  const additive = chain.additive !== false
+  const hasRange = input.startTimeSec !== undefined || input.endTimeSec !== undefined
   const nextClip = bakeSecondaryChainToClip({
     doc: v.doc,
     clip,
-    chain: resolveSpringChain(v.sidecar, v.doc, input),
-    fps: 30,
-    rotToleranceDeg: input.rotToleranceDeg
+    chain,
+    fps: input.sampleFps ?? 30,
+    rotToleranceDeg: input.rotToleranceDeg,
+    stanceBasePose: v.sidecar.stanceBasePose,
+    ignoreChainRotationTracks: !additive,
+    ...(hasRange ? { startTimeSec: startTime, endTimeSec: endTime } : {})
   })
   return {
     nextClip,
@@ -183,8 +232,9 @@ export function runSecondaryOrSpaceSwitch(
   const startTime = input.startTimeSec ?? 0
   const endTime = input.endTimeSec ?? Math.max(startTime + 1, clip.length)
   if (input.mode === 'secondary_spring') {
-    return runSecondarySpringMode({ v, clip, input, endTime })
+    return runSecondarySpringMode({ v, clip, input, startTime, endTime })
   }
+  const boneName = input.boneName ?? ''
   const order = getFormatProfile(v.doc.formatId).eulerOrder
   const refBone = input.spaceTarget === 'bone' ? input.spaceReferenceBone : undefined
   const ovSpace = refBone ? { kind: 'parent_override' as const, parentBoneName: refBone } : null
@@ -192,7 +242,7 @@ export function runSecondaryOrSpaceSwitch(
     ? switchBoneTransformSpace({
         doc: v.doc,
         clip,
-        boneName: input.boneName,
+        boneName,
         time: startTime,
         fromSpace: 'local',
         toSpace: ovSpace,
@@ -202,16 +252,14 @@ export function runSecondaryOrSpaceSwitch(
   const bakedClip = bakeBoneTransformSpaceRange({
     doc: v.doc,
     clip,
-    boneName: input.boneName,
+    boneName,
     startTime,
     endTime,
     fromSpace: ovSpace ?? 'local',
     toSpace: 'local',
     ...(rel
       ? {
-          basePoses: new Map([
-            [input.boneName, { position: rel.position, rotationDeg: rel.rotationDeg }]
-          ])
+          basePoses: new Map([[boneName, { position: rel.position, rotationDeg: rel.rotationDeg }]])
         }
       : {}),
     referenceTime: !refBone && input.spaceTarget === 'world' ? startTime : undefined,
@@ -254,10 +302,7 @@ function resolveStaticCompensation(opts: {
   readonly useQuatFk: boolean
 }): { readonly staticRot: Vec3; readonly staticQuat: Vec4 | null } {
   if (opts.useQuatFk) return { staticRot: [0, 0, 0], staticQuat: null }
-  const lower = opts.boneName.toLowerCase()
-  const bone = Object.values(opts.doc.nodes).find(
-    (n): n is BoneGroupNode => n.kind === 'group' && n.name.toLowerCase() === lower
-  )
+  const bone = findGroupNode(opts.doc, opts.boneName)
   const staticRot: Vec3 = bone?.rotation ?? [0, 0, 0]
   const hasStatic = Math.abs(staticRot[0]) + Math.abs(staticRot[1]) + Math.abs(staticRot[2]) > 1e-6
   return { staticRot, staticQuat: hasStatic ? quatFromEuler(staticRot, opts.eulerOrder) : null }
@@ -324,13 +369,16 @@ export function runAnalyticApexAim(opts: {
   const order = profile.eulerOrder
   const useQuatFk = Boolean(stanceBasePose?.enabled || profile.quaternionInterpolation)
   const t0 = input.startTimeSec ?? 0
-  const startPos: Vec3 = input.startPos ? [...input.startPos] : [0, 12, 0]
-  const targetPos: Vec3 = input.targetPos ? [...input.targetPos] : [0, 0, 24]
-  const sol = solveApexArc(input, startPos, targetPos)
+  const sol = solveApexArc(
+    input,
+    input.startPos ? [...input.startPos] : [0, 12, 0],
+    input.targetPos ? [...input.targetPos] : [0, 0, 24]
+  )
+  const boneName = input.boneName ?? ''
   const idQuat: Vec4 = [0, 0, 0, 1]
   const { samples, usedEulerComp } = toLocalPhysicsSamples({
     doc,
-    boneName: input.boneName,
+    boneName,
     worldSamples: sol.previewPoints.map((pt, i) => ({
       time: Number(
         ((sol.flightTimeSec * i) / Math.max(1, sol.previewPoints.length - 1)).toFixed(4)
@@ -346,7 +394,7 @@ export function runAnalyticApexAim(opts: {
   })
   const unbaked = unbakeSamplesToBoneTracks({
     samples,
-    boneName: input.boneName,
+    boneName,
     eulerOrder: order,
     posTolerance: input.posTolerance,
     rotToleranceDeg: input.rotToleranceDeg

@@ -21,8 +21,8 @@ export const ROLE_CHEST = 2
 export const ROLE_SPINE = 3
 export const ROLE_PELVIS = 4
 export const ROLE_ROOT = 5
-const ROLE_ARM_LIMB = 6
-const ROLE_LEG_LIMB = 7
+export const ROLE_ARM_LIMB = 6
+export const ROLE_LEG_LIMB = 7
 
 export const ROLE_TAG_MAP: Readonly<Partial<Record<RigBoneRole, number>>> = {
   arm_l: ROLE_ARM_ROOT,

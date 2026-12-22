@@ -58,6 +58,8 @@ interface RigIkChainDto {
   readonly bones: readonly string[]
   readonly effector: string
   readonly poleVector?: RigVec3Dto
+  readonly flexSplitBone?: string
+  readonly flexSplitWeights?: readonly [number, number]
 }
 
 interface RigJointLimitDto {
@@ -91,6 +93,10 @@ interface RigSecondarySpringChainDto {
   readonly windVec: RigVec3Dto
   readonly dragFactor: number
   readonly maxAngleDeg: number
+  readonly mass?: number
+  readonly maxDepth?: number
+  readonly excludeBones?: readonly string[]
+  readonly additive?: boolean
 }
 
 interface RigPhysicsMetaDto {
@@ -104,6 +110,9 @@ interface RigPhysicsMetaDto {
   readonly combatFrames?: readonly RigCombatFrameDto[]
   readonly physicsCollider?: RigPhysicsColliderConfigDto
   readonly secondaryChains?: readonly RigSecondarySpringChainDto[]
+  readonly lockedBones?: readonly string[]
+  readonly spineChain?: readonly string[]
+  readonly spineWeights?: readonly number[]
 }
 
 export interface SingleSegmentBendConfigDto {

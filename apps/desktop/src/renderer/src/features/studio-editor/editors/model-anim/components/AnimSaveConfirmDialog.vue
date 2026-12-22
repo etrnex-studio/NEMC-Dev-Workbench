@@ -3,7 +3,11 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NButton, NSwitch, NTag } from 'naive-ui'
-import type { AnimValidateSaveResult } from '../../../../../../../shared/dto/studio-editor'
+import type {
+  AnimValidateResult,
+  AnimValidateSaveResult,
+  ModelAnimDraftSummary
+} from '../../../../../../../shared/dto/studio-editor'
 import { isRunning } from '../../../../../../../shared/dto/testing'
 import AppDialog from '../../../../../components/base/AppDialog.vue'
 import { studioEditorApi } from '../../../studio-editor-api'
@@ -11,7 +15,7 @@ import { studioEditorApi } from '../../../studio-editor-api'
 const props = withDefaults(
   defineProps<{
     readonly show: boolean
-    readonly validation: AnimValidateSaveResult | null
+    readonly validation: AnimValidateResult | AnimValidateSaveResult | null
     readonly projectId: string | null
     readonly saving?: boolean
   }>(),
@@ -54,6 +58,33 @@ const warnings = computed(() =>
 )
 const files = computed(() => props.validation?.filesToWrite ?? [])
 const hasPendingDraft = computed(() => Boolean(props.validation?.pendingDraft))
+const missingBones = computed(() => {
+  const map = props.validation?.missingBonesByClip
+  if (!map) return []
+  return Object.entries(map).flatMap(([clipName, items]) =>
+    items.map((item) => ({ clipName, ...item }))
+  )
+})
+const bakeEstimate = computed(() => {
+  const est = props.validation?.bedrockBakeEstimate
+  if (!est || (!est.hasBezier && !est.hasIsolatedCatmullrom && est.addedKeyframes <= 0)) return null
+  return est
+})
+const fmtDelta = (n: number): string => (n > 0 ? `+${n}` : String(n))
+const formatDiff = (key: 'draftDiffSummary' | 'diskDiffSummary', d: ModelAnimDraftSummary) =>
+  ts(key, {
+    clips: d.affectedClips.length,
+    bones: d.affectedBones.length,
+    delta: fmtDelta(d.keyframeDelta)
+  })
+const draftDiffText = computed(() => {
+  const d = props.validation?.pendingDraftDiff
+  return d ? formatDiff('draftDiffSummary', d) : ''
+})
+const diskDiffText = computed(() => {
+  const d = props.validation?.unsavedDiskDiff
+  return d ? formatDiff('diskDiffSummary', d) : ''
+})
 const canConfirm = computed(
   () => errors.value.length === 0 && (!hasPendingDraft.value || includeDraft.value)
 )
@@ -96,6 +127,51 @@ function handleConfirm(): void {
       <NAlert v-if="hasPendingDraft" type="warning" :show-icon="true">
         {{ ts('pendingDraftHint') }}
       </NAlert>
+
+      <NAlert v-if="bakeEstimate" type="info" :show-icon="true">
+        {{
+          ts('bakeEstimateSummary', {
+            added: bakeEstimate.addedKeyframes,
+            orig: bakeEstimate.originalKeyframes,
+            baked: bakeEstimate.bakedKeyframes
+          })
+        }}
+      </NAlert>
+
+      <div v-if="draftDiffText || diskDiffText" class="asc-diffs">
+        <div v-if="draftDiffText" class="asc-diff-line">{{ draftDiffText }}</div>
+        <div v-if="diskDiffText" class="asc-diff-line">{{ diskDiffText }}</div>
+      </div>
+
+      <div v-if="missingBones.length > 0" class="asc-section">
+        <div class="asc-section__title">
+          {{ ts('missingBonesTitle', { n: missingBones.length }) }}
+        </div>
+        <div class="asc-missing-tags">
+          <NTag
+            v-for="(item, idx) in missingBones"
+            :key="`${item.clipName}_${item.boneName}_${idx}`"
+            class="asc-missing-tag"
+            size="small"
+            type="warning"
+            :bordered="false"
+            :title="
+              item.suggestedRigBone
+                ? `${item.clipName}: ${item.boneName} -> ${item.suggestedRigBone}`
+                : `${item.clipName}: ${item.boneName}`
+            "
+          >
+            {{
+              item.suggestedRigBone
+                ? ts('missingBoneSuggest', {
+                    bone: item.boneName,
+                    suggest: item.suggestedRigBone
+                  })
+                : item.boneName
+            }}
+          </NTag>
+        </div>
+      </div>
 
       <div class="asc-section">
         <div class="asc-section__title">
@@ -200,6 +276,34 @@ function handleConfirm(): void {
 }
 .asc-empty {
   color: var(--nw-text-3);
+}
+.asc-diffs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nw-sp-1);
+  padding: var(--nw-sp-2);
+  background: var(--nw-bg-base);
+  border: 1px solid var(--nw-border);
+  border-radius: var(--nw-radius-sm);
+  color: var(--nw-text-2);
+}
+.asc-diff-line {
+  overflow-wrap: anywhere;
+}
+.asc-missing-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nw-sp-1);
+  min-width: 0;
+}
+.asc-missing-tag,
+.asc-missing-tag :deep(.n-tag__content) {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--nw-mono);
 }
 .asc-issues {
   max-height: 120px;

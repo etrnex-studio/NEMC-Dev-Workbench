@@ -112,7 +112,16 @@ const controllerLocale: typeof zhCN = {
     remove: 'Remove attachment',
     empty: 'No attachments mounted yet. Attach weapons or props to follow rig bones.',
     boneMissingHint: 'Bone {bone} not found on rig; using fallback anchor',
-    readonlyExternalBadge: 'External'
+    readonlyExternalBadge: 'External',
+    builtinPresetBtn: 'Weapon Presets',
+    addPrimitiveBoxBtn: 'Reference Box',
+    builtinPresetBadge: 'Preset',
+    primitiveBoxBadge: 'Ref Box',
+    presetSword: 'Sword (mc_sword)',
+    presetChokuto: 'Chokuto (mc_chokuto)',
+    presetAxe: 'Axe (mc_axe)',
+    presetSpear: 'Spear (mc_spear)',
+    presetShield: 'Shield (mc_shield)'
   },
   mountedAnim: {
     targetLabel: 'Target',

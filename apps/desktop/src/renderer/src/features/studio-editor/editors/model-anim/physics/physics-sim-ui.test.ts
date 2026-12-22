@@ -26,6 +26,7 @@ import {
 import zhCN from '../../../../../i18n/locales/studio-editor-model-anim.zh-CN'
 import enUS from '../../../../../i18n/locales/studio-editor-model-anim.en-US'
 import physicsDrawerRaw from './PhysicsSimDrawer.vue?raw'
+import physicsIkFollowRaw from './PhysicsIkFollowSection.vue?raw'
 import physicsSpaceRaw from './PhysicsSpaceSection.vue?raw'
 import physicsTrajRaw from './PhysicsTrajectorySection.vue?raw'
 import physicsSpringRaw from './PhysicsSpringSection.vue?raw'
@@ -510,6 +511,7 @@ describe('ModelAnim physics simulation & UI integration', () => {
     const sfcEntries = [
       ['PhysicsSimDrawer.vue', physicsDrawerRaw],
       ['PhysicsSpaceSection.vue', physicsSpaceRaw],
+      ['PhysicsIkFollowSection.vue', physicsIkFollowRaw],
       ['PhysicsTrajectorySection.vue', physicsTrajRaw],
       ['PhysicsSpringSection.vue', physicsSpringRaw]
     ] as const
@@ -1421,5 +1423,35 @@ describe('ModelAnim physics simulation & UI integration', () => {
     const sent = apiMocks.save.mock.calls[0]?.[0] as { sidecar?: RigSidecarDocument }
     expect(sent?.sidecar?.combatFramesByClip?.[makeTestClip().name]?.length).toBe(1)
     expect(sent?.sidecar?.audioTrackByClip?.[makeTestClip().name]?.filePath).toBe('sounds/hit.ogg')
+  })
+
+  it('wires spring additive/mass/dragFactor/maxDepth and ikFollow config & i18n mirror', () => {
+    const { sim, dispose } = createSimHarness()
+    expect(sim.config.value.springAdditive).toBe(true)
+    expect(sim.config.value.springMass).toBe(1)
+    expect(sim.config.value.springMaxDepth).toBe(1)
+    expect(sim.config.value.ikFollowLockTorso).toBe(true)
+    sim.patchConfig({
+      springAdditive: false,
+      springMass: 2.2,
+      springDragFactor: 0.45,
+      springMaxDepth: 3,
+      ikFollowChain: 'arm_r',
+      ikFollowRefBone: 'root',
+      ikFollowLocalOffset: [1, 2, -1],
+      ikFollowLockTorso: false
+    })
+    expect(sim.config.value.springAdditive).toBe(false)
+    expect(sim.config.value.springMass).toBe(2.2)
+    expect(sim.config.value.springDragFactor).toBe(0.45)
+    expect(sim.config.value.springMaxDepth).toBe(3)
+    expect(sim.config.value.ikFollowChain).toBe('arm_r')
+    expect(sim.config.value.ikFollowRefBone).toBe('root')
+    expect(sim.config.value.ikFollowLockTorso).toBe(false)
+    expect(Object.keys(zhCN.physics).sort()).toEqual(Object.keys(enUS.physics).sort())
+    for (const v of Object.values(zhCN.physics)) {
+      if (typeof v === 'string') expect(v).not.toMatch(/[（）]/)
+    }
+    dispose()
   })
 })

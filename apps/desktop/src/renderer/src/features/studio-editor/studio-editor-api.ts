@@ -3,6 +3,8 @@ import type {
   AnimationFileCreateInput,
   AnimationFileSaveInput,
   AnimInspectInput,
+  AnimPoseIkBatchInput,
+  AnimValidateInput,
   AnimValidateSaveInput,
   BendGeoExportInput,
   CombatFramesExportInput,
@@ -18,6 +20,7 @@ import type {
   JsonUiRenderQuery,
   ModelAnimDraftApplyInput,
   MountedAnimSyncInput,
+  RenderPreviewClipInput,
   RigMetaLoadInput,
   RigMetaSaveInput,
   SyncAnimMetaInput
@@ -192,9 +195,14 @@ export const studioEditorApi = {
     invoke('studio-editor:anim-draft-apply', input),
   animDraftDiscard: (tabId: string, notifyRenderer = true) =>
     invoke('studio-editor:anim-draft-discard', { tabId, notifyRenderer }),
+  animValidate: (input: AnimValidateInput) => invoke('studio-editor:anim-validate', input),
   animValidateSave: (input: AnimValidateSaveInput) =>
     invoke('studio-editor:anim-validate-save', input),
   animInspect: (input: AnimInspectInput) => invoke('studio-editor:anim-inspect', input),
+  animPoseIkBatch: (input: AnimPoseIkBatchInput) =>
+    invoke('studio-editor:anim-pose-ik-batch', input),
+  animRenderPreviewClip: (input: RenderPreviewClipInput) =>
+    invoke('studio-editor:anim-render-preview-clip', input),
   syncAnimMeta: (input: SyncAnimMetaInput) => invoke('studio-editor:sync-anim-meta', input),
   replyRendererRpc: (reply: EditorRendererRpcReply) =>
     invoke('studio-editor:renderer-rpc-reply', reply),

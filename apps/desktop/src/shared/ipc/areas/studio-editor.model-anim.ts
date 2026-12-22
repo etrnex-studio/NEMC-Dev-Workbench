@@ -10,6 +10,8 @@ import type {
   AnimInspectResult,
   AnimOpenInput,
   AnimOpenResult,
+  AnimPoseIkBatchInput,
+  AnimPoseIkBatchResult,
   AnimPoseIkInput,
   AnimPoseIkResult,
   AnimRenderSheetInput,
@@ -20,6 +22,8 @@ import type {
   AnimSessionsResult,
   AnimSimulatePhysicsInput,
   AnimSimulatePhysicsResult,
+  AnimValidateInput,
+  AnimValidateResult,
   AnimValidateSaveInput,
   AnimValidateSaveResult,
   AssetTexturePreviewsResult,
@@ -44,6 +48,8 @@ import type {
   ProjectAudioListResult,
   ProjectAudioReadResult,
   ProjectTextReadResult,
+  RenderPreviewClipInput,
+  RenderPreviewClipResult,
   RigMetaLoadInput,
   RigMetaLoadResult,
   RigMetaSaveInput,
@@ -214,6 +220,10 @@ export interface StudioEditorModelAnimContract {
     request: { readonly tabId: string; readonly notifyRenderer?: boolean }
     response: ModelAnimDraftDiscardResult
   }
+  'studio-editor:anim-validate': {
+    request: AnimValidateInput
+    response: AnimValidateResult
+  }
   'studio-editor:anim-validate-save': {
     request: AnimValidateSaveInput
     response: AnimValidateSaveResult
@@ -242,9 +252,17 @@ export interface StudioEditorModelAnimContract {
     request: AnimRenderSheetInput
     response: AnimRenderSheetResult
   }
+  'studio-editor:anim-render-preview-clip': {
+    request: RenderPreviewClipInput
+    response: RenderPreviewClipResult
+  }
   'studio-editor:anim-pose-ik': {
     request: AnimPoseIkInput
     response: AnimPoseIkResult
+  }
+  'studio-editor:anim-pose-ik-batch': {
+    request: AnimPoseIkBatchInput
+    response: AnimPoseIkBatchResult
   }
   'studio-editor:anim-simulate-physics': {
     request: AnimSimulatePhysicsInput
@@ -289,6 +307,7 @@ export const STUDIO_EDITOR_MODEL_ANIM_CHANNELS = [
   'studio-editor:anim-draft-preview',
   'studio-editor:anim-draft-apply',
   'studio-editor:anim-draft-discard',
+  'studio-editor:anim-validate',
   'studio-editor:anim-validate-save',
   'studio-editor:sync-anim-meta',
   'studio-editor:renderer-rpc-reply',
@@ -296,7 +315,9 @@ export const STUDIO_EDITOR_MODEL_ANIM_CHANNELS = [
   'studio-editor:anim-open',
   'studio-editor:anim-inspect',
   'studio-editor:anim-render-sheet',
+  'studio-editor:anim-render-preview-clip',
   'studio-editor:anim-pose-ik',
+  'studio-editor:anim-pose-ik-batch',
   'studio-editor:anim-simulate-physics',
   'studio-editor:anim-edit-timeline',
   'studio-editor:anim-rig-config'

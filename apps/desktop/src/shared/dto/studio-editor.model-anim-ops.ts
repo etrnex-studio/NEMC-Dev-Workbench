@@ -1,8 +1,13 @@
 /** 模型与动作编辑器 Agent 协同用例请求与响应跨进程 DTO。 */
 import type {
   AnimValidationIssue,
+  BuiltinPropPreset,
   ContactSheetViewAngle,
   ModelAnimDraftSummary,
+  MotionTrailMetric,
+  MotionTrailSpec,
+  PrimitiveBoxPropSpec,
+  RenderContactSheetOutputFormat,
   SessionAttachmentState,
   SessionPreviewModelState
 } from './studio-editor.model-anim-shared'
@@ -89,6 +94,10 @@ export interface AnimInspectResult {
   }
   readonly cubes?: readonly Record<string, unknown>[]
   readonly validation?: readonly AnimValidationIssue[]
+  readonly lockedBones?: readonly string[]
+  readonly spineChain?: readonly string[]
+  readonly spineWeights?: readonly number[]
+  readonly ikChains?: readonly Record<string, unknown>[]
 }
 
 export interface AnimRenderSheetInput {
@@ -100,6 +109,8 @@ export interface AnimRenderSheetInput {
   readonly cellWidth?: number
   readonly cellHeight?: number
   readonly showGuides?: boolean
+  readonly outputFormat?: RenderContactSheetOutputFormat
+  readonly motionTrails?: readonly MotionTrailSpec[]
 }
 
 export interface AnimRenderSheetResult {
@@ -109,11 +120,14 @@ export interface AnimRenderSheetResult {
   readonly timestamps: readonly number[]
   readonly views: readonly ContactSheetViewAngle[]
   readonly pngBase64: string
+  readonly mimeType?: 'image/png' | 'image/webp'
+  readonly imageBase64?: string
   readonly width: number
   readonly height: number
   readonly cellCount: number
   readonly diagnosticsByTime: readonly Record<string, unknown>[]
   readonly summaryIssues: readonly string[]
+  readonly trailMetrics?: readonly MotionTrailMetric[]
 }
 
 export interface AnimPoseIkInput {
@@ -144,6 +158,7 @@ export interface AnimPoseIkInput {
   }[]
   readonly groundFeet?: boolean
   readonly lockTorso?: boolean
+  readonly lockedBones?: readonly string[]
   readonly mirror?: 'left_to_right' | 'right_to_left' | 'swap'
   readonly resetLocal?: 'all' | 'upper_body' | 'lower_body' | 'limbs'
   readonly interpolation?: 'linear' | 'catmullrom' | 'step' | 'bezier'
@@ -155,8 +170,50 @@ export interface AnimPoseIkResult {
   readonly clipName: string
   readonly timeSec: number
   readonly solvedBones: readonly string[]
+  readonly effectiveLockedBones: readonly string[]
   readonly clampingWarnings: readonly string[]
   readonly pelvisDeltaY: number
+  readonly summary: ModelAnimDraftSummary | null
+}
+
+export interface AnimPoseIkBatchFrame {
+  readonly timeSec: number
+  readonly pelvis?: AnimPoseIkInput['pelvis']
+  readonly chest?: AnimPoseIkInput['chest']
+  readonly head?: AnimPoseIkInput['head']
+  readonly limbs?: AnimPoseIkInput['limbs']
+  readonly groundFeet?: boolean
+  readonly lockTorso?: boolean
+  readonly lockedBones?: readonly string[]
+  readonly mirror?: 'left_to_right' | 'right_to_left' | 'swap'
+  readonly resetLocal?: 'all' | 'upper_body' | 'lower_body' | 'limbs'
+  readonly interpolation?: 'linear' | 'catmullrom' | 'step' | 'bezier'
+}
+
+export interface AnimPoseIkBatchInput {
+  readonly tabId: string
+  readonly target?: 'draft' | 'live'
+  readonly clipName?: string
+  readonly frames: readonly AnimPoseIkBatchFrame[]
+  readonly lockedBones?: readonly string[]
+  readonly lockTorso?: boolean
+  readonly groundFeet?: boolean
+  readonly interpolation?: 'linear' | 'catmullrom' | 'step' | 'bezier'
+  readonly decimate?: boolean
+  readonly posTolerance?: number
+  readonly rotToleranceDeg?: number
+}
+
+export interface AnimPoseIkBatchResult {
+  readonly tabId: string
+  readonly target: 'draft' | 'live'
+  readonly clipName: string
+  readonly frameCount: number
+  readonly timeRangeSec: readonly [number, number]
+  readonly solvedBones: readonly string[]
+  readonly effectiveLockedBones: readonly string[]
+  readonly clampingWarnings: readonly string[]
+  readonly decimated: boolean
   readonly summary: ModelAnimDraftSummary | null
 }
 
@@ -164,8 +221,16 @@ export interface AnimSimulatePhysicsInput {
   readonly tabId: string
   readonly target?: 'draft' | 'live'
   readonly clipName?: string
-  readonly mode: 'throw_catch' | 'apex_aim' | 'obb_bounce' | 'secondary_spring' | 'space_switch'
-  readonly boneName: string
+  readonly mode:
+    'throw_catch' | 'apex_aim' | 'obb_bounce' | 'secondary_spring' | 'space_switch' | 'ik_follow'
+  readonly boneName?: string
+  readonly chain?: 'arm_l' | 'arm_r' | 'leg_l' | 'leg_r'
+  readonly referenceBone?: string
+  readonly localOffset?: readonly [number, number, number]
+  readonly poleDirection?: readonly [number, number, number]
+  readonly sampleFps?: number
+  readonly lockedBones?: readonly string[]
+  readonly lockTorso?: boolean
   readonly startTimeSec?: number
   readonly endTimeSec?: number
   readonly startPos?: readonly [number, number, number]
@@ -179,6 +244,16 @@ export interface AnimSimulatePhysicsInput {
   readonly restitution?: number
   readonly friction?: number
   readonly springChainId?: string
+  readonly maxDepth?: number
+  readonly excludeBones?: readonly string[]
+  readonly stiffness?: number
+  readonly damping?: number
+  readonly mass?: number
+  readonly maxAngleDeg?: number
+  readonly gravityScale?: number
+  readonly windVec?: readonly [number, number, number]
+  readonly dragFactor?: number
+  readonly additive?: boolean
   readonly spaceTarget?: 'world' | 'parent' | 'bone'
   readonly spaceReferenceBone?: string
   readonly posTolerance?: number
@@ -199,6 +274,7 @@ export interface AnimSimulatePhysicsResult {
   readonly keyframeCount: number
   readonly posTolerance: number
   readonly rotToleranceDeg: number
+  readonly effectiveLockedBones?: readonly string[]
   readonly draftSummary: ModelAnimDraftSummary | null
 }
 
@@ -268,6 +344,7 @@ export interface AnimRigConfigInput {
   readonly action:
     | 'get'
     | 'auto_rig'
+    | 'set_rig_meta'
     | 'set_dqs_bend'
     | 'set_stance_pose'
     | 'switch_preview_model'
@@ -279,6 +356,14 @@ export interface AnimRigConfigInput {
     | 'delete_pose'
   readonly previewVariant?: 'steve' | 'alex'
   readonly previewModelPath?: string
+  readonly rigPatch?: {
+    readonly lockedBones?: readonly string[]
+    readonly flexSplitOverrides?: readonly {
+      readonly chainId: string
+      readonly weights: readonly [number, number]
+    }[]
+    readonly spineWeights?: readonly number[]
+  }
   readonly bendPatch?: {
     readonly enabled?: boolean
     readonly deformationMode?: 'flexible_dqs' | 'rigid_approx'
@@ -295,7 +380,9 @@ export interface AnimRigConfigInput {
   }
   readonly propSpec?: {
     readonly id?: string
-    readonly filePath: string
+    readonly filePath?: string
+    readonly builtinPreset?: BuiltinPropPreset
+    readonly primitiveBox?: PrimitiveBoxPropSpec
     readonly targetBone: string
     readonly offset?: readonly [number, number, number]
     readonly rotationDeg?: readonly [number, number, number]

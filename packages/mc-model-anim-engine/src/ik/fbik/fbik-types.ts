@@ -29,6 +29,7 @@ export interface FbikRigContext {
 export interface CreateFbikRigContextOptions {
   readonly eulerOrder?: EulerOrder
   readonly initialPoses?: ReadonlyMap<string, FkBonePoseInput>
+  readonly lockedBones?: readonly string[]
 }
 
 export interface FbikEffector {
@@ -45,6 +46,8 @@ export interface FbikEffector {
   readonly torsoFollow?: boolean
   readonly torsoStiffness?: number
   readonly reachThreshold?: number
+  readonly flexSplitBone?: string
+  readonly flexSplitWeights?: readonly [number, number]
 }
 
 export interface FbikLookAtConstraint {

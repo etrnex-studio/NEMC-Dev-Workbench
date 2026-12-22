@@ -11,6 +11,8 @@ import type {
   AnimInspectResult,
   AnimOpenInput,
   AnimOpenResult,
+  AnimPoseIkBatchInput,
+  AnimPoseIkBatchResult,
   AnimPoseIkInput,
   AnimPoseIkResult,
   AnimRenderSheetInput,
@@ -21,6 +23,8 @@ import type {
   AnimSessionsResult,
   AnimSimulatePhysicsInput,
   AnimSimulatePhysicsResult,
+  AnimValidateInput,
+  AnimValidateResult,
   AnimValidateSaveInput,
   AnimValidateSaveResult,
   AssetTexturePreviewsResult,
@@ -58,6 +62,8 @@ import type {
   ProjectAudioListResult,
   ProjectAudioReadResult,
   ProjectTextReadResult,
+  RenderPreviewClipInput,
+  RenderPreviewClipResult,
   RigMetaLoadInput,
   RigMetaLoadResult,
   RigMetaSaveInput,
@@ -84,6 +90,7 @@ export interface StudioEditorModelAnimAgentOps {
     readonly tabId: string
     readonly notifyRenderer?: boolean
   }): Promise<Result<ModelAnimDraftDiscardResult>>
+  animValidate(input: AnimValidateInput): Promise<Result<AnimValidateResult>>
   animValidateSave(input: AnimValidateSaveInput): Promise<Result<AnimValidateSaveResult>>
   syncAnimMeta(input: SyncAnimMetaInput): Promise<Result<SyncAnimMetaResult>>
   replyRendererRpc(reply: EditorRendererRpcReply): Result<{ readonly accepted: boolean }>
@@ -91,7 +98,9 @@ export interface StudioEditorModelAnimAgentOps {
   animOpen(input: AnimOpenInput): Promise<Result<AnimOpenResult>>
   animInspect(input: AnimInspectInput): Promise<Result<AnimInspectResult>>
   animRenderSheet(input: AnimRenderSheetInput): Promise<Result<AnimRenderSheetResult>>
+  animRenderPreviewClip(input: RenderPreviewClipInput): Promise<Result<RenderPreviewClipResult>>
   animPoseIk(input: AnimPoseIkInput): Promise<Result<AnimPoseIkResult>>
+  animPoseIkBatch(input: AnimPoseIkBatchInput): Promise<Result<AnimPoseIkBatchResult>>
   animSimulatePhysics(input: AnimSimulatePhysicsInput): Promise<Result<AnimSimulatePhysicsResult>>
   animEditTimeline(input: AnimEditTimelineInput): Promise<Result<AnimEditTimelineResult>>
   animRigConfig(input: AnimRigConfigInput): Promise<Result<AnimRigConfigResult>>

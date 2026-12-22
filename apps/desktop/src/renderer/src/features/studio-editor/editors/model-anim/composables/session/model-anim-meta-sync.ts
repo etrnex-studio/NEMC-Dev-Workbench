@@ -55,14 +55,22 @@ export function mapPreviewModelToSession(
 export function mapAttachmentsToSession(
   ctx: UseModelAnimContextReturn
 ): readonly SessionAttachmentState[] {
-  return ctx.rigAttachments.attachments.value.map((a) => ({
-    id: a.id,
-    filePath: a.filePath || a.relativePath,
-    targetBone: a.targetBone,
-    offset: a.offset,
-    rotationDeg: a.rotationDeg,
-    scale: a.scale
-  }))
+  return ctx.rigAttachments.attachments.value.map((a) => {
+    const base = {
+      id: a.id,
+      targetBone: a.targetBone,
+      offset: a.offset,
+      rotationDeg: a.rotationDeg,
+      scale: a.scale
+    }
+    if (a.sourceKind === 'builtin_preset' && a.builtinPreset) {
+      return { ...base, sourceKind: 'builtin_preset', builtinPreset: a.builtinPreset }
+    }
+    if (a.sourceKind === 'primitive_box' && a.primitiveBox) {
+      return { ...base, sourceKind: 'primitive_box', primitiveBox: a.primitiveBox }
+    }
+    return { ...base, sourceKind: 'project', filePath: a.filePath || a.relativePath }
+  })
 }
 
 export function buildLocalMetaSig(ctx: UseModelAnimContextReturn): string {
@@ -117,11 +125,27 @@ async function reconcilePreviewModel(
   if (next.kind === 'project') await reconcileProjectPreviewModel(deps, next)
 }
 
+function attSourceKey(a: {
+  readonly sourceKind?: string
+  readonly filePath?: string
+  readonly relativePath?: string
+  readonly builtinPreset?: string
+  readonly primitiveBox?: unknown
+}): string {
+  if (a.sourceKind === 'builtin_preset' || a.builtinPreset) {
+    return `preset:${a.builtinPreset ?? ''}`
+  }
+  if (a.sourceKind === 'primitive_box' || a.primitiveBox) {
+    return `box:${JSON.stringify(a.primitiveBox ?? null)}`
+  }
+  return `file:${normRel(a.filePath || a.relativePath)}`
+}
+
 function remoteAttSig(list: readonly SessionAttachmentState[]): string {
   return JSON.stringify(
     list.map((a) => ({
       id: a.id,
-      filePath: normRel(a.filePath),
+      src: attSourceKey(a),
       targetBone: a.targetBone ?? '',
       offset: a.offset ?? [0, 0, 0],
       rotationDeg: a.rotationDeg ?? [0, 0, 0],
@@ -134,7 +158,7 @@ function localAttSig(list: readonly AttachmentEntry[]): string {
   return JSON.stringify(
     list.map((a) => ({
       id: a.id,
-      filePath: normRel(a.filePath || a.relativePath),
+      src: attSourceKey(a),
       targetBone: a.targetBone,
       offset: a.offset,
       rotationDeg: a.rotationDeg,
@@ -157,6 +181,21 @@ function patchExistingAttachment(
   }
 }
 
+async function loadRemoteAttachmentEntry(
+  deps: MetaSyncReconcileDeps,
+  files: readonly ProjectAssetEntry[],
+  spec: SessionAttachmentState
+): Promise<AttachmentEntry | null> {
+  if (spec.builtinPreset) {
+    return deps.ctx.rigAttachments.addBuiltinPresetAttachment(spec.builtinPreset, spec.targetBone)
+  }
+  if (spec.primitiveBox) {
+    return deps.ctx.rigAttachments.addPrimitiveBoxAttachment(spec.primitiveBox, spec.targetBone)
+  }
+  const fp = resolveProjectFilePath(files, spec.filePath)
+  return fp ? deps.ctx.rigAttachments.addProjectAttachment(fp, spec.targetBone) : null
+}
+
 async function reconcileAttachments(
   deps: MetaSyncReconcileDeps,
   remote: readonly SessionAttachmentState[]
@@ -168,16 +207,11 @@ async function reconcileAttachments(
   const nextList: AttachmentEntry[] = []
   for (const spec of remote) {
     const existing = byId.get(spec.id)
-    if (
-      existing &&
-      normRel(existing.filePath || existing.relativePath) === normRel(spec.filePath)
-    ) {
+    if (existing && attSourceKey(existing) === attSourceKey(spec)) {
       nextList.push(patchExistingAttachment(existing, spec))
       continue
     }
-    const fp = resolveProjectFilePath(files, spec.filePath)
-    if (!fp) continue
-    const loaded = await deps.ctx.rigAttachments.addProjectAttachment(fp, spec.targetBone)
+    const loaded = await loadRemoteAttachmentEntry(deps, files, spec)
     if (loaded) nextList.push(patchExistingAttachment(loaded, spec))
   }
   deps.ctx.rigAttachments.setAttachments(nextList)

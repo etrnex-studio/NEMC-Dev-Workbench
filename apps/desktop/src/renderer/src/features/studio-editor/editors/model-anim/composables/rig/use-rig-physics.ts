@@ -48,15 +48,26 @@ import {
 
 export type { UseRigPhysicsOptions }
 
-function updateChainPoleVector(
+function updateChainPatch(
   meta: RigPhysicsMeta,
   chainId: string,
-  poleVector: Vec3
+  patch: Partial<Pick<RigPhysicsMeta['ikChains'][number], 'poleVector' | 'flexSplitWeights'>>
 ): RigPhysicsMeta {
   return {
     ...meta,
-    ikChains: meta.ikChains.map((ch) => (ch.id === chainId ? { ...ch, poleVector } : ch))
+    ikChains: meta.ikChains.map((ch) => (ch.id === chainId ? { ...ch, ...patch } : ch))
   }
+}
+
+function updateLockedBoneList(
+  list: readonly string[] | undefined,
+  boneName: string,
+  locked: boolean
+): readonly string[] | undefined {
+  const lower = boneName.toLowerCase()
+  const filtered = (list ?? []).filter((b) => b.toLowerCase() !== lower)
+  const next = locked ? [...filtered, boneName] : filtered
+  return next.length > 0 ? next : undefined
 }
 
 function createIkFollowControls() {
@@ -132,6 +143,27 @@ function buildRigMetaMutations(
   }
 }
 
+function buildRigLockAndFlexMutations(st: RigPhysicsState, triggerSave: () => void) {
+  return {
+    setBoneLocked: (boneName: string, locked: boolean): void => {
+      const meta = st.baseRigMeta.value
+      if (!meta || !boneName) return
+      const lockedBones = updateLockedBoneList(meta.lockedBones, boneName, locked)
+      const { lockedBones: _prev, ...rest } = meta
+      st.baseRigMeta.value = lockedBones ? { ...rest, lockedBones } : rest
+      triggerSave()
+    },
+    setFlexSplitWeights: (chainId: string, weights: readonly [number, number]): void => {
+      const meta = st.baseRigMeta.value
+      if (!meta || !chainId) return
+      const w1 = Math.max(0.05, Math.min(0.95, Number(weights[0].toFixed(2))))
+      const normalized: readonly [number, number] = [w1, Number((1 - w1).toFixed(2))]
+      st.baseRigMeta.value = updateChainPatch(meta, chainId, { flexSplitWeights: normalized })
+      triggerSave()
+    }
+  }
+}
+
 function buildBendAndIkMutations(st: RigPhysicsState, triggerSave: () => void) {
   return {
     setBendConfig: (patch: Partial<SingleSegmentBendConfig>): void => {
@@ -151,15 +183,13 @@ function buildBendAndIkMutations(st: RigPhysicsState, triggerSave: () => void) {
       st.pinnedChainIds.value = next
     },
     previewPoleVector: (chainId: string, poleVector: Vec3): void => {
-      if (st.baseRigMeta.value) {
-        st.baseRigMeta.value = updateChainPoleVector(st.baseRigMeta.value, chainId, poleVector)
-      }
+      if (st.baseRigMeta.value)
+        st.baseRigMeta.value = updateChainPatch(st.baseRigMeta.value, chainId, { poleVector })
     },
     commitPoleVector: (chainId: string, poleVector: Vec3): void => {
-      if (st.baseRigMeta.value) {
-        st.baseRigMeta.value = updateChainPoleVector(st.baseRigMeta.value, chainId, poleVector)
-        triggerSave()
-      }
+      if (!st.baseRigMeta.value) return
+      st.baseRigMeta.value = updateChainPatch(st.baseRigMeta.value, chainId, { poleVector })
+      triggerSave()
     }
   }
 }
@@ -339,13 +369,7 @@ export function useRigPhysics(opts: UseRigPhysicsOptions) {
   const caps = createRigComputedCaps(st, opts)
   const triggerSave = () => scheduleRigSidecarSave(st, () => sourceKey.value)
 
-  bindRigWatches(st, {
-    sourceKey,
-    sourceSig,
-    activeAssetIdentity,
-    effectiveRenderDoc: caps.effectiveRenderDoc,
-    effectiveRenderMeta: caps.effectiveRenderMeta
-  })
+  bindRigWatches(st, { sourceKey, sourceSig, activeAssetIdentity, ...caps })
   if (getCurrentScope()) onScopeDispose(() => void flushPendingRigSave(st))
 
   return {
@@ -369,14 +393,13 @@ export function useRigPhysics(opts: UseRigPhysicsOptions) {
     getClipAudioTrack: (clip: AnimationClip | null): ClipAudioBinding | null =>
       lookupClipAudioBinding(st.audioTrackByClip.value, clip),
     setClipAudioTrack: createClipAudioTrackSetter(st, opts, triggerSave),
-    switchToAnimationMode: (): void => {
-      opts.submode.value = 'animation'
-    },
+    switchToAnimationMode: (): void => void (opts.submode.value = 'animation'),
     ...buildRigMetaMutations(st, triggerSave, () => {
       follow.torsoFollow.value = false
       follow.torsoFollowStiffness.value = 0.5
       follow.headLookAt.value = false
     }),
+    ...buildRigLockAndFlexMutations(st, triggerSave),
     ...buildBendAndIkMutations(st, triggerSave),
     reloadSidecar: () =>
       reloadRigSidecar(st, {

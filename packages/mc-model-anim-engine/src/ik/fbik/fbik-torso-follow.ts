@@ -1,4 +1,4 @@
-/** FBIK 骨骼角色标记缓存与脊柱/四肢索引查询工具（零堆分配）。 */
+/** FBIK 骨骼角色标记缓存、多段脊柱链、3 段柔弯映射与四肢索引查询工具（零堆分配）。 */
 import type { RigPhysicsMeta } from '../../ir'
 import {
   ROLE_CHEST,
@@ -39,7 +39,103 @@ function resolveRoleEntry(
   return { role, tag }
 }
 
-/** 预编码骨架角色标记与脊柱/双腿关节索引至紧凑缓冲区，供稳态求解零堆分配查询。 */
+function writeDefaultSpineWeights(weights: Float64Array, count: number): void {
+  if (count <= 0) return
+  if (count === 1) {
+    weights[0] = 1
+    return
+  }
+  if (count === 2) {
+    weights[0] = 0.45
+    weights[1] = 0.55
+    return
+  }
+  if (count === 3) {
+    weights[0] = 0.3
+    weights[1] = 0.35
+    weights[2] = 0.35
+    return
+  }
+  const w = 1 / count
+  for (let i = 0; i < count; i++) weights[i] = w
+}
+
+function normalizeSpineWeightBuffer(weights: Float64Array, count: number, wSum: number): void {
+  if (wSum > 1e-8) {
+    for (let i = 0; i < count; i++) weights[i] = (weights[i] as number) / wSum
+  } else {
+    writeDefaultSpineWeights(weights, count)
+  }
+}
+
+function fillExplicitSpineChain(rigCtx: FbikRigContext, meta: RigPhysicsMeta): number {
+  const srcChain = meta.spineChain ?? []
+  const srcWeights = meta.spineWeights
+  const { spineChainIndices: chain, spineChainWeights: weights } = rigCtx.internal
+  const hasW = srcWeights?.length === srcChain.length
+  let count = 0
+  let wSum = 0
+  for (let i = 0; i < srcChain.length && count < 8; i++) {
+    const idx = rigCtx.hierarchy.indexByNameLower.get((srcChain[i] ?? '').toLowerCase())
+    if (idx === undefined) continue
+    chain[count] = idx
+    const w = hasW ? Math.max(0, srcWeights[i] ?? 0) : 0
+    weights[count++] = w
+    wSum += w
+  }
+  normalizeSpineWeightBuffer(weights, count, hasW ? wSum : 0)
+  return count
+}
+
+function populateSpineChainFromMeta(rigCtx: FbikRigContext, meta: RigPhysicsMeta): void {
+  const {
+    spineChainIndices: chain,
+    spineChainWeights: weights,
+    spineIndices,
+    roleTags
+  } = rigCtx.internal
+  chain.fill(-1)
+  weights.fill(0)
+  let count = 0
+  if (meta.spineChain && meta.spineChain.length > 0) {
+    count = fillExplicitSpineChain(rigCtx, meta)
+  } else {
+    for (let i = 0; i < rigCtx.hierarchy.boneCount && count < 8; i++) {
+      const baseTag = (roleTags[i] as number) & 127
+      if (baseTag === ROLE_SPINE || baseTag === ROLE_CHEST) chain[count++] = i
+    }
+    writeDefaultSpineWeights(weights, count)
+  }
+  rigCtx.internal.spineChainCount = count
+  if (count >= 2) {
+    spineIndices[0] = chain[0] as number
+    spineIndices[1] = chain[count - 1] as number
+  } else if (count === 1) {
+    const only = chain[0] as number
+    spineIndices[((roleTags[only] as number) & 127) === ROLE_CHEST ? 1 : 0] = only
+  }
+}
+
+function populateFlexSplitMappings(rigCtx: FbikRigContext, meta: RigPhysicsMeta): void {
+  const { flexByLower, flexWeightsByLower } = rigCtx.internal
+  const { indexByNameLower, parentIndices } = rigCtx.hierarchy
+  for (const chain of meta.ikChains) {
+    if (!chain.flexSplitBone || chain.bones.length < 2) continue
+    const lowerIdx = indexByNameLower.get((chain.bones[1] ?? '').toLowerCase())
+    const flexIdx = indexByNameLower.get(chain.flexSplitBone.toLowerCase())
+    if (lowerIdx === undefined || flexIdx === undefined) continue
+    if (parentIndices[lowerIdx] !== flexIdx) continue
+    const rawW = chain.flexSplitWeights
+    const w0 = rawW ? rawW[0] : 0.45
+    const w1 = rawW ? rawW[1] : 0.55
+    const sum = w0 + w1
+    flexByLower[lowerIdx] = flexIdx
+    flexWeightsByLower[lowerIdx * 2] = sum > 0 ? w0 / sum : 0.45
+    flexWeightsByLower[lowerIdx * 2 + 1] = sum > 0 ? w1 / sum : 0.55
+  }
+}
+
+/** 预编码骨架角色标记、多段脊柱链、3 段柔弯映射与双腿关节索引至紧凑缓冲区。 */
 export function registerRigContextRoleTags(rigCtx: FbikRigContext, meta: RigPhysicsMeta): void {
   const { boneCount, boneNames } = rigCtx.hierarchy
   const {
@@ -62,6 +158,8 @@ export function registerRigContextRoleTags(rigCtx: FbikRigContext, meta: RigPhys
     assignLegRoleOrTip(limbs, role, i)
     assignLegRoleOrTip(limbs, bName, i)
   }
+  populateSpineChainFromMeta(rigCtx, meta)
+  populateFlexSplitMappings(rigCtx, meta)
 }
 
 /** 读取预缓存的 [waist/spineIdx, chestIdx, rootIdx] 索引组。 */

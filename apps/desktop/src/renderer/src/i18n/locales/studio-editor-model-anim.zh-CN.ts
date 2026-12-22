@@ -380,6 +380,11 @@ export default {
     saveBtn: '确认保存',
     savedToast: '已通过校验并保存 {n} 个文件',
     reloadDoneToast: '已触发 MCDK 资源热重载',
-    reloadFailedToast: '文件已保存，但 MCDK 资源热重载未能完成'
+    reloadFailedToast: '文件已保存，但 MCDK 资源热重载未能完成',
+    missingBonesTitle: '缺失或大小写不匹配骨骼 ({n})',
+    missingBoneSuggest: '{bone} -> {suggest}',
+    bakeEstimateSummary: '保存时将烘焙平滑曲线：+{added} 帧 ({orig} -> {baked})',
+    draftDiffSummary: '草稿差异：{clips} 片段 · {bones} 骨骼 · 关键帧 {delta}',
+    diskDiffSummary: '未落盘变更：{clips} 片段 · {bones} 骨骼 · 关键帧 {delta}'
   }
 }
