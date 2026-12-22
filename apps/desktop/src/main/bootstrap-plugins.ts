@@ -5,6 +5,7 @@ import { app } from 'electron'
 import type { FileDialogs } from './infra/file-dialogs'
 import type { Logger } from './infra/logger'
 import { createPluginNet } from './infra/plugin-net'
+import { createPluginOffscreenRenderer } from './infra/plugin-offscreen-renderer'
 import { createPluginSidecarHost } from './infra/plugin-sidecar'
 import { createPluginWorkerHost } from './infra/plugin-worker-host'
 import type { Publish } from './ipc/events'
@@ -108,8 +109,32 @@ function createProtocolBridge(logger: Logger) {
   return { protocols, registerHandlers: () => raw.registerHandlers(), isTrustedPluginOrigin }
 }
 
+function createPluginTestingPort(testing: PluginsBootstrapPorts['testing']) {
+  return {
+    listInstances: () => testing().listInstances(),
+    callMcdkTool: (id: string, tool: string, args?: Readonly<Record<string, unknown>>) =>
+      testing().callMcdkTool(id, tool, args),
+    executeMcdkCode: (id: string, side: 'client' | 'server', code: string) =>
+      testing().executeMcdkCode(id, side, code),
+    isDllInUse: (dllPath: string) => testing().isDllInUse(dllPath)
+  }
+}
+
+function createPluginDialogsPort(dialogs: PluginsBootstrapPorts['dialogs']) {
+  return {
+    chooseArchive: () =>
+      dialogs.choosePath({
+        title: 'pluginArchive',
+        kind: 'file',
+        extensions: ['nwplugin', 'zip']
+      }),
+    chooseDevDir: () => dialogs.choosePath({ title: 'pluginDevDir', kind: 'directory' })
+  }
+}
+
 export function createPluginsBootstrap(p: PluginsBootstrapPorts): PluginsBootstrapResult {
   const { protocols, registerHandlers, isTrustedPluginOrigin } = createProtocolBridge(p.logger)
+  const offscreenRenderer = createPluginOffscreenRenderer()
   let onPluginWindowClosed: (pluginId: string, viewId: string) => void = () => undefined
   const pluginWindows = createPluginWindows(p.entry, {
     isTrustedPluginOrigin,
@@ -120,27 +145,18 @@ export function createPluginsBootstrap(p: PluginsBootstrapPorts): PluginsBootstr
     net: createPluginNet({ getToken: p.githubToken }),
     sidecar: createPluginSidecarHost({ logger: p.logger }),
     protocols,
+    offscreenRenderer,
     githubToken: p.githubToken,
-    testing: {
-      listInstances: () => p.testing().listInstances(),
-      callMcdkTool: (id, tool, args) => p.testing().callMcdkTool(id, tool, args),
-      executeMcdkCode: (id, side, code) => p.testing().executeMcdkCode(id, side, code),
-      isDllInUse: (dllPath) => p.testing().isDllInUse(dllPath)
-    },
+    testing: createPluginTestingPort(p.testing),
     projects: createProjectsPort(p.projects),
     platformApi: p.platformApi,
-    dialogs: {
-      chooseArchive: () =>
-        p.dialogs.choosePath({
-          title: 'pluginArchive',
-          kind: 'file',
-          extensions: ['nwplugin', 'zip']
-        }),
-      chooseDevDir: () => p.dialogs.choosePath({ title: 'pluginDevDir', kind: 'directory' })
-    },
+    dialogs: createPluginDialogsPort(p.dialogs),
     openToolWindow: (pluginId, viewId, projectId) =>
       pluginWindows.open({ pluginId, viewId, projectId }),
-    closePluginWindows: (pluginId) => pluginWindows.closeForPlugin(pluginId),
+    closePluginWindows: (pluginId) => {
+      pluginWindows.closeForPlugin(pluginId)
+      offscreenRenderer.destroyForPlugin(pluginId)
+    },
     publish: p.publish,
     onPluginsChanged: p.onPluginsChanged,
     storageRoot: p.storageRoot,
@@ -159,6 +175,9 @@ export function createPluginsBootstrap(p: PluginsBootstrapPorts): PluginsBootstr
     plugins,
     registerHandlers,
     isTrustedPluginOrigin,
-    closeWindows: () => pluginWindows.closeAll()
+    closeWindows: () => {
+      pluginWindows.closeAll()
+      offscreenRenderer.dispose()
+    }
   }
 }

@@ -34,11 +34,13 @@ describe('生命周期与权限契约', () => {
   })
 
   it('正确识别权限与高危权限标记', () => {
-    expect(PLUGIN_PERMISSIONS.length).toBe(17)
+    expect(PLUGIN_PERMISSIONS.length).toBe(18)
     for (const perm of PLUGIN_PERMISSIONS) {
       expect(isValidPluginPermission(perm)).toBe(true)
       expect(getPermissionMeta(perm).permission).toBe(perm)
     }
+    expect(isValidPluginPermission('ui:offscreen-renderer')).toBe(true)
+    expect(isHighRiskPermission('ui:offscreen-renderer')).toBe(false)
     expect(isValidPluginPermission('unknown:perm')).toBe(false)
     expect(isHighRiskPermission('testing:mcdk-dll')).toBe(true)
     expect(isHighRiskPermission('testing:mcdk-execute')).toBe(true)

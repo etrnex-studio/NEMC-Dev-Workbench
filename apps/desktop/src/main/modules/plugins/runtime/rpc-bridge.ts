@@ -192,6 +192,54 @@ async function handleRegisterMedia(
   })
 }
 
+const OFFSCREEN_UI_METHODS = new Set([
+  'renderOffscreenHtml',
+  'createOffscreenSession',
+  'renderOffscreenFrame',
+  'destroyOffscreenSession'
+])
+
+function readFrameContext(raw: unknown): Readonly<Record<string, unknown>> | undefined {
+  return raw && typeof raw === 'object' && !Array.isArray(raw)
+    ? (raw as Readonly<Record<string, unknown>>)
+    : undefined
+}
+
+async function handleOffscreenUiCall(input: {
+  readonly ctx: RpcBridgeContext
+  readonly info: LoadedPluginInfo
+  readonly method: string
+  readonly obj: Record<string, unknown>
+}): Promise<unknown> {
+  const { ctx, info, method, obj } = input
+  requirePermission(info.record, 'ui:offscreen-renderer')
+  const renderer = ctx.deps.offscreenRenderer
+  if (!renderer) throw new Error('当前宿主未启用离屏 HTML 渲染器')
+  if (method === 'renderOffscreenHtml') {
+    return renderer.renderHtml(info.record.id, {
+      html: requireStr(obj, 'html'),
+      width: Number(obj['width']) || 1920,
+      height: Number(obj['height']) || 1080,
+      transparent: obj['transparent'] !== false,
+      frameContext: readFrameContext(obj['frameContext'])
+    })
+  }
+  if (method === 'createOffscreenSession') {
+    return renderer.createSession(info.record.id, {
+      html: requireStr(obj, 'html'),
+      width: Number(obj['width']) || 1920,
+      height: Number(obj['height']) || 1080,
+      transparent: obj['transparent'] !== false
+    })
+  }
+  const sessionId = requireStr(obj, 'sessionId')
+  if (method === 'renderOffscreenFrame') {
+    return renderer.renderFrame(info.record.id, sessionId, readFrameContext(obj['frameContext']))
+  }
+  await renderer.destroySession(info.record.id, sessionId)
+  return null
+}
+
 async function handleUiCall(input: {
   readonly ctx: RpcBridgeContext
   readonly info: LoadedPluginInfo
@@ -210,6 +258,7 @@ async function handleUiCall(input: {
     return null
   }
   if (method === 'registerMediaArtifact') return handleRegisterMedia(ctx, info, obj)
+  if (OFFSCREEN_UI_METHODS.has(method)) return handleOffscreenUiCall({ ctx, info, method, obj })
   throw new Error(`不支持的 ui 方法：${method}`)
 }
 
