@@ -21,12 +21,32 @@ export const useBadgesStore = defineStore('badges', () => {
   let timer: ReturnType<typeof setInterval> | undefined
   // 只采用最后一次刷新的结果，切换账号前发出的请求回来时直接丢弃
   let generation = 0
+  // 作品活动无独立清除接口，进入列表页后按网页端策略在本会话内本地置零；若后续服务端归零后再产生新活动会重新亮起
+  let seenReviewActivityAccount: string | null = null
+
+  function markReviewActivitySeen(): void {
+    const id = session.active?.id ?? null
+    if (!id) return
+    seenReviewActivityAccount = id
+    if (badges.value.reviewActivity) {
+      badges.value = { ...badges.value, reviewActivity: false }
+    }
+  }
 
   async function refresh(): Promise<void> {
     const current = ++generation
-    if (session.active?.session.state !== 'active') return void (badges.value = EMPTY)
+    const activeId = session.active?.id ?? null
+    if (!activeId || session.active?.session.state !== 'active') return void (badges.value = EMPTY)
     const result = await invoke('community:badges', null)
-    if (isOk(result) && current === generation) badges.value = result.value
+    if (!isOk(result) || current !== generation) return
+    const next = result.value
+    if (!next.reviewActivity && seenReviewActivityAccount === activeId) {
+      seenReviewActivityAccount = null
+    }
+    badges.value =
+      next.reviewActivity && seenReviewActivityAccount === activeId
+        ? { ...next, reviewActivity: false }
+        : next
   }
 
   function start(): void {
@@ -36,7 +56,10 @@ export const useBadgesStore = defineStore('badges', () => {
       () => [session.active?.id, session.active?.session.state] as const,
       ([id], before) => {
         // 换了账号先清空：请求失败时不会留着上一个账号的计数
-        if (id !== before?.[0]) badges.value = EMPTY
+        if (id !== before?.[0]) {
+          seenReviewActivityAccount = null
+          badges.value = EMPTY
+        }
         void refresh()
       },
       { immediate: true }
@@ -51,5 +74,5 @@ export const useBadgesStore = defineStore('badges', () => {
 
   onScopeDispose(stop)
 
-  return { badges, refresh, start }
+  return { badges, markReviewActivitySeen, refresh, start }
 })

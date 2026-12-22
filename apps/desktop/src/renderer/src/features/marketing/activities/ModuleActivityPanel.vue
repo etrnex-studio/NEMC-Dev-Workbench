@@ -55,7 +55,13 @@ function done(): void {
   void badges.refresh()
 }
 
-onMounted(() => void list.load())
+onMounted(async () => {
+  await list.load()
+  if (!list.data.value) return
+  // 作品活动没有独立的清除接口：进入列表页后按网页端策略本地消红点并同步服务端状态
+  badges.markReviewActivitySeen()
+  void badges.refresh()
+})
 </script>
 
 <template>

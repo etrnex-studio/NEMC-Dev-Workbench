@@ -59,4 +59,36 @@ describe('badges.store', () => {
     await Promise.resolve()
     expect(store.badges.unreadMail).toBe(0)
   })
+
+  it('作品活动标记已看后本会话内抑制红点，服务端归零后再次出现或切换账号会恢复', async () => {
+    const { session, store } = await setup()
+    calls[0]?.(ok({ ...badges(0), reviewActivity: true }))
+    await vi.waitFor(() => expect(store.badges.reviewActivity).toBe(true))
+
+    store.markReviewActivitySeen()
+    expect(store.badges.reviewActivity).toBe(false)
+
+    // 服务端若仍返回 reviewActivity=true，同账号会话内不复读
+    const refresh1 = store.refresh()
+    calls[1]?.(ok({ ...badges(0), reviewActivity: true }))
+    await refresh1
+    expect(store.badges.reviewActivity).toBe(false)
+
+    // 服务端先归零后再有新活动时，重新亮起
+    const refresh2 = store.refresh()
+    calls[2]?.(ok({ ...badges(0), reviewActivity: false }))
+    await refresh2
+    const refresh3 = store.refresh()
+    calls[3]?.(ok({ ...badges(0), reviewActivity: true }))
+    await refresh3
+    expect(store.badges.reviewActivity).toBe(true)
+
+    // 再次抑制后切换账号，新账号红点不受影响
+    store.markReviewActivitySeen()
+    expect(store.badges.reviewActivity).toBe(false)
+    session.view = accountsView('b')
+    await nextTick()
+    calls[4]?.(ok({ ...badges(0), reviewActivity: true }))
+    await vi.waitFor(() => expect(store.badges.reviewActivity).toBe(true))
+  })
 })
