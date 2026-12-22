@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createApprovalRegistry } from '../../approval/approval'
 import { createNemcClient } from '../../client'
 import { routeDemoRequest, type DemoRoute } from '../../demo/demo-router'
+import { createDemoRedSpots } from '../../demo/red-spots.demo'
 import { getMcConstants, getUserInfo } from '../../endpoints/endpoints.gen'
 import { DEVELOPER_DEMO_CLASSES, DEVELOPER_DEMO_SETTINGS, developerDemo } from './developer.demo'
 
@@ -10,6 +11,7 @@ import { DEVELOPER_DEMO_CLASSES, DEVELOPER_DEMO_SETTINGS, developerDemo } from '
 function client() {
   const demo = developerDemo()
   const routes: DemoRoute[] = [
+    ...createDemoRedSpots().routes,
     ...demo.routes,
     {
       method: 'GET',

@@ -77,7 +77,7 @@ export interface RuleBreak {
 export interface CreditNotice {
   readonly unread: boolean
   /** 清除红点时回传的配置版本。 */
-  readonly version: number
+  readonly version: number | string
 }
 
 /** 运营配置 member_Config 与 client_common_switch 中协作成员页用到的部分。 */

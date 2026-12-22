@@ -1,4 +1,4 @@
-import { reject, type DemoRoute } from '../../demo/demo-router'
+import { pass, reject, type DemoRoute } from '../../demo/demo-router'
 import {
   getCategory,
   postFlashSaleApply,
@@ -45,7 +45,8 @@ export function flashSaleDemoRoutes(): DemoRoute[] {
       handle: ({ params }) => {
         const id = params['id'] ?? ''
         const item = ITEMS[id]
-        return item ? { item_id: id, ...item, channel: [] } : reject('item_not_found', '作品不存在')
+        // 非秒杀演示作品交由下游领域（例如整合包核心模组查询）继续匹配
+        return item ? { item_id: id, ...item, channel: [] } : pass()
       }
     },
     {

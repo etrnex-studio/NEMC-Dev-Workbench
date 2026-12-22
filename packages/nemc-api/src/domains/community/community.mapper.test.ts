@@ -180,12 +180,19 @@ describe('系统消息', () => {
     expect(readMailTime('')).toBeNull()
   })
 
-  it('红点规则', () => {
+  it('红点规则与开发者中心口径一致', () => {
     expect(toRedSpots({ CREDIT_POINT_CONFIG_VERSION: 3, CREDIT_POINT_PAGE_VIEW: 2 })).toEqual({
       creditPoint: true,
       reviewActivity: false,
       wishlistAnalysis: false
     })
+    expect(
+      toRedSpots({ CREDIT_POINT_CONFIG_VERSION: '3.0', CREDIT_POINT_PAGE_VIEW: 3 }).creditPoint
+    ).toBe(false)
+    expect(
+      toRedSpots({ CREDIT_POINT_CONFIG_VERSION: '1.0.2', CREDIT_POINT_PAGE_VIEW: '1.0.1' })
+        .creditPoint
+    ).toBe(true)
     expect(toRedSpots({ CREDIT_POINT_CONFIG_VERSION: 3 }).creditPoint).toBe(false)
     expect(
       toRedSpots({ unread_pe_review_activity_count: 2, WISHLIST_ANALYSIS_TAB: 1 })

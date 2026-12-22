@@ -19,6 +19,7 @@ import { couponsDemoRoutes } from '../domains/coupons/coupons.demo'
 import { filepickerDemoRoutes } from '../files/filepicker.demo'
 import type { FetchLike } from '../transport/transport'
 import { routeDemoRequest, type DemoRoute } from './demo-router'
+import { createDemoRedSpots } from './red-spots.demo'
 
 export { DEMO_PAY_CODE } from '../domains/batch-gift/batch-gift.demo'
 
@@ -33,6 +34,7 @@ export interface DemoPlatformOptions {
 
 /** 每次调用得到一份独立的内存状态；写操作只改变这份状态。 */
 export function createDemoPlatform(options: DemoPlatformOptions = {}): DemoPlatform {
+  const redSpots = createDemoRedSpots()
   const promotion = promotionDemo()
   const developer = developerDemo()
   const listing = listingDemo()
@@ -48,6 +50,7 @@ export function createDemoPlatform(options: DemoPlatformOptions = {}): DemoPlatf
       ...incentive.userInfo(),
       ...agreements.userInfo()
     })),
+    ...redSpots.routes,
     ...siteConfigDemoRoutes(),
     ...agreements.routes,
     ...filepickerDemoRoutes(),
@@ -60,7 +63,7 @@ export function createDemoPlatform(options: DemoPlatformOptions = {}): DemoPlatf
     ...promotion.routes,
     ...flashSaleDemoRoutes(),
     ...batchGiftDemoRoutes(),
-    ...activitiesDemoRoutes(),
+    ...activitiesDemoRoutes({ onReviewList: redSpots.clearReviewActivity }),
     // 收益列表的路径较具体，排在其他资源之前，避免被宽泛的路径先匹配
     ...incomeDemoRoutes(),
     ...analyticsDemoRoutes(),

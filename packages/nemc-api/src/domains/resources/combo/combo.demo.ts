@@ -106,13 +106,17 @@ function readRoutes(state: State): DemoRoute[] {
     {
       method: 'GET',
       path: getCategory.path('pe', ':id'),
-      handle: ({ params }) => ({
-        info: `<p>${readString(PE_ITEMS.find((i) => i['item_id'] === params['id'])?.['item_name'])}的详情介绍。</p>`,
-        channel: [
-          { channel_id: 1, channel_url: demoImage('#5b9bff') },
-          { channel_id: 7, channel_url: demoImage('#e3a93d') }
-        ]
-      })
+      handle: ({ params }) => {
+        const item = PE_ITEMS.find((i) => i['item_id'] === params['id'])
+        if (!item) return reject('item_not_found', '作品不存在')
+        return {
+          info: `<p>${readString(item['item_name'])}的详情介绍。</p>`,
+          channel: [
+            { channel_id: 1, channel_url: demoImage('#5b9bff') },
+            { channel_id: 7, channel_url: demoImage('#e3a93d') }
+          ]
+        }
+      }
     },
     {
       method: 'GET',

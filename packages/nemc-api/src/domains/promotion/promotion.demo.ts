@@ -1,4 +1,4 @@
-import { reject, type DemoRoute } from '../../demo/demo-router'
+import { pass, reject, type DemoRoute } from '../../demo/demo-router'
 import {
   getApplyContent,
   getAuctionHistoryData,
@@ -76,6 +76,7 @@ function configRoutes(): DemoRoute[] {
       method: 'GET',
       path: getApplyContent.path(':category'),
       handle: ({ params, query }) => {
+        if (query.get('scene') !== 'promotion_banner') return pass()
         const keyword = query.get('item_name') ?? ''
         const items = (CONTENT[params['category'] ?? ''] ?? []).filter(([, name]) =>
           name.includes(keyword)
