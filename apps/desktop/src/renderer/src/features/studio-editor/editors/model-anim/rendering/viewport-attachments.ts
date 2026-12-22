@@ -1,5 +1,11 @@
 /** 纯 Three.js 主视口骨骼挂件装配与增量变换同步：零 IPC/API 依赖，可供离屏渲染直接复用。 */
-import { DEG_TO_RAD, getFormatProfile, type SceneDocument } from '@workbench/mc-model-anim-engine'
+import {
+  DEG_TO_RAD,
+  getFormatProfile,
+  type BuiltinPropPreset,
+  type PrimitiveBoxPropSpec,
+  type SceneDocument
+} from '@workbench/mc-model-anim-engine'
 import * as THREE from 'three'
 import { buildSceneGraphController, type AssembledSceneGraph } from './nodes'
 import type { DisplaySlotId, Vec3Tuple, ViewportMode } from './types'
@@ -7,9 +13,11 @@ import type { DisplaySlotId, Vec3Tuple, ViewportMode } from './types'
 export interface AttachmentEntry {
   readonly id: string
   readonly name: string
-  readonly sourceKind: 'project' | 'external'
+  readonly sourceKind: 'project' | 'external' | 'builtin_preset' | 'primitive_box'
   readonly filePath: string
   readonly relativePath: string
+  readonly builtinPreset?: BuiltinPropPreset
+  readonly primitiveBox?: PrimitiveBoxPropSpec
   readonly targetBone: string
   readonly offset: Vec3Tuple
   readonly rotationDeg: Vec3Tuple

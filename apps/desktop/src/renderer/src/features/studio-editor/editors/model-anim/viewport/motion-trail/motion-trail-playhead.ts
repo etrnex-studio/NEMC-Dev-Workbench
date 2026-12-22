@@ -5,6 +5,7 @@ import type {
   Vec3
 } from '@workbench/mc-model-anim-engine'
 import * as THREE from 'three'
+import type { MotionTrailColorMode } from '../../../../../../../../shared/dto/studio-editor'
 import type { BoneTrailData } from './motion-trail-solve'
 
 const CLIP_REF_IDS = new WeakMap<object, number>()
@@ -41,8 +42,8 @@ export function serializeTrailStance(st: StanceBasePoseConfig | undefined): stri
   return `1:${st.squatDepth}:${st.armBend ?? 0}:${offsets}`
 }
 
-const TRAIL_COLOR_DEFAULT = 0x38bdf8
-const TRAIL_COLOR_ACTIVE = 0x6cc349
+export const TRAIL_COLOR_DEFAULT = 0x38bdf8
+export const TRAIL_COLOR_ACTIVE = 0x6cc349
 const DOT_COLOR = 0xe2e8f0
 const KF_SPHERE_COLOR = 0xf2c14e
 const KF_SPHERE_ACTIVE = 0x6cc349
@@ -52,6 +53,7 @@ export interface TrailOverlayMaterials {
   readonly lineDefault: THREE.LineBasicMaterial
   readonly lineActive: THREE.LineBasicMaterial
   readonly lineTangent: THREE.LineBasicMaterial
+  readonly tubeVertexColor: THREE.MeshBasicMaterial
   readonly dots: THREE.PointsMaterial
   readonly kfDefault: THREE.MeshBasicMaterial
   readonly kfActive: THREE.MeshBasicMaterial
@@ -62,27 +64,26 @@ export interface TrailOverlayMaterials {
   readonly sharedMats: Set<THREE.Material>
 }
 
+const mkLineMat = (color: number, opacity: number): THREE.LineBasicMaterial =>
+  new THREE.LineBasicMaterial({
+    color,
+    transparent: true,
+    opacity,
+    depthTest: true,
+    depthWrite: false
+  })
+
 export function createTrailOverlayMaterials(): TrailOverlayMaterials {
-  const lineDefault = new THREE.LineBasicMaterial({
-    color: TRAIL_COLOR_DEFAULT,
+  const lineDefault = mkLineMat(TRAIL_COLOR_DEFAULT, 0.88)
+  const lineActive = mkLineMat(TRAIL_COLOR_ACTIVE, 0.96)
+  const lineTangent = mkLineMat(TANGENT_HANDLE_COLOR, 0.72)
+  const tubeVertexColor = new THREE.MeshBasicMaterial({
+    vertexColors: true,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.92,
     depthTest: true,
-    depthWrite: false
-  })
-  const lineActive = new THREE.LineBasicMaterial({
-    color: TRAIL_COLOR_ACTIVE,
-    transparent: true,
-    opacity: 0.96,
-    depthTest: true,
-    depthWrite: false
-  })
-  const lineTangent = new THREE.LineBasicMaterial({
-    color: TANGENT_HANDLE_COLOR,
-    transparent: true,
-    opacity: 0.72,
-    depthTest: true,
-    depthWrite: false
+    depthWrite: false,
+    side: THREE.DoubleSide
   })
   const dots = new THREE.PointsMaterial({
     color: DOT_COLOR,
@@ -100,6 +101,7 @@ export function createTrailOverlayMaterials(): TrailOverlayMaterials {
     lineDefault,
     lineActive,
     lineTangent,
+    tubeVertexColor,
     dots,
     kfDefault,
     kfActive,
@@ -111,6 +113,7 @@ export function createTrailOverlayMaterials(): TrailOverlayMaterials {
       lineDefault,
       lineActive,
       lineTangent,
+      tubeVertexColor,
       dots,
       kfDefault,
       kfActive,
@@ -134,13 +137,14 @@ export function disposeTrailDynamicChild(
 export function serializeTrailOptions(opts: {
   readonly showDots?: boolean
   readonly showTangents?: boolean
+  readonly colorMode?: MotionTrailColorMode
   readonly startTime?: number
   readonly endTime?: number
   readonly sampleSteps?: number
   readonly clipLength: number
   readonly vars?: Readonly<Record<string, number>>
 }): string {
-  const flags = `${opts.showDots !== false ? 1 : 0}:${opts.showTangents !== false ? 1 : 0}`
+  const flags = `${opts.showDots !== false ? 1 : 0}:${opts.showTangents !== false ? 1 : 0}:${opts.colorMode ?? 'solid'}`
   const win = `${opts.startTime ?? 0}:${opts.endTime ?? opts.clipLength}:${opts.sampleSteps ?? 24}`
   const varsKey = opts.vars
     ? Object.entries(opts.vars)

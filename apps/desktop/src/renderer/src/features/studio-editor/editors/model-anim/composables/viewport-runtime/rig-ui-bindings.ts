@@ -223,6 +223,9 @@ function buildRigDrawerEvents(opts: RigBindingInputs, closeRigSetup: () => void)
       limit: Parameters<UseRigPhysicsReturn['setJointLimit']>[1]
     ) => rp?.setJointLimit(boneName, limit),
     resetJointLimit: (boneName: string) => rp?.resetJointLimit(boneName),
+    'update:boneLocked': (boneName: string, locked: boolean) => rp?.setBoneLocked(boneName, locked),
+    'update:flexSplitWeights': (chainId: string, weights: readonly [number, number]) =>
+      rp?.setFlexSplitWeights(chainId, weights),
     'update:fbikMode': (enabled: boolean) => rp?.setFbikMode(enabled),
     'update:torsoFollow': (enabled: boolean) => rp?.setTorsoFollow(enabled),
     'update:torsoFollowStiffness': (stiffness: number) => rp?.setTorsoFollowStiffness(stiffness),

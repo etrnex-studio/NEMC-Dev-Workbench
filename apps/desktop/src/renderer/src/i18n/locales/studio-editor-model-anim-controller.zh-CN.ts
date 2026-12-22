@@ -108,7 +108,16 @@ export default {
     remove: '移除挂件',
     empty: '尚未挂载附着模型，可挂接武器或道具实时跟随骨骼动作',
     boneMissingHint: '当前模型未找到骨骼 {bone}，已自动回退锚点',
-    readonlyExternalBadge: '外部只读'
+    readonlyExternalBadge: '外部只读',
+    builtinPresetBtn: '内置武器预设',
+    addPrimitiveBoxBtn: '简易参考盒',
+    builtinPresetBadge: '内置预设',
+    primitiveBoxBadge: '参考盒',
+    presetSword: '铁剑 (mc_sword)',
+    presetChokuto: '直刀 (mc_chokuto)',
+    presetAxe: '战斧 (mc_axe)',
+    presetSpear: '长枪 (mc_spear)',
+    presetShield: '盾牌 (mc_shield)'
   },
   mountedAnim: {
     targetLabel: '动作目标',

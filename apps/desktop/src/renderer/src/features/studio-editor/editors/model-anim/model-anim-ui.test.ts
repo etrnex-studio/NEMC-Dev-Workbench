@@ -2251,4 +2251,89 @@ describe('rig UI components, design-system guard & extreme bone names', () => {
       expect(onResetSec).toHaveBeenLastCalledWith(expectedScope)
     }
   })
+
+  it('verifies rig lock-bone, 3-seg flex split slider, weapon preset attachments, heatmap overlay, and drag-commit guards', async () => {
+    const { collectTouchedRotationBones } = await import('./composables/ik/ik-fbik-drag-commit')
+    const baseDoc = engineRuntime.buildProceduralPlayerRigDocument('steve')
+    const flexMeta = {
+      ...engineRuntime.inferRigPhysicsMeta(baseDoc, getFormatProfile('bedrock_entity')),
+      lockedBones: ['head', 'leftArm'] as const,
+      ikChains: [
+        {
+          id: 'right_arm',
+          name: 'Right Arm',
+          bones: ['rightArm', 'rightForearm'],
+          effector: 'rightHand',
+          flexSplitBone: 'rightElbow',
+          flexSplitWeights: [0.45, 0.55] as const
+        }
+      ]
+    }
+    const touched = collectTouchedRotationBones({
+      doc: baseDoc,
+      rigMeta: flexMeta,
+      chain: flexMeta.ikChains[0]!,
+      pinnedChainIds: new Set<string>(),
+      headLookAt: true
+    })
+    expect(touched.has('rightElbow')).toBe(true)
+    expect(touched.has('head')).toBe(false)
+    expect(touched.has('leftArm')).toBe(false)
+
+    // RigIkSection: flexSplit slider + closable lockedBones NTag
+    const { captured: ikCtrls, stubs: ikStubs } = createInteractiveNaiveStubs()
+    const ikComp = await compileRigSfc(rigIkSectionSource, 'RigIkSection.vue', {
+      'naive-ui': ikStubs
+    })
+    const onFlex = vi.fn()
+    const onLock = vi.fn()
+    const ikHtml = await renderToString(
+      createSSRApp(ikComp, {
+        doc: baseDoc,
+        rigMeta: flexMeta,
+        hasActiveClip: true,
+        fbikMode: true,
+        torsoFollow: false,
+        torsoFollowStiffness: 0.5,
+        headLookAt: false,
+        pinnedChainIds: new Set<string>(),
+        'onUpdate:flexSplitWeights': onFlex,
+        'onUpdate:boneLocked': onLock
+      })
+    )
+    expect(ikHtml).toContain('studioEditor.modelAnim.tools.rigFlexSplitTag')
+    expect(ikHtml).toContain('studioEditor.modelAnim.tools.rigLockedBonesTitle')
+    const flexSlider = ikCtrls.filter((c) => c.kind === 'NSlider').at(-1)
+    ;(flexSlider?.props['onUpdate:value'] as (v: number) => void)(0.35)
+    expect(onFlex).toHaveBeenCalledWith('right_arm', [0.35, 0.65])
+    const lockedTag = ikCtrls.find((c) => c.kind === 'NTag' && c.props.closable !== undefined)
+    ;(lockedTag?.props.onClose as (() => void) | undefined)?.()
+    expect(onLock).toHaveBeenCalledWith('head', false)
+
+    // RigAttachmentsSection: builtin weapon presets (shield -> leftItem, sword -> rightItem) + primitive box
+    expect(rigAttachmentsSectionSource).toContain('NDropdown')
+    expect(rigAttachmentsSectionSource).toContain('builtinPresetBtn')
+    expect(rigAttachmentsSectionSource).toContain('addPrimitiveBoxBtn')
+    expect(rigAttachmentsSectionSource).not.toMatch(/#[0-9a-fA-F]{3,8}|rgb\(|rgba\(/u)
+    expect(modelAnimOverlayPopoverSource).toContain('motionTrailSpeedHeatmap')
+    expect(modelAnimOverlayPopoverSource).toContain('var(--nw-gold)')
+    expect(modelAnimOverlayPopoverSource).toContain('speed_heatmap')
+
+    // i18n mirror checks for attachments & saveConfirm + zero full-width Chinese parens in values
+    expect(Object.keys(controllerZhCN.attachments).sort()).toEqual(
+      Object.keys(controllerEnUS.attachments).sort()
+    )
+    expect(Object.keys(modelAnimZhCN.saveConfirm).sort()).toEqual(
+      Object.keys(modelAnimEnUS.saveConfirm).sort()
+    )
+    for (const rec of [
+      modelAnimToolsZhCN.tools,
+      controllerZhCN.attachments,
+      modelAnimZhCN.saveConfirm
+    ]) {
+      for (const v of Object.values(rec)) {
+        if (typeof v === 'string') expect(v).not.toMatch(/[（）]/)
+      }
+    }
+  })
 })

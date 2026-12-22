@@ -1,6 +1,8 @@
 /** 物理模拟纯运算辅助：次级弹簧链识别、刚体与空间切换烘焙、抛物线弧顶求解及视口拾取平面。 */
 import {
+  bakeIkFollowToClip,
   bakeSecondaryChainToClip,
+  collectSpringChainBoneNames,
   DEFAULT_PX_PER_METER,
   solveParabolicArcFromApex,
   solveParabolicArcFromTarget,
@@ -82,18 +84,37 @@ export const buildWorldCfg = (c: PhysicsSimConfig): PhysicsWorldConfig => ({
   substeps: 2
 })
 
-export const chainWithCfg = (
+export function chainWithCfg(
   ch: RigSecondarySpringChain,
-  c: PhysicsSimConfig
-): RigSecondarySpringChain => ({
-  ...ch,
-  stiffness: c.stiffness,
-  damping: c.damping,
-  gravityScale: c.gravityScale,
-  windVec: c.windVec,
-  dragFactor: ch.dragFactor,
-  maxAngleDeg: c.maxAngleDeg
-})
+  c: PhysicsSimConfig,
+  doc?: SceneDocument | null
+): RigSecondarySpringChain {
+  const rootNode = doc
+    ? Object.values(doc.nodes).find(
+        (n): n is BoneGroupNode =>
+          n.kind === 'group' && n.name.toLowerCase() === ch.rootBoneName.toLowerCase()
+      )
+    : undefined
+  const boneNames = rootNode
+    ? collectSpringChainBoneNames(doc as SceneDocument, rootNode, {
+        maxDepth: c.springMaxDepth,
+        excludeBones: ch.excludeBones
+      })
+    : ch.boneNames.slice(0, Math.max(1, c.springMaxDepth))
+  return {
+    ...ch,
+    boneNames: boneNames.length > 0 ? boneNames : ch.boneNames,
+    stiffness: c.stiffness,
+    damping: c.damping,
+    mass: c.springMass,
+    gravityScale: c.gravityScale,
+    windVec: c.windVec,
+    dragFactor: c.springDragFactor,
+    maxAngleDeg: c.maxAngleDeg,
+    maxDepth: c.springMaxDepth,
+    additive: c.springAdditive
+  }
+}
 
 export function buildBodyAndArc(ctx: {
   readonly doc: SceneDocument | null
@@ -184,14 +205,41 @@ export function executeSpringBake(ctx: {
   readonly clip: AnimationClip
   readonly chain: RigSecondarySpringChain
   readonly cfg: PhysicsSimConfig
+  readonly stanceBasePose?: StanceBasePoseConfig | null
 }): AnimationClip {
   return bakeSecondaryChainToClip({
     doc: ctx.doc,
     clip: ctx.clip,
-    chain: chainWithCfg(ctx.chain, ctx.cfg),
+    chain: chainWithCfg(ctx.chain, ctx.cfg, ctx.doc),
     fps: 60,
     gravityPxS2: ctx.cfg.gravityY,
+    stanceBasePose: ctx.stanceBasePose ?? undefined,
+    ignoreChainRotationTracks: !ctx.cfg.springAdditive,
     rotToleranceDeg: ctx.cfg.springToleranceDeg
+  })
+}
+
+export function executeIkFollowBake(ctx: {
+  readonly doc: SceneDocument
+  readonly clip: AnimationClip
+  readonly cfg: PhysicsSimConfig
+  readonly rigMeta?: RigPhysicsMeta | null
+  readonly stanceBasePose?: StanceBasePoseConfig | null
+  readonly fps: number
+}): AnimationClip {
+  return bakeIkFollowToClip({
+    doc: ctx.doc,
+    clip: ctx.clip,
+    ...(ctx.rigMeta ? { rigMeta: ctx.rigMeta } : {}),
+    ...(ctx.stanceBasePose ? { stanceBasePose: ctx.stanceBasePose } : {}),
+    chain: ctx.cfg.ikFollowChain,
+    referenceBone: ctx.cfg.ikFollowRefBone,
+    localOffset: ctx.cfg.ikFollowLocalOffset,
+    startTimeSec: ctx.cfg.ikFollowStart,
+    endTimeSec: ctx.cfg.ikFollowEnd,
+    sampleFps: Math.max(12, Math.min(60, Math.round(ctx.fps || 30))),
+    rotToleranceDeg: ctx.cfg.rotToleranceDeg,
+    lockTorso: ctx.cfg.ikFollowLockTorso
   })
 }
 

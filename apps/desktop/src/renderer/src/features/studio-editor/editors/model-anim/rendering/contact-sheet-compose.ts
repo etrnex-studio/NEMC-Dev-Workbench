@@ -1,7 +1,18 @@
-/** Contact Sheet 离屏场景搭建、单元格像素合成与时间戳角标标注辅助。 */
+/** Contact Sheet 与动图预览共用离屏场景、姿态求值、相机定位、像素合成与 WebP 编码辅助。 */
+import {
+  composePoseWithStance,
+  evaluateClipPose,
+  type AnimationClip,
+  type EvaluatedBonePose,
+  type ModelFormatProfile,
+  type SceneDocument,
+  type StanceBasePoseConfig
+} from '@workbench/mc-model-anim-engine'
 import * as THREE from 'three'
 import type { ContactSheetViewAngle } from '../../../../../../../shared/dto/studio-editor'
+import type { createDraftGhostOverlay } from '../viewport/draft-ghost-overlay'
 import { buildMcReferenceGrids } from '../viewport/mc-grids'
+import { resetAndApplyGroupPose, type AssembledSceneGraph } from './nodes'
 
 export const CONTACT_SHEET_VIEW_CFG: Readonly<
   Record<
@@ -22,6 +33,91 @@ export function uint8ToBase64(bytes: Uint8Array): string {
     chunks.push(String.fromCharCode(...slice))
   }
   return btoa(chunks.join(''))
+}
+
+export function applyPoseToGraph(
+  graph: AssembledSceneGraph,
+  poses: ReadonlyMap<string, EvaluatedBonePose>,
+  quatScratch: THREE.Quaternion
+): void {
+  const lower = new Map<string, EvaluatedBonePose>()
+  for (const [k, v] of poses.entries()) lower.set(k.toLowerCase(), v)
+  for (const obj of graph.nodeObjects.values()) {
+    if (obj instanceof THREE.Group && obj.userData?.nodeKind === 'group') {
+      resetAndApplyGroupPose(
+        obj,
+        poses.get(obj.name) ?? lower.get(obj.name.toLowerCase()),
+        quatScratch
+      )
+    }
+  }
+  graph.dqsController?.syncPoses()
+}
+
+export function evaluateOffscreenPoseMap(opts: {
+  readonly doc: SceneDocument
+  readonly profile: ModelFormatProfile
+  readonly clip: AnimationClip | null
+  readonly timeSec: number
+  readonly vars?: Readonly<Record<string, number>>
+  readonly stanceBasePose?: StanceBasePoseConfig
+}): Map<string, EvaluatedBonePose> {
+  const poses = opts.clip
+    ? evaluateClipPose(opts.clip, opts.timeSec, {
+        variables: opts.vars,
+        doc: opts.doc,
+        profile: opts.profile
+      })
+    : new Map<string, EvaluatedBonePose>()
+  if (opts.stanceBasePose?.enabled) {
+    composePoseWithStance(poses, opts.stanceBasePose, {
+      doc: opts.doc,
+      eulerOrder: opts.profile.eulerOrder
+    })
+  }
+  return poses
+}
+
+export function positionCameraForView(
+  camera: THREE.PerspectiveCamera,
+  box: THREE.Box3,
+  opts: { readonly view: ContactSheetViewAngle; readonly aspect: number }
+): void {
+  const center = new THREE.Vector3()
+  const size = new THREE.Vector3()
+  box.getCenter(center)
+  box.getSize(size)
+  const maxDim = Math.max(8, size.x / Math.max(0.5, opts.aspect), size.y, size.z)
+  const halfFov = (camera.fov * Math.PI) / 360
+  const dist = (maxDim * 0.92) / Math.tan(halfFov)
+  const { theta, phi } = CONTACT_SHEET_VIEW_CFG[opts.view]
+  const sinPhi = Math.sin(phi)
+  camera.aspect = opts.aspect
+  camera.position.set(
+    center.x + dist * sinPhi * Math.sin(theta),
+    center.y + dist * Math.cos(phi),
+    center.z + dist * sinPhi * Math.cos(theta)
+  )
+  camera.lookAt(center)
+  camera.updateProjectionMatrix()
+}
+
+export function computeFrameBounds(ctx: {
+  readonly graph: AssembledSceneGraph
+  readonly draftGhost: ReturnType<typeof createDraftGhostOverlay> | null
+  readonly rawBox: THREE.Box3
+  readonly ghostBox: THREE.Box3
+}): THREE.Box3 {
+  const { graph, draftGhost, rawBox, ghostBox } = ctx
+  graph.root.updateMatrixWorld(true)
+  rawBox.setFromObject(graph.root)
+  if (draftGhost?.root.visible) {
+    draftGhost.root.updateMatrixWorld(true)
+    ghostBox.setFromObject(draftGhost.root)
+    if (!ghostBox.isEmpty()) rawBox.union(ghostBox)
+  }
+  if (!rawBox.isEmpty()) return rawBox
+  return new THREE.Box3(new THREE.Vector3(-8, 0, -8), new THREE.Vector3(8, 32, 8))
 }
 
 export function createIsolatedContactScene(
@@ -92,6 +188,18 @@ export function compositeCellIntoSheet(ctx: {
   }
 }
 
+export function compositeOverBackdrop(rgba: Uint8Array): Uint8Array {
+  const out = new Uint8Array(rgba.byteLength)
+  for (let i = 0; i < rgba.byteLength; i += 4) {
+    const a = (rgba[i + 3] ?? 0) / 255
+    out[i] = blendCh(rgba[i], 27, a)
+    out[i + 1] = blendCh(rgba[i + 1], 29, a)
+    out[i + 2] = blendCh(rgba[i + 2], 33, a)
+    out[i + 3] = 255
+  }
+  return out
+}
+
 export function annotateSheetLabels(
   sheet: Uint8Array,
   dims: { readonly width: number; readonly height: number },
@@ -128,4 +236,63 @@ export function fillSheetBackdrop(sheet: Uint8Array): void {
     sheet[i + 2] = 33
     sheet[i + 3] = 255
   }
+}
+
+function isWebpBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.byteLength >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  )
+}
+
+async function tryEncodeWebpOffscreen(
+  rgba: Uint8Array,
+  dims: { readonly width: number; readonly height: number; readonly quality: number }
+): Promise<Uint8Array | null> {
+  if (typeof OffscreenCanvas === 'undefined' || typeof ImageData === 'undefined') return null
+  try {
+    const oc = new OffscreenCanvas(dims.width, dims.height)
+    const ctx2d = oc.getContext('2d')
+    if (!ctx2d || typeof oc.convertToBlob !== 'function') return null
+    const img = new ImageData(dims.width, dims.height)
+    img.data.set(rgba)
+    ctx2d.putImageData(img, 0, 0)
+    const blob = await oc.convertToBlob({ type: 'image/webp', quality: dims.quality })
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    return isWebpBytes(bytes) ? bytes : null
+  } catch {
+    return null
+  }
+}
+
+/** 使用浏览器原生 Canvas/OffscreenCanvas 将 RGBA 编码为静态 WebP；无 DOM 或不支持时返回 null 以便回退 PNG。 */
+export async function encodeRgbaToWebpBytes(
+  rgba: Uint8Array,
+  dims: { readonly width: number; readonly height: number; readonly quality?: number }
+): Promise<Uint8Array | null> {
+  const quality = dims.quality ?? 0.9
+  const offscreen = await tryEncodeWebpOffscreen(rgba, { ...dims, quality })
+  if (offscreen) return offscreen
+  if (typeof document === 'undefined' || typeof ImageData === 'undefined') return null
+  const canvas = document.createElement('canvas')
+  canvas.width = dims.width
+  canvas.height = dims.height
+  const ctx2d = canvas.getContext('2d')
+  if (!ctx2d || typeof canvas.toBlob !== 'function') return null
+  const img = new ImageData(dims.width, dims.height)
+  img.data.set(rgba)
+  ctx2d.putImageData(img, 0, 0)
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), 'image/webp', quality)
+  )
+  if (!blob) return null
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  return isWebpBytes(bytes) ? bytes : null
 }

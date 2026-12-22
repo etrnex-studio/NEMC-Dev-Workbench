@@ -1,5 +1,10 @@
 /** 预览载体智能匹配排序与本地偏好持久化（LRU）。 */
-import type { AnimationClip } from '@workbench/mc-model-anim-engine'
+import {
+  BUILTIN_PROP_PRESETS,
+  type AnimationClip,
+  type BuiltinPropPreset,
+  type PrimitiveBoxPropSpec
+} from '@workbench/mc-model-anim-engine'
 import type { PreviewRigCandidateSummary } from '../../../../../../../../shared/dto/studio-editor'
 import type { Vec3Tuple } from '../../rendering/types'
 import {
@@ -24,7 +29,10 @@ type PersistedRigPref =
   | { readonly kind: 'builtin'; readonly variant: 'steve' | 'alex' }
 
 export interface PersistedRigAttachment {
-  readonly relativePath: string
+  readonly sourceKind?: 'project' | 'builtin_preset' | 'primitive_box'
+  readonly relativePath?: string
+  readonly builtinPreset?: BuiltinPropPreset
+  readonly primitiveBox?: PrimitiveBoxPropSpec
   readonly targetBone: string
   readonly offset: Vec3Tuple
   readonly rotationDeg: Vec3Tuple
@@ -103,16 +111,32 @@ function sanitizeRigPref(rig: PersistedRigPref | undefined): PersistedRigPref | 
     : undefined
 }
 
+function isValidPrimitiveBoxSpec(spec: PrimitiveBoxPropSpec | undefined): boolean {
+  const size = spec?.size
+  return Boolean(
+    size && size.length === 3 && size.every((n) => Number.isFinite(n) && n > 0 && n <= 256)
+  )
+}
+
+function sanitizeSingleAttachmentPref(item: PersistedRigAttachment): PersistedRigAttachment | null {
+  if (!item.targetBone?.trim()) return null
+  if (item.sourceKind === 'builtin_preset') {
+    return item.builtinPreset && BUILTIN_PROP_PRESETS.includes(item.builtinPreset) ? item : null
+  }
+  if (item.sourceKind === 'primitive_box') {
+    return isValidPrimitiveBoxSpec(item.primitiveBox) ? item : null
+  }
+  const rel = (item.relativePath ?? '').trim()
+  return rel.length > 0 ? { ...item, relativePath: normalizePrefRelativePath(rel) } : null
+}
+
 function sanitizeAttachmentsPref(
   list: readonly PersistedRigAttachment[] | undefined
 ): readonly PersistedRigAttachment[] | undefined {
   if (!list) return undefined
   return list
-    .filter((item) => item.relativePath.trim().length > 0 && item.targetBone.trim().length > 0)
-    .map((item) => ({
-      ...item,
-      relativePath: normalizePrefRelativePath(item.relativePath)
-    }))
+    .map(sanitizeSingleAttachmentPref)
+    .filter((x): x is PersistedRigAttachment => x !== null)
 }
 
 function trimPrefsLru(

@@ -71,6 +71,7 @@ const apiMocks = vi.hoisted(() => ({
   animDraftApply: vi.fn(async () => ({ kind: 'ok' as const, value: { applied: true } })),
   animDraftDiscard: vi.fn(async () => ({ kind: 'ok' as const, value: { discarded: true } })),
   testingOverview: vi.fn(async () => ({ kind: 'ok' as const, value: { saves: [] } })),
+  animValidate: vi.fn(),
   animValidateSave: vi.fn(),
   syncMountedAnim: vi.fn(async () => ({ kind: 'ok' as const, value: { synced: true } })),
   modelLoad: vi.fn(),
@@ -121,6 +122,7 @@ vi.mock('../../studio-editor-api', () => ({
     animDraftDiscard: apiMocks.animDraftDiscard,
     testingOverview: apiMocks.testingOverview,
     testingReload: vi.fn(async () => ({ kind: 'ok' as const, value: { reloaded: true } })),
+    animValidate: apiMocks.animValidate,
     animValidateSave: apiMocks.animValidateSave,
     syncMountedAnim: apiMocks.syncMountedAnim,
     syncAnimMeta: apiMocks.syncAnimMeta,
@@ -628,9 +630,40 @@ describe('ModelAnim 草稿/确认弹窗/差异弹窗 Vue SFC 规范、极端文�
           severity: 'warning',
           code: 'anim_missing_rig_bones',
           message: 'missing bone cape',
-          clipName: LONG_CLIP
+          clipName: LONG_CLIP,
+          boneName: 'cape_missing_very_long_bone_01',
+          suggestedRigBone: 'cape'
         }
       ],
+      missingBonesByClip: {
+        [LONG_CLIP]: [
+          {
+            boneName: 'cape_missing_very_long_bone_01',
+            kind: 'case_mismatch',
+            suggestedRigBone: 'cape'
+          }
+        ]
+      },
+      bedrockBakeEstimate: {
+        hasBezier: true,
+        hasIsolatedCatmullrom: false,
+        originalKeyframes: 8,
+        bakedKeyframes: 24,
+        addedKeyframes: 16,
+        byClip: []
+      },
+      pendingDraftDiff: {
+        affectedClips: [LONG_CLIP],
+        affectedBones: ['rightArm'],
+        keyframeDelta: 12,
+        hasSidecarChanges: false
+      },
+      unsavedDiskDiff: {
+        affectedClips: [LONG_CLIP],
+        affectedBones: ['rightArm', 'leftArm'],
+        keyframeDelta: 4,
+        hasSidecarChanges: true
+      },
       mcdkReloadTriggered: false
     }
 
@@ -660,6 +693,9 @@ describe('ModelAnim 草稿/确认弹窗/差异弹窗 Vue SFC 规范、极端文�
       )
       expect(saveHtml).toContain(LONG_PATH)
       expect(saveHtml).toContain('.mcwb/anim/0123456789abcdef.rig.json')
+      expect(saveHtml).toContain('cape_missing_very_long_bone_01')
+      expect(saveHtml).toContain('+16')
+      expect(saveHtml).toContain('+12')
       expect(saveHtml).not.toContain('undefined')
 
       const diffComp = await compileTestSfc(diffModalRaw, 'AgentCanvasDiffModal.vue', {
@@ -1200,12 +1236,17 @@ describe('ModelAnim 草稿/确认弹窗/差异弹窗 Vue SFC 规范、极端文�
     }
 
     // 1. 预校验 RPC 失败 -> 错误提示且绝不回落到 onDirectSave
-    apiMocks.animValidateSave.mockResolvedValueOnce({
+    apiMocks.animValidate.mockResolvedValueOnce({
       kind: 'err',
       code: 'ipc_error',
       message: '校验通道失败'
     })
     await exposed!.openValidatedSave()
+    expect(apiMocks.animValidate).toHaveBeenCalledWith({
+      tabId: 'tab_ma',
+      target: 'auto',
+      targetPlatform: 'bedrock'
+    })
     expect(msgSpy.error).toHaveBeenCalledWith('校验通道失败')
     expect(directSave).not.toHaveBeenCalled()
 
@@ -1220,7 +1261,7 @@ describe('ModelAnim 草稿/确认弹窗/差异弹窗 Vue SFC 规范、极端文�
       issues: [],
       mcdkReloadTriggered: false
     }
-    apiMocks.animValidateSave.mockResolvedValueOnce({ kind: 'ok', value: dryValidation })
+    apiMocks.animValidate.mockResolvedValueOnce({ kind: 'ok', value: dryValidation })
     await exposed!.openValidatedSave()
     expect(findConfirmProps()?.show).toBe(true)
 

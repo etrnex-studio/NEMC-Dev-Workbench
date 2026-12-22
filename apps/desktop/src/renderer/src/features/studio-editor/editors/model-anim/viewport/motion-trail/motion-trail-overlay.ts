@@ -8,6 +8,7 @@ import type {
   Vec3
 } from '@workbench/mc-model-anim-engine'
 import * as THREE from 'three'
+import type { MotionTrailColorMode } from '../../../../../../../../shared/dto/studio-editor'
 import {
   createTrailOverlayMaterials,
   disposeTrailDynamicChild,
@@ -15,6 +16,8 @@ import {
   serializeTrailLayerList,
   serializeTrailOptions,
   serializeTrailStance,
+  TRAIL_COLOR_ACTIVE,
+  TRAIL_COLOR_DEFAULT,
   updateTrailPlayheadMarkers,
   type TrailOverlayMaterials
 } from './motion-trail-playhead'
@@ -24,11 +27,13 @@ import {
   type BoneTrailData,
   type TrailKeyframePoint
 } from './motion-trail-solve'
+import { buildMotionTrailTubeGeometry } from './motion-trail-tube'
 
 export interface MotionTrailOverlayConfig {
   readonly enabled: boolean
   readonly showDots?: boolean
   readonly showTangents?: boolean
+  readonly colorMode?: MotionTrailColorMode
   readonly trackedNodeIds?: readonly string[]
   readonly startTime?: number
   readonly endTime?: number
@@ -181,6 +186,7 @@ function buildTrailGroup(ctx: {
   readonly isActiveBone: boolean
   readonly showDots: boolean
   readonly showTangents: boolean
+  readonly colorMode: MotionTrailColorMode
   readonly activeHandleKey: string | null
   readonly mats: TrailOverlayMaterials
   readonly interactive: THREE.Mesh[]
@@ -188,15 +194,17 @@ function buildTrailGroup(ctx: {
   const grp = new THREE.Group()
   grp.name = `motion_trail_${ctx.trail.boneName}`
   if (ctx.trail.samples.length >= 2) {
-    const pts = ctx.trail.samples.map((s) => new THREE.Vector3(...s.worldPos))
-    const lineGeo = new THREE.BufferGeometry().setFromPoints(pts)
-    const line = new THREE.Line(
-      lineGeo,
-      ctx.isActiveBone ? ctx.mats.lineActive : ctx.mats.lineDefault
-    )
-    line.renderOrder = 10
-    grp.add(line)
+    const built = buildMotionTrailTubeGeometry({
+      target: ctx.trail.boneName,
+      samples: ctx.trail.samples,
+      colorMode: ctx.colorMode,
+      solidColor: ctx.isActiveBone ? TRAIL_COLOR_ACTIVE : TRAIL_COLOR_DEFAULT
+    })
+    const tubeMesh = new THREE.Mesh(built.geometry, ctx.mats.tubeVertexColor)
+    tubeMesh.renderOrder = 10
+    grp.add(tubeMesh)
     if (ctx.showDots) {
+      const pts = ctx.trail.samples.map((s) => new THREE.Vector3(...s.worldPos))
       const dotsGeo = new THREE.BufferGeometry().setFromPoints(pts)
       const points = new THREE.Points(dotsGeo, ctx.mats.dots)
       points.renderOrder = 11
@@ -250,6 +258,7 @@ function rebuildTrailChildren(ctx: {
       isActiveBone: trail.nodeId === primaryId,
       showDots: input.config.showDots !== false,
       showTangents: input.config.showTangents !== false,
+      colorMode: input.config.colorMode ?? 'solid',
       activeHandleKey: input.activeHandleKey ?? null,
       mats,
       interactive

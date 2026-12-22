@@ -104,23 +104,31 @@ export default {
   },
   studio_anim_render_sheet: {
     title: '渲染多视角接触表',
-    desc: '按时间点与机位渲染 3D 预览接触表 PNG 与关键帧摘要'
+    desc: '按时间点与机位渲染 3D 预览接触表 (PNG/WebP)、3D 速度热力轨迹与运动学摘要'
+  },
+  studio_anim_render_preview_clip: {
+    title: '渲染动作预览动图',
+    desc: '离屏渲染慢放或原速循环预览动图 (GIF/APNG) 并支持 3D 速度热力轨迹'
   },
   studio_anim_pose_ik: {
     title: 'IK 摆姿与姿态调整',
-    desc: '执行全身或局部 IK 解算、镜像姿态、足部接地与站姿归零并写入草稿'
+    desc: '执行 3 段柔弯与全身/局部 IK 解算、锁定骨拦截、镜像、足部接地与复位并写入草稿'
+  },
+  studio_anim_pose_ik_batch: {
+    title: '批量末端轨迹 IK 重求解',
+    desc: '按时间升序一次原子重求解多帧 FBIK 姿态，自动欧拉解缠并支持可选抽稀'
   },
   studio_anim_simulate_physics: {
-    title: '程序化物理模拟',
-    desc: '在当前时间轴上模拟自由落体/抛体或弹簧骨骼动力学并生成关键帧草稿'
+    title: '程序化物理与随动烘焙',
+    desc: '在时间轴模拟抛体碰撞、次级弹簧或双持 IK 随动附着并自动抽稀写入草稿'
   },
   studio_anim_edit_timeline: {
     title: '原子批量编辑时间轴',
     desc: '在单次原子事务中批量增删改关键帧、循环设置、时间裁剪或缩放'
   },
   studio_anim_rig_config: {
-    title: '配置骨架 Sidecar 与姿态库',
-    desc: '读写关节限位、IK 链、物理骨骼组、地面偏移、骨骼别名与姿态预设库'
+    title: '配置骨架 Sidecar 与挂件',
+    desc: '维护锁定骨、柔弯/脊柱权重、DQS 弯折、内置武器预设/参考盒挂件与姿态预设库'
   },
   studio_anim_draft_ops: {
     title: '管理动画实时草稿',
@@ -129,6 +137,10 @@ export default {
   studio_anim_checkpoint: {
     title: '管理动画检查点与撤销重做',
     desc: '创建或恢复包含挂载动画与骨架 Sidecar 的检查点，或执行撤销/重做'
+  },
+  studio_anim_validate: {
+    title: '只读校验动作兼容性',
+    desc: '免弹窗只读校验缺失骨骼、Bedrock 烘焙帧数估算与草稿/磁盘差异'
   },
   studio_anim_validate_save: {
     title: '校验并保存动画到磁盘',

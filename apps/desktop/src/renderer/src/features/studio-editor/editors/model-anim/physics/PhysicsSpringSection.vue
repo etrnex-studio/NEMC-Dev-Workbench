@@ -44,10 +44,17 @@ function patchWind(axis: 0 | 1 | 2, val: number | null): void {
 const SPRING_SLIDERS = [
   { key: 'stiffness' as const, label: 'springStiffness', min: 0.05, max: 1, step: 0.05 },
   { key: 'damping' as const, label: 'springDamping', min: 0.05, max: 1, step: 0.05 },
+  { key: 'springMass' as const, label: 'springMass', min: 0.1, max: 5, step: 0.1 },
+  { key: 'springDragFactor' as const, label: 'springDragFactor', min: 0, max: 1, step: 0.05 },
   { key: 'gravityScale' as const, label: 'springGravityScale', min: -2, max: 3, step: 0.1 },
   { key: 'maxAngleDeg' as const, label: 'springMaxAngle', min: 5, max: 120, step: 5 },
   { key: 'springToleranceDeg' as const, label: 'springTolerance', min: 0.1, max: 5, step: 0.1 }
 ] as const
+
+function updateMaxDepth(val: number | null): void {
+  const n = val === null || !Number.isFinite(val) ? 1 : Math.round(val)
+  emit('update:config', { springMaxDepth: Math.max(1, Math.min(12, n)) })
+}
 </script>
 
 <template>
@@ -78,6 +85,27 @@ const SPRING_SLIDERS = [
           :consistent-menu-width="false"
           :render-label="renderRigMarqueeLabel"
           @update:value="(v) => emit('update:config', { selectedChainId: v ? String(v) : '' })"
+        />
+      </div>
+      <label class="phys-row">
+        <span class="phys-lbl" :title="tp('springAdditive')">{{ tp('springAdditive') }}</span>
+        <NSwitch
+          size="small"
+          :disabled="disabled"
+          :value="config.springAdditive"
+          @update:value="(v) => emit('update:config', { springAdditive: v })"
+        />
+      </label>
+      <div class="phys-field">
+        <span class="phys-lbl" :title="tp('springMaxDepth')">{{ tp('springMaxDepth') }}</span>
+        <NInputNumber
+          size="small"
+          :min="1"
+          :max="12"
+          :step="1"
+          :disabled="disabled"
+          :value="config.springMaxDepth"
+          @update:value="updateMaxDepth"
         />
       </div>
       <div v-for="sl in SPRING_SLIDERS" :key="sl.key" class="phys-slider">

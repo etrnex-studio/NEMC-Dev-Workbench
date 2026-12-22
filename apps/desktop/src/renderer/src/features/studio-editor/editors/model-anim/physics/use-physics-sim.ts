@@ -8,6 +8,7 @@ import {
   beginPhysicsAimDrag,
   buildPhysicsGhostInput,
   detectSecondarySpringChains,
+  executeIkFollowBake,
   executeRigidBodyBake,
   executeSpringBake,
   solveApexHeightFromWorldY
@@ -16,12 +17,12 @@ import {
   applyBoneChangeConfig,
   bindSimWatches,
   boneSpaceKey,
+  classifyDirtyDomains,
   createSimRuntime,
   hydrateChainPatch,
   replaceClip,
   schedulePhysicsSim,
   syncArcAndBody,
-  type DirtyDomains,
   type SimRuntime,
   type UsePhysicsSimOptions
 } from './physics-sim-runtime'
@@ -141,49 +142,6 @@ export function createPhysicsViewportBridge() {
 }
 export type PhysicsViewportBridge = ReturnType<typeof createPhysicsViewportBridge>
 
-const RIGID_CFG_KEYS = new Set<keyof PhysicsSimConfig>([
-  'selectedBoneName',
-  'launchTimeSec',
-  'ghostEnabled',
-  'aimPickMode',
-  'launchMode',
-  'targetPos',
-  'arcHeightOffset',
-  'manualLinearVel',
-  'initialAngularVel',
-  'gravityY',
-  'groundY',
-  'halfExtents',
-  'centerOffset',
-  'customCollider',
-  'restitution',
-  'friction',
-  'linearDamping',
-  'angularDamping',
-  'maxDurationSec'
-])
-const SPRING_CFG_KEYS = new Set<keyof PhysicsSimConfig>([
-  'springGhostEnabled',
-  'selectedChainId',
-  'stiffness',
-  'damping',
-  'gravityScale',
-  'windVec',
-  'maxAngleDeg',
-  'springToleranceDeg',
-  'gravityY'
-])
-
-function classifyDirtyDomains(patch: Partial<PhysicsSimConfig>): DirtyDomains {
-  let rigid = false
-  let spring = false
-  for (const k of Object.keys(patch) as (keyof PhysicsSimConfig)[]) {
-    if (RIGID_CFG_KEYS.has(k)) rigid = true
-    if (SPRING_CFG_KEYS.has(k)) spring = true
-  }
-  return { rigid, spring }
-}
-
 function buildDrawerAndOverlay(r: SimRuntime) {
   return {
     overlayInput: computed(() =>
@@ -209,6 +167,7 @@ function buildDrawerAndOverlay(r: SimRuntime) {
       simulating: r.simulating.value,
       baking: r.baking.value,
       lastBakeCount: r.lastBakeCount.value,
+      ikFollowError: r.ikFollowError.value,
       lastSpaceResult: r.lastSpaceResult.value
     }))
   }
@@ -225,6 +184,13 @@ function applyPatchConfig(r: SimRuntime, patch: Partial<PhysicsSimConfig>): void
     }
   }
   r.config.value = withCapturedLaunchTime(prev, nextPatch, r.opts.currentTime.value)
+  if (
+    nextPatch.ikFollowChain !== undefined ||
+    nextPatch.ikFollowRefBone !== undefined ||
+    nextPatch.ikFollowLockTorso !== undefined
+  ) {
+    r.ikFollowError.value = null
+  }
   schedulePhysicsSim(r, classifyDirtyDomains(nextPatch))
 }
 
@@ -321,12 +287,46 @@ async function bakeSpringAction(r: SimRuntime): Promise<void> {
   if (!doc || !clip || !ch) return
   r.baking.value = true
   try {
-    const updated = executeSpringBake({ doc, clip, chain: ch, cfg })
+    const updated = executeSpringBake({
+      doc,
+      clip,
+      chain: ch,
+      cfg,
+      stanceBasePose: r.opts.stanceBasePose?.value
+    })
     r.lastBakeCount.value = countChainRotKeyframes(updated, ch)
     await replaceClip(r, updated)
   } finally {
     r.baking.value = false
     r.config.value = { ...r.config.value, springGhostEnabled: false }
+  }
+}
+
+async function bakeIkFollowAction(r: SimRuntime): Promise<void> {
+  if (r.baking.value) return
+  const [doc, clip, cfg] = [r.opts.doc.value, r.activeClip.value, r.config.value]
+  if (!doc || !clip || !cfg.ikFollowRefBone) return
+  r.baking.value = true
+  r.ikFollowError.value = null
+  try {
+    const updated = executeIkFollowBake({
+      doc,
+      clip,
+      cfg,
+      rigMeta: r.opts.rigMeta.value,
+      stanceBasePose: r.opts.stanceBasePose?.value,
+      fps: r.opts.fps.value
+    })
+    const totalRot = updated.tracks.reduce(
+      (sum, tr) => (tr.channel === 'rotation' ? sum + tr.keyframes.length : sum),
+      0
+    )
+    r.lastBakeCount.value = totalRot
+    await replaceClip(r, updated)
+  } catch (err) {
+    r.ikFollowError.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    r.baking.value = false
   }
 }
 
@@ -362,6 +362,7 @@ function buildSimApi(r: SimRuntime) {
     setLaunchTimeToCurrent: () => patchConfig({ launchTimeSec: round4(r.opts.currentTime.value) }),
     switchSpace: (s?: PhysicsSpaceKind) => switchBoneSpace(r, s),
     bakeSpaceRange: () => bakeSpaceAction(r),
+    bakeIkFollow: () => bakeIkFollowAction(r),
     bakeRigidBody: () => bakeRigidAction(r),
     bakeSecondarySpring: () => bakeSpringAction(r),
     resetObbFromBone
@@ -376,6 +377,7 @@ function buildSimApi(r: SimRuntime) {
       setLaunchTimeToCurrent: actions.setLaunchTimeToCurrent,
       switchSpace: (s: PhysicsSpaceKind) => void actions.switchSpace(s),
       bakeSpaceRange: () => void actions.bakeSpaceRange(),
+      bakeIkFollow: () => void actions.bakeIkFollow(),
       resetObb: resetObbFromBone,
       bakeRigidBody: () => void actions.bakeRigidBody(),
       bakeSpring: () => void actions.bakeSecondarySpring()

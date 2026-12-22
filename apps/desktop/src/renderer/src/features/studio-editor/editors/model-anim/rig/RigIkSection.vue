@@ -28,12 +28,24 @@ const emit = defineEmits<{
   'update:torsoFollowStiffness': [value: number]
   'update:headLookAt': [value: boolean]
   toggleChainPin: [chainId: string]
+  'update:flexSplitWeights': [chainId: string, weights: readonly [number, number]]
+  'update:boneLocked': [boneName: string, locked: boolean]
   resetCentralPose: [scope?: CentralPoseResetScope]
 }>()
 
 const { t } = useI18n()
 const tr = (key: string): string => t(`studioEditor.modelAnim.tools.${key}`)
 const fmtRatio = (v: number): string => v.toFixed(2)
+const flexWeightOf = (ch: eng.RigIkChain): number => ch.flexSplitWeights?.[0] ?? 0.45
+const flexWeightPair = (ch: eng.RigIkChain): string => {
+  const w1 = flexWeightOf(ch)
+  const w2 = ch.flexSplitWeights?.[1] ?? Math.max(0, 1 - w1)
+  return `${w1.toFixed(2)}/${w2.toFixed(2)}`
+}
+function updateFlexWeight(chainId: string, raw: number): void {
+  const w1 = Math.max(0.1, Math.min(0.9, Number(raw.toFixed(2))))
+  emit('update:flexSplitWeights', chainId, [w1, Number((1 - w1).toFixed(2))])
+}
 </script>
 
 <template>
@@ -118,25 +130,65 @@ const fmtRatio = (v: number): string => v.toFixed(2)
       </div>
     </div>
     <div v-if="rigMeta && rigMeta.ikChains.length > 0" class="rig-ik-chains">
-      <div v-for="ch in rigMeta.ikChains" :key="ch.id" class="rig-ik-row rig-ik-chain">
-        <MarqueeText class="rig-ik-chain__name" :text="ch.name" />
-        <NTag size="small" :bordered="false" class="rig-ik-chain__eff">
-          <MarqueeText :text="ch.effector" />
-        </NTag>
-        <NButton
-          size="small"
-          class="rig-ik-shrink0"
-          :type="pinnedChainIds.has(ch.id) ? 'primary' : 'default'"
-          :secondary="pinnedChainIds.has(ch.id)"
-          :quaternary="!pinnedChainIds.has(ch.id)"
-          @click="emit('toggleChainPin', ch.id)"
-        >
-          <template #icon><Pin :size="11" /></template>
-          {{ pinnedChainIds.has(ch.id) ? tr('rigUnpinChain') : tr('rigPinChain') }}
-        </NButton>
+      <div v-for="ch in rigMeta.ikChains" :key="ch.id" class="rig-ik-chain-item">
+        <div class="rig-ik-row rig-ik-chain">
+          <MarqueeText class="rig-ik-chain__name" :text="ch.name" />
+          <NTag size="small" :bordered="false" class="rig-ik-chain__eff">
+            <MarqueeText :text="ch.effector" />
+          </NTag>
+          <NButton
+            size="small"
+            class="rig-ik-shrink0"
+            :type="pinnedChainIds.has(ch.id) ? 'primary' : 'default'"
+            :secondary="pinnedChainIds.has(ch.id)"
+            :quaternary="!pinnedChainIds.has(ch.id)"
+            @click="emit('toggleChainPin', ch.id)"
+          >
+            <template #icon><Pin :size="11" /></template>
+            {{ pinnedChainIds.has(ch.id) ? tr('rigUnpinChain') : tr('rigPinChain') }}
+          </NButton>
+        </div>
+        <div v-if="ch.flexSplitBone" class="rig-ik-flex">
+          <NTag
+            size="small"
+            type="info"
+            :bordered="false"
+            class="rig-ik-shrink0"
+            :title="`${tr('rigFlexSplitWeight')}: ${ch.flexSplitBone}`"
+          >
+            {{ tr('rigFlexSplitTag') }}
+          </NTag>
+          <NSlider
+            :min="0.1"
+            :max="0.9"
+            :step="0.05"
+            :format-tooltip="fmtRatio"
+            :disabled="!doc"
+            :value="flexWeightOf(ch)"
+            @update:value="(v) => updateFlexWeight(ch.id, Number(v))"
+          />
+          <span class="rig-ik-val rig-ik-flex__val">{{ flexWeightPair(ch) }}</span>
+        </div>
       </div>
     </div>
     <p v-else class="rig-ik-card__muted">{{ tr('rigNoChains') }}</p>
+    <div v-if="rigMeta?.lockedBones && rigMeta.lockedBones.length > 0" class="rig-ik-locked">
+      <span class="rig-ik-lbl rig-ik-locked__title">{{ tr('rigLockedBonesTitle') }}</span>
+      <div class="rig-ik-locked__tags">
+        <NTag
+          v-for="bone in rigMeta.lockedBones"
+          :key="bone"
+          size="small"
+          type="warning"
+          closable
+          :bordered="false"
+          class="rig-ik-locked__tag"
+          @close="emit('update:boneLocked', bone, false)"
+        >
+          <MarqueeText :text="bone" />
+        </NTag>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -201,8 +253,52 @@ const fmtRatio = (v: number): string => v.toFixed(2)
   min-height: var(--nw-h-sm);
 }
 .rig-ik-chains,
-.rig-ik-chain {
+.rig-ik-chain,
+.rig-ik-chain-item {
   gap: var(--nw-sp-1);
+}
+.rig-ik-chain-item,
+.rig-ik-locked {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rig-ik-flex {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 60px;
+  align-items: center;
+  gap: var(--nw-sp-2);
+  padding: 2px var(--nw-sp-1);
+  border-radius: var(--nw-radius-sm);
+  background: var(--nw-bg-panel);
+  min-width: 0;
+}
+.rig-ik-flex__val {
+  font-size: var(--nw-fs-xs);
+}
+.rig-ik-locked {
+  gap: var(--nw-sp-1);
+  padding-top: var(--nw-sp-1);
+  border-top: 1px solid var(--nw-border);
+}
+.rig-ik-locked__title {
+  font-weight: 600;
+  color: var(--nw-text-3);
+}
+.rig-ik-locked__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nw-sp-1);
+  min-width: 0;
+}
+.rig-ik-locked__tag,
+.rig-ik-locked__tag :deep(.n-tag__content) {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.rig-ik-locked__tag {
+  font-family: var(--nw-mono);
 }
 .rig-ik-chain__name {
   flex: 1 1 56px;

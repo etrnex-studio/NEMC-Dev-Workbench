@@ -168,6 +168,8 @@ const entityContextFilePath = computed(() => {
 })
 const handleCombatFramesUpdate = (frames: readonly RigCombatFrame[]): void =>
   void (combatClipKey.value && props.animLayers?.setCombatFrames(combatClipKey.value, frames))
+const rigAtt = () => props.modelContext?.rigAttachments
+const previewRig = () => props.modelContext?.previewRig
 </script>
 
 <template>
@@ -300,18 +302,12 @@ const handleCombatFramesUpdate = (frames: readonly RigCombatFrame[]): void =>
               @reset="controllerPreview.resetRuntime()"
               @select-entity-context="
                 (fp) =>
-                  fp
-                    ? void modelContext?.previewRig.selectEntityContext(fp)
-                    : modelContext?.previewRig.clearPreviewRig()
+                  fp ? void previewRig()?.selectEntityContext(fp) : previewRig()?.clearPreviewRig()
               "
-              @mount-anim-file="(fp) => void modelContext?.previewRig.mountControllerAnimFile(fp)"
-              @unmount-anim-file="
-                (fp) => void modelContext?.previewRig.unmountControllerAnimFile(fp)
-              "
-              @set-short-name-binding="
-                (sn, cn) => modelContext?.previewRig.setShortNameBinding(sn, cn)
-              "
-              @auto-match-short-names="() => modelContext?.previewRig.autoMatchShortNames()"
+              @mount-anim-file="(fp) => void previewRig()?.mountControllerAnimFile(fp)"
+              @unmount-anim-file="(fp) => void previewRig()?.unmountControllerAnimFile(fp)"
+              @set-short-name-binding="(sn, cn) => previewRig()?.setShortNameBinding(sn, cn)"
+              @auto-match-short-names="() => previewRig()?.autoMatchShortNames()"
             />
             <MolangSandboxPanel
               class="ma-ctrl-split__sandbox"
@@ -351,13 +347,13 @@ const handleCombatFramesUpdate = (frames: readonly RigCombatFrame[]): void =>
         @update:mannequin-variant="(v) => emit('update:mannequinVariant', v)"
         @update:display-slot-transform="(s, tf) => emit('update:displaySlotTransform', s, tf)"
         @update:attachments="(v) => emit('update:attachments', v)"
-        @add-project-attachment="(fp) => void modelContext?.rigAttachments.addProjectAttachment(fp)"
-        @add-external-attachment="() => void modelContext?.rigAttachments.addExternalAttachment()"
-        @update-attachment="(id, patch) => modelContext?.rigAttachments.updateAttachment(id, patch)"
-        @toggle-attachment-visible="
-          (id) => modelContext?.rigAttachments.toggleAttachmentVisible(id)
-        "
-        @remove-attachment="(id) => modelContext?.rigAttachments.removeAttachment(id)"
+        @add-project-attachment="(fp) => void rigAtt()?.addProjectAttachment(fp)"
+        @add-external-attachment="() => void rigAtt()?.addExternalAttachment()"
+        @add-builtin-preset-attachment="(p, b) => void rigAtt()?.addBuiltinPresetAttachment(p, b)"
+        @add-primitive-box-attachment="(s, b) => void rigAtt()?.addPrimitiveBoxAttachment(s, b)"
+        @update-attachment="(id, patch) => rigAtt()?.updateAttachment(id, patch)"
+        @toggle-attachment-visible="(id) => rigAtt()?.toggleAttachmentVisible(id)"
+        @remove-attachment="(id) => rigAtt()?.removeAttachment(id)"
       />
     </PluginDockTabs>
   </DockPanel>

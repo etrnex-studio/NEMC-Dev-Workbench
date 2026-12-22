@@ -2,7 +2,7 @@
 /** 骨骼装配、单段弯折、战斗姿态基准与关节限位面板：支持停靠 3D 视口右侧或切换可拖拽悬浮窗。 */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NSelect, NTag, type SelectOption } from 'naive-ui'
+import { NButton, NSelect, NSwitch, NTag, type SelectOption } from 'naive-ui'
 import {
   GripVertical,
   PanelRight,
@@ -12,6 +12,7 @@ import {
   X
 } from 'lucide-vue-next'
 import type * as eng from '@workbench/mc-model-anim-engine'
+import HelpTip from '../../../../../components/base/HelpTip.vue'
 import MarqueeText from '../../../../../components/base/MarqueeText.vue'
 import type { CentralPoseResetScope } from '../composables/ik/ik-pose-reset'
 import JointLimitEditor from './JointLimitEditor.vue'
@@ -76,6 +77,8 @@ const emit = defineEmits<{
   clearStancePose: []
   bakeStanceToClip: []
   'update:boneRole': [boneName: string, role: eng.RigBoneRole]
+  'update:boneLocked': [boneName: string, locked: boolean]
+  'update:flexSplitWeights': [chainId: string, weights: readonly [number, number]]
   'update:jointLimit': [boneName: string, limit: eng.RigJointLimit]
   resetJointLimit: [boneName: string]
   'update:fbikMode': [enabled: boolean]
@@ -112,6 +115,10 @@ const activeBoneRole = computed<eng.RigBoneRole>(
 const activeJointLimit = computed<eng.RigJointLimit | null>(
   () => props.rigMeta?.jointLimits[activeBoneName.value] ?? null
 )
+const activeBoneLocked = computed(() => {
+  const lower = activeBoneName.value.toLowerCase()
+  return Boolean(lower && props.rigMeta?.lockedBones?.some((b) => b.toLowerCase() === lower))
+})
 const drawerRef = ref<HTMLElement | null>(null)
 const { dragging, floatingStyle, onHeaderPointerDown } = useRigDrawerDrag(
   drawerRef,
@@ -213,6 +220,8 @@ const storageTag = computed(() =>
         @update:torso-follow-stiffness="(v) => emit('update:torsoFollowStiffness', v)"
         @update:head-look-at="(v) => emit('update:headLookAt', v)"
         @toggle-chain-pin="(id) => emit('toggleChainPin', id)"
+        @update:flex-split-weights="(id, w) => emit('update:flexSplitWeights', id, w)"
+        @update:bone-locked="(b, locked) => emit('update:boneLocked', b, locked)"
         @reset-central-pose="(s) => emit('resetCentralPose', s)"
       />
       <section class="rig-card rig-col">
@@ -243,6 +252,18 @@ const storageTag = computed(() =>
               @update:value="(v) => emit('update:boneRole', activeBoneName, v as eng.RigBoneRole)"
             />
           </div>
+          <label class="rig-row">
+            <span class="rig-inline rig-switch-lbl">
+              <span class="rig-lbl">{{ tr('rigLockBoneIk') }}</span>
+              <HelpTip :text="tr('rigLockBoneIkHelp')" />
+            </span>
+            <NSwitch
+              size="small"
+              class="rig-shrink0"
+              :value="activeBoneLocked"
+              @update:value="(v) => emit('update:boneLocked', activeBoneName, v)"
+            />
+          </label>
           <JointLimitEditor
             :bone-name="activeBoneName"
             :limit="activeJointLimit"
@@ -261,10 +282,6 @@ const storageTag = computed(() =>
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-.rig-shrink0,
-.rig-wrap {
-  flex-shrink: 0;
 }
 .rig-wrap {
   flex-wrap: wrap;
@@ -314,9 +331,15 @@ const storageTag = computed(() =>
 .rig-drawer.is-dragging .rig-drawer__head.is-draggable {
   cursor: grabbing;
 }
-.rig-drawer__title-wrap {
+.rig-drawer__title-wrap,
+.rig-switch-lbl {
   flex: 1;
   min-width: 0;
+}
+.rig-switch-lbl :deep(.help-tip),
+.rig-shrink0,
+.rig-wrap {
+  flex-shrink: 0;
 }
 .rig-drawer__grip {
   color: var(--nw-text-3);

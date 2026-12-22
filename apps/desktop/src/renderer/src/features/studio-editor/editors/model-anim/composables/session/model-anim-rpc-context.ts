@@ -41,6 +41,7 @@ import {
   resolveEmbeddedTextureSource
 } from './session-texture-ingest'
 import { decodeRpcModelDoc, parseRpcSidecarJson } from './scene-codec-bridge'
+import { reconcileRpcAttachments } from './model-anim-rpc-attachments'
 
 export interface WindowActiveRpcContext {
   readonly tabId: string
@@ -175,61 +176,6 @@ async function ingestTextureBindings(opts: {
     }
   }
   return { threeTextures, pixelDataMap }
-}
-
-async function loadAttachmentTextAndTextures(projectId: string, filePath: string) {
-  const res = await studioEditorApi.loadPreviewRig(projectId, filePath)
-  if (res.kind === 'ok' && res.value.modelText) {
-    return {
-      modelText: res.value.modelText,
-      modelPath: res.value.modelPath ?? filePath,
-      bindings: res.value.textures
-    }
-  }
-  const txtRes = await studioEditorApi.readProjectText(projectId, filePath)
-  if (txtRes.kind !== 'ok') return null
-  return {
-    modelText: txtRes.value.text,
-    modelPath: txtRes.value.filePath,
-    bindings: [] as readonly ModelAssetTextureBinding[]
-  }
-}
-
-async function resolveRpcAttachments(
-  projectId: string | null,
-  webglHost: ExtendedWebGLRendererHost,
-  specs: readonly SessionAttachmentState[]
-): Promise<AttachmentEntry[]> {
-  if (!projectId || specs.length === 0) return []
-  const out: AttachmentEntry[] = []
-  for (const spec of specs) {
-    if (!spec.filePath) continue
-    const loaded = await loadAttachmentTextAndTextures(projectId, spec.filePath)
-    if (!loaded) continue
-    const doc = decodeRpcModelDoc(loaded.modelPath, loaded.modelText)
-    if (!hasRenderableSceneNodes(doc)) continue
-    const tex = await ingestTextureBindings({
-      webglHost,
-      projectId,
-      bindings: loaded.bindings,
-      doc
-    })
-    out.push({
-      id: spec.id,
-      name: spec.filePath.split(/[/\\]/).at(-1) ?? spec.id,
-      sourceKind: 'project',
-      filePath: spec.filePath,
-      relativePath: spec.filePath,
-      targetBone: spec.targetBone,
-      offset: [...spec.offset],
-      rotationDeg: [...spec.rotationDeg],
-      scale: [...spec.scale],
-      visible: true,
-      doc,
-      texturesById: tex.threeTextures
-    })
-  }
-  return out
 }
 
 async function fetchVanillaAssets(projectId: string | null) {
@@ -378,9 +324,20 @@ export async function resolveRpcTabScene(opts: {
 }): Promise<ResolvedRpcTabScene> {
   const liveSidecar = parseRpcSidecarJson(opts.sidecarJson)
   const act = opts.activeContext
+  const ingestForAtt = (bindings: readonly ModelAssetTextureBinding[], doc: SceneDocument) =>
+    ingestTextureBindings({ webglHost: opts.webglHost, projectId: opts.projectId, bindings, doc })
   if (act && act.tabId === opts.tabId) {
     const activeScene = resolveActiveTabRpcScene(act, liveSidecar)
-    if (activeScene) return activeScene
+    if (activeScene) {
+      const attachments = await reconcileRpcAttachments({
+        projectId: opts.projectId,
+        webglHost: opts.webglHost,
+        specs: opts.attachmentSpecs,
+        existing: activeScene.attachments,
+        ingestTextures: ingestForAtt
+      })
+      return attachments === activeScene.attachments ? activeScene : { ...activeScene, attachments }
+    }
   }
   const { doc: sourceDoc, textures, fallbackBuiltinVariant } = await resolveRawModelForTab(opts)
   const texMaps = await ingestTextureBindings({
@@ -399,11 +356,12 @@ export async function resolveRpcTabScene(opts: {
     texMaps.pixelDataMap.set('vanilla_player_skin', skin.pixelData)
   }
   const { doc, rigMeta } = applyRpcBendExpansion(sourceDoc, liveSidecar)
-  const attachments = await resolveRpcAttachments(
-    opts.projectId,
-    opts.webglHost,
-    opts.attachmentSpecs
-  )
+  const attachments = await reconcileRpcAttachments({
+    projectId: opts.projectId,
+    webglHost: opts.webglHost,
+    specs: opts.attachmentSpecs,
+    ingestTextures: ingestForAtt
+  })
   return {
     doc,
     sourceDoc,

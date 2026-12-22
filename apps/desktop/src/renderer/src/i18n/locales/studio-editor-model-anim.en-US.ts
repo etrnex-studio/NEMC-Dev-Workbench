@@ -382,7 +382,12 @@ const modelAnim: typeof zhCN = {
     saveBtn: 'Confirm Save',
     savedToast: 'Validated and saved {n} file(s)',
     reloadDoneToast: 'Triggered MCDK resource reload',
-    reloadFailedToast: 'Files saved, but MCDK resource reload did not complete'
+    reloadFailedToast: 'Files saved, but MCDK resource reload did not complete',
+    missingBonesTitle: 'Missing or Mismatched Bones ({n})',
+    missingBoneSuggest: '{bone} -> {suggest}',
+    bakeEstimateSummary: 'Smooth curves will bake on save: +{added} keys ({orig} -> {baked})',
+    draftDiffSummary: 'Draft diff: {clips} clip(s) · {bones} bone(s) · keys {delta}',
+    diskDiffSummary: 'Unsaved disk diff: {clips} clip(s) · {bones} bone(s) · keys {delta}'
   }
 }
 

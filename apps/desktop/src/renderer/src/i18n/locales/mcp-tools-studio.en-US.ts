@@ -58,23 +58,31 @@ export default {
   },
   studio_anim_render_sheet: {
     title: 'Render contact sheet',
-    desc: 'Render a multi-angle or timeline contact sheet PNG and pose summary from the 3D viewport'
+    desc: 'Render a multi-angle or timeline contact sheet (PNG/WebP), 3D speed trails, and pose summary'
+  },
+  studio_anim_render_preview_clip: {
+    title: 'Render animation preview clip',
+    desc: 'Render a looping slow-motion or normal-speed GIF/APNG preview clip with optional 3D speed trails'
   },
   studio_anim_pose_ik: {
     title: 'Solve IK & pose controls',
-    desc: 'Run full-body/local IK solving, mirroring, foot grounding, and local reset into the draft'
+    desc: 'Run 3-segment flex and full-body/local IK solving, locked-bone guards, mirroring, foot grounding, and reset into draft'
+  },
+  studio_anim_pose_ik_batch: {
+    title: 'Batch solve IK trajectory',
+    desc: 'Atomically solve multi-frame FBIK poses in time order with Euler unwrapping and optional decimation'
   },
   studio_anim_simulate_physics: {
-    title: 'Simulate procedural physics',
-    desc: 'Simulate projectile/drop trajectories or spring bone chains onto timeline keyframes'
+    title: 'Simulate physics & IK follow',
+    desc: 'Simulate projectile bounce, secondary spring chains, or interval IK-follow baking onto timeline draft'
   },
   studio_anim_edit_timeline: {
     title: 'Atomic batch edit timeline',
     desc: 'Apply up to 64 timeline keyframe, loop, trim, or speed-scale edits atomically with rollback'
   },
   studio_anim_rig_config: {
-    title: 'Configure rig sidecar & pose library',
-    desc: 'Manage joint limits, IK chains, physics groups, ground offset, bone aliases, and pose presets'
+    title: 'Configure rig sidecar & props',
+    desc: 'Manage locked bones, flex/spine weights, DQS bend, builtin weapon presets/primitive boxes, and pose presets'
   },
   studio_anim_draft_ops: {
     title: 'Manage animation live drafts',
@@ -83,6 +91,10 @@ export default {
   studio_anim_checkpoint: {
     title: 'Manage animation checkpoints & history',
     desc: 'Create or restore checkpoints including mounted clip and rig sidecar, or step undo/redo'
+  },
+  studio_anim_validate: {
+    title: 'Validate animation (read-only)',
+    desc: 'Read-only compatibility check with missing bone details, Bedrock bake estimate, and draft/disk diffs'
   },
   studio_anim_validate_save: {
     title: 'Validate & save animation to disk',

@@ -15,6 +15,7 @@ import { createDelayedFlag } from './physics-space-ops'
 import type { PhysicsSimConfig, PhysicsSpaceKind } from './use-physics-sim'
 import { buildBoneSelectOptions, renderRigMarqueeLabel } from '../rig/rig-drawer-constants'
 import { useRigDrawerDrag } from '../rig/use-rig-drawer-drag'
+import PhysicsIkFollowSection from './PhysicsIkFollowSection.vue'
 import PhysicsSpaceSection from './PhysicsSpaceSection.vue'
 import PhysicsSpringSection from './PhysicsSpringSection.vue'
 import PhysicsTrajectorySection from './PhysicsTrajectorySection.vue'
@@ -31,9 +32,10 @@ const props = withDefaults(
     readonly baking?: boolean
     readonly lastBakeCount: number | null
     readonly lastSpaceResult: { readonly position: Vec3; readonly rotationDeg: Vec3 } | null
+    readonly ikFollowError?: string | null
     readonly floating?: boolean
   }>(),
-  { baking: false, floating: false }
+  { baking: false, ikFollowError: null, floating: false }
 )
 
 const emit = defineEmits<{
@@ -43,6 +45,7 @@ const emit = defineEmits<{
   setLaunchTimeToCurrent: []
   switchSpace: [space: PhysicsSpaceKind]
   bakeSpaceRange: []
+  bakeIkFollow: []
   resetObb: []
   bakeRigidBody: []
   bakeSpring: []
@@ -142,6 +145,16 @@ onBeforeUnmount(() => simDelayFlag.dispose())
         @update:config="(p) => emit('update:config', p)"
         @switch-space="(s) => emit('switchSpace', s)"
         @bake-space-range="emit('bakeSpaceRange')"
+      />
+      <PhysicsIkFollowSection
+        :config="config"
+        :bone-options="boneOptions"
+        :has-active-clip="hasActiveClip"
+        :disabled="disabled"
+        :baking="baking"
+        :error-text="ikFollowError"
+        @update:config="(p) => emit('update:config', p)"
+        @bake-ik-follow="emit('bakeIkFollow')"
       />
       <PhysicsTrajectorySection
         :config="config"

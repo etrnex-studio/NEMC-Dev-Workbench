@@ -1,11 +1,8 @@
-/** 离屏 WebGL2 Contact Sheet 渲染器：多时刻 × 多视角 FBO 采样、CoM 参照标注与 PNG 网格拼接。 */
+/** 离屏 WebGL2 Contact Sheet 渲染器：多时刻 × 多视角 FBO 采样、3D 速度热力轨迹、CoM 标注与 PNG/WebP 导出。 */
 import {
-  composePoseWithStance,
   diagnosePoseKinematics,
-  evaluateClipPose,
   getFormatProfile,
   type AnimationClip,
-  type EvaluatedBonePose,
   type ModelFormatProfile,
   type RigPhysicsMeta,
   type SceneDocument,
@@ -14,28 +11,35 @@ import {
 } from '@workbench/mc-model-anim-engine'
 import { crc32 } from '@workbench/shared'
 import * as THREE from 'three'
-import type { ContactSheetViewAngle } from '../../../../../../../shared/dto/studio-editor'
+import type {
+  ContactSheetViewAngle,
+  MotionTrailMetric,
+  MotionTrailSpec,
+  RenderContactSheetOutputFormat
+} from '../../../../../../../shared/dto/studio-editor'
+import { createDraftGhostOverlay } from '../viewport/draft-ghost-overlay'
+import { buildOffscreenMotionTrailsGroup } from '../viewport/motion-trail/motion-trail-tube'
+import {
+  annotateSheetLabels,
+  applyPoseToGraph,
+  compositeCellIntoSheet,
+  computeFrameBounds,
+  CONTACT_SHEET_VIEW_CFG,
+  createIsolatedContactScene,
+  encodeRgbaToWebpBytes,
+  evaluateOffscreenPoseMap,
+  fillSheetBackdrop,
+  positionCameraForView,
+  uint8ToBase64
+} from './contact-sheet-compose'
+import { encodeRgbaToPngBytes } from './encoders/media-encoder'
+import { createReusableFboSession, type ReusableFboSession } from './fbo-readback'
+import { buildSceneGraphController, type AssembledSceneGraph } from './nodes'
 import {
   syncHostViewportAttachments,
   type AttachmentEntry,
   type HostAttachmentSyncState
 } from './viewport-attachments'
-import { createDraftGhostOverlay } from '../viewport/draft-ghost-overlay'
-import {
-  annotateSheetLabels,
-  compositeCellIntoSheet,
-  CONTACT_SHEET_VIEW_CFG,
-  createIsolatedContactScene,
-  fillSheetBackdrop,
-  uint8ToBase64
-} from './contact-sheet-compose'
-import { createReusableFboSession, type ReusableFboSession } from './fbo-readback'
-import { encodeRgbaToPngBytes } from './encoders/media-encoder'
-import {
-  buildSceneGraphController,
-  resetAndApplyGroupPose,
-  type AssembledSceneGraph
-} from './nodes'
 
 export interface ContactSheetRenderInput {
   readonly renderer: THREE.WebGLRenderer
@@ -56,6 +60,8 @@ export interface ContactSheetRenderInput {
   readonly cellWidth: number
   readonly cellHeight: number
   readonly showGuides: boolean
+  readonly outputFormat?: RenderContactSheetOutputFormat
+  readonly motionTrails?: readonly MotionTrailSpec[]
   readonly stanceBasePose?: StanceBasePoseConfig
   readonly draftStanceBasePose?: StanceBasePoseConfig
   readonly rigMeta?: RigPhysicsMeta | null
@@ -68,73 +74,12 @@ export interface ContactSheetRenderInput {
 export interface ContactSheetRenderOutput {
   readonly pngBytes: Uint8Array
   readonly pngBase64: string
+  readonly mimeType: 'image/png' | 'image/webp'
+  readonly imageBase64: string
   readonly width: number
   readonly height: number
   readonly cellCount: number
-}
-
-function applyPoseToGraph(
-  graph: AssembledSceneGraph,
-  poses: ReadonlyMap<string, EvaluatedBonePose>,
-  quatScratch: THREE.Quaternion
-): void {
-  const lower = new Map<string, EvaluatedBonePose>()
-  for (const [k, v] of poses.entries()) lower.set(k.toLowerCase(), v)
-  for (const obj of graph.nodeObjects.values()) {
-    if (obj instanceof THREE.Group && obj.userData?.nodeKind === 'group') {
-      resetAndApplyGroupPose(
-        obj,
-        poses.get(obj.name) ?? lower.get(obj.name.toLowerCase()),
-        quatScratch
-      )
-    }
-  }
-  graph.dqsController?.syncPoses()
-}
-
-function positionCameraForView(
-  camera: THREE.PerspectiveCamera,
-  box: THREE.Box3,
-  opts: { readonly view: ContactSheetViewAngle; readonly aspect: number }
-): void {
-  const center = new THREE.Vector3()
-  const size = new THREE.Vector3()
-  box.getCenter(center)
-  box.getSize(size)
-  const maxDim = Math.max(8, size.x / Math.max(0.5, opts.aspect), size.y, size.z)
-  const halfFov = (camera.fov * Math.PI) / 360
-  const dist = (maxDim * 0.92) / Math.tan(halfFov)
-  const { theta, phi } = CONTACT_SHEET_VIEW_CFG[opts.view]
-  const sinPhi = Math.sin(phi)
-  camera.aspect = opts.aspect
-  camera.position.set(
-    center.x + dist * sinPhi * Math.sin(theta),
-    center.y + dist * Math.cos(phi),
-    center.z + dist * sinPhi * Math.cos(theta)
-  )
-  camera.lookAt(center)
-  camera.updateProjectionMatrix()
-}
-
-function evaluatePoseMap(
-  clip: AnimationClip | null,
-  timeSec: number,
-  ctx: SheetCellsCtx & { readonly stanceBasePose?: StanceBasePoseConfig }
-): Map<string, EvaluatedBonePose> {
-  const poses = clip
-    ? evaluateClipPose(clip, timeSec, {
-        variables: ctx.input.vars,
-        doc: ctx.input.doc,
-        profile: ctx.profile
-      })
-    : new Map<string, EvaluatedBonePose>()
-  if (ctx.stanceBasePose?.enabled) {
-    composePoseWithStance(poses, ctx.stanceBasePose, {
-      doc: ctx.input.doc,
-      eulerOrder: ctx.profile.eulerOrder
-    })
-  }
-  return poses
+  readonly trailMetrics?: readonly MotionTrailMetric[]
 }
 
 function syncComMarkerForTime(
@@ -200,24 +145,6 @@ function renderRowViews(
   return labels
 }
 
-function computeFrameBounds(ctx: {
-  readonly graph: AssembledSceneGraph
-  readonly draftGhost: ReturnType<typeof createDraftGhostOverlay> | null
-  readonly rawBox: THREE.Box3
-  readonly ghostBox: THREE.Box3
-}): THREE.Box3 {
-  const { graph, draftGhost, rawBox, ghostBox } = ctx
-  graph.root.updateMatrixWorld(true)
-  rawBox.setFromObject(graph.root)
-  if (draftGhost?.root.visible) {
-    draftGhost.root.updateMatrixWorld(true)
-    ghostBox.setFromObject(draftGhost.root)
-    if (!ghostBox.isEmpty()) rawBox.union(ghostBox)
-  }
-  if (!rawBox.isEmpty()) return rawBox
-  return new THREE.Box3(new THREE.Vector3(-8, 0, -8), new THREE.Vector3(8, 32, 8))
-}
-
 function renderSheetCells(ctx: SheetCellsCtx) {
   const { input, profile, graph, draftGhost } = ctx
   const camera = new THREE.PerspectiveCamera(42, input.cellWidth / input.cellHeight, 0.1, 2000)
@@ -233,7 +160,15 @@ function renderSheetCells(ctx: SheetCellsCtx) {
   const ghostBox = new THREE.Box3()
   for (let r = 0; r < input.timestamps.length; r++) {
     const t = input.timestamps[r] ?? 0
-    applyPoseToGraph(graph, evaluatePoseMap(baseClip, t, { ...ctx, stanceBasePose }), quatScratch)
+    const poses = evaluateOffscreenPoseMap({
+      doc: input.doc,
+      profile,
+      clip: baseClip,
+      timeSec: t,
+      vars: input.vars,
+      stanceBasePose
+    })
+    applyPoseToGraph(graph, poses, quatScratch)
     syncComMarkerForTime(ctx, { clip: baseClip, timeSec: t, stanceBasePose })
     draftGhost?.sync({
       enabled: true,
@@ -268,6 +203,46 @@ function mountSheetAttachments(
   })
 }
 
+function mountSheetMotionTrails(
+  scene: THREE.Scene,
+  input: ContactSheetRenderInput,
+  profile: ModelFormatProfile
+): { readonly metrics: readonly MotionTrailMetric[]; readonly dispose: () => void } {
+  if (!input.motionTrails?.length) return { metrics: [], dispose: () => {} }
+  const isLive = input.targetMode === 'live'
+  const built = buildOffscreenMotionTrailsGroup({
+    doc: input.doc,
+    clip: isLive ? input.liveClip : (input.draftClip ?? input.liveClip),
+    specs: input.motionTrails,
+    attachments: input.attachments,
+    vars: input.vars,
+    profile,
+    stanceBasePose: isLive
+      ? input.stanceBasePose
+      : (input.draftStanceBasePose ?? input.stanceBasePose)
+  })
+  scene.add(built.group)
+  return { metrics: built.metrics, dispose: built.dispose }
+}
+
+function initSheetSceneGraph(
+  scene: THREE.Scene,
+  input: ContactSheetRenderInput,
+  profile: ModelFormatProfile
+): AssembledSceneGraph {
+  const graph = buildSceneGraphController(input.doc, {
+    profile,
+    viewportMode: 'textured',
+    texturesById: input.threeTextures ?? new Map(),
+    pixelDataByTextureId: input.pixelDataMap ?? new Map(),
+    flipbookTime: 0,
+    sourceDoc: input.sourceDoc,
+    bendConfig: input.bendConfig
+  })
+  scene.add(graph.root)
+  return graph
+}
+
 function runSheetPipeline(
   input: ContactSheetRenderInput,
   profile: ModelFormatProfile,
@@ -278,6 +253,7 @@ function runSheetPipeline(
   }
 ) {
   let disposeGuides: (() => void) | null = null
+  let disposeTrails: (() => void) | null = null
   let graph: AssembledSceneGraph | null = null
   let draftGhost: ReturnType<typeof createDraftGhostOverlay> | null = null
   const attState: HostAttachmentSyncState = {
@@ -290,24 +266,17 @@ function runSheetPipeline(
   try {
     const isolated = createIsolatedContactScene(input.showGuides, profile.centeredGrid)
     disposeGuides = isolated.disposeGuides
-    graph = buildSceneGraphController(input.doc, {
-      profile,
-      viewportMode: 'textured',
-      texturesById: input.threeTextures ?? new Map(),
-      pixelDataByTextureId: input.pixelDataMap ?? new Map(),
-      flipbookTime: 0,
-      sourceDoc: input.sourceDoc,
-      bendConfig: input.bendConfig
-    })
-    isolated.scene.add(graph.root)
+    graph = initSheetSceneGraph(isolated.scene, input, profile)
     mountSheetAttachments(attState, graph, input)
+    const trails = mountSheetMotionTrails(isolated.scene, input, profile)
+    disposeTrails = trails.dispose
     draftGhost =
       input.targetMode === 'overlay' && input.draftClip ? createDraftGhostOverlay() : null
     if (draftGhost) {
       draftGhost.setAttachmentsRevision?.(attState.attachmentsRevision)
       isolated.scene.add(draftGhost.root)
     }
-    return renderSheetCells({
+    const labels = renderSheetCells({
       input,
       profile,
       scene: isolated.scene,
@@ -319,15 +288,42 @@ function runSheetPipeline(
       sheet: ctx.sheet,
       sheetW: ctx.sheetW
     })
+    return { labels, trailMetrics: trails.metrics }
   } finally {
     attState.attachmentsHandle?.dispose()
+    disposeTrails?.()
     draftGhost?.dispose()
     graph?.dispose()
     disposeGuides?.()
   }
 }
 
-/** 在独立离屏场景与复用 FBO 中渲染多时刻 × 多视角 Contact Sheet PNG，完全不干扰视口相机与播放头。 */
+async function encodeSheetImage(
+  annotated: Uint8Array,
+  opts: {
+    readonly width: number
+    readonly height: number
+    readonly outputFormat: RenderContactSheetOutputFormat
+    readonly customCrc32?: (buf: Uint8Array) => number
+  }
+): Promise<{ readonly bytes: Uint8Array; readonly mimeType: 'image/png' | 'image/webp' }> {
+  if (opts.outputFormat === 'webp') {
+    const webpBytes = await encodeRgbaToWebpBytes(annotated, {
+      width: opts.width,
+      height: opts.height,
+      quality: 0.9
+    })
+    if (webpBytes) return { bytes: webpBytes, mimeType: 'image/webp' }
+  }
+  const pngBytes = await encodeRgbaToPngBytes(annotated, {
+    width: opts.width,
+    height: opts.height,
+    crc32: opts.customCrc32 ?? crc32
+  })
+  return { bytes: pngBytes, mimeType: 'image/png' }
+}
+
+/** 在独立离屏场景与复用 FBO 中渲染多时刻 × 多视角 Contact Sheet（PNG/WebP + 速度热力轨迹）。 */
 export async function renderContactSheetPng(
   input: ContactSheetRenderInput
 ): Promise<ContactSheetRenderOutput> {
@@ -342,21 +338,28 @@ export async function renderContactSheetPng(
   fillSheetBackdrop(sheet)
   const fboSession = createReusableFboSession()
   try {
-    const labels = runSheetPipeline(
+    const { labels, trailMetrics } = runSheetPipeline(
       { ...input, timestamps, views, cellWidth: cw, cellHeight: ch },
       profile,
       { fboSession, sheet, sheetW }
     )
-    const pngBytes = await encodeRgbaToPngBytes(
-      annotateSheetLabels(sheet, { width: sheetW, height: sheetH }, labels),
-      { width: sheetW, height: sheetH, crc32: input.customCrc32 ?? crc32 }
-    )
-    return {
-      pngBytes,
-      pngBase64: uint8ToBase64(pngBytes),
+    const annotated = annotateSheetLabels(sheet, { width: sheetW, height: sheetH }, labels)
+    const encoded = await encodeSheetImage(annotated, {
       width: sheetW,
       height: sheetH,
-      cellCount: timestamps.length * views.length
+      outputFormat: input.outputFormat ?? 'png',
+      customCrc32: input.customCrc32
+    })
+    const base64 = uint8ToBase64(encoded.bytes)
+    return {
+      pngBytes: encoded.bytes,
+      pngBase64: base64,
+      mimeType: encoded.mimeType,
+      imageBase64: base64,
+      width: sheetW,
+      height: sheetH,
+      cellCount: timestamps.length * views.length,
+      ...(trailMetrics.length > 0 ? { trailMetrics } : {})
     }
   } finally {
     fboSession.dispose()
