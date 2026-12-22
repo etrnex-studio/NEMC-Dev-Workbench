@@ -183,9 +183,18 @@ function createHostBridgeCallbacks(input: {
         }
       }
     }),
-    onFaulted: (info) => void refs.workerManager?.handleFaulted(info),
-    onIdleShutdown: (id) => void refs.workerManager?.handleIdleShutdown(id),
-    onUnexpectedExit: (id, code) => void refs.workerManager?.handleUnexpectedExit(id, code)
+    onFaulted: (info) => {
+      deps.offscreenRenderer?.destroyForPlugin(info.pluginId)
+      void refs.workerManager?.handleFaulted(info)
+    },
+    onIdleShutdown: (id) => {
+      deps.offscreenRenderer?.destroyForPlugin(id)
+      void refs.workerManager?.handleIdleShutdown(id)
+    },
+    onUnexpectedExit: (id, code) => {
+      deps.offscreenRenderer?.destroyForPlugin(id)
+      void refs.workerManager?.handleUnexpectedExit(id, code)
+    }
   })
   refs.workerHost = host
   return host

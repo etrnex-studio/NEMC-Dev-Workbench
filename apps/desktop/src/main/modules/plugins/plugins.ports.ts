@@ -2,6 +2,9 @@
 import type {
   JsonSchemaObject,
   PluginCommandContribution,
+  PluginOffscreenFrameResult,
+  PluginOffscreenRenderInput,
+  PluginOffscreenSessionInput,
   PluginPermission,
   PluginProjectAssetEntry,
   PluginRpcCapability,
@@ -210,6 +213,26 @@ export interface PluginsPlatformPort {
   invoke(channel: string, payload: unknown): Promise<Result<unknown>>
 }
 
+/** 宿主为插件提供的离屏 HTML/CSS/SVG/Canvas 透明帧渲染窄端口。 */
+interface PluginOffscreenRendererPort {
+  renderHtml(
+    pluginId: string,
+    input: PluginOffscreenRenderInput
+  ): Promise<PluginOffscreenFrameResult>
+  createSession(
+    pluginId: string,
+    input: PluginOffscreenSessionInput
+  ): Promise<{ readonly sessionId: string }>
+  renderFrame(
+    pluginId: string,
+    sessionId: string,
+    frameContext?: Readonly<Record<string, unknown>>
+  ): Promise<PluginOffscreenFrameResult>
+  destroySession(pluginId: string, sessionId: string): Promise<void>
+  destroyForPlugin(pluginId: string): void
+  dispose(): void
+}
+
 export interface PluginsDeps {
   readonly createWorkerHost: (callbacks: PluginWorkerHostCallbacks) => PluginWorkerHostPort
   readonly net: PluginNetPort
@@ -219,6 +242,7 @@ export interface PluginsDeps {
   readonly testing: PluginsTestingPort
   readonly projects: PluginsProjectsPort
   readonly platformApi?: PluginsPlatformPort
+  readonly offscreenRenderer?: PluginOffscreenRendererPort
   readonly dialogs: PluginsDialogsPort
   readonly openToolWindow: (
     pluginId: string,

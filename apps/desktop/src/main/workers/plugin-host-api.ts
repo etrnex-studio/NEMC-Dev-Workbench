@@ -103,7 +103,15 @@ function createUiHostApi(invoke: HostInvoker): PluginHostApi['ui'] {
     setViewSchema: (viewId, schema) => invoke('ui', 'setViewSchema', { viewId, schema }),
     postIframeMessage: (viewId, message) => invoke('ui', 'postIframeMessage', { viewId, message }),
     registerMediaArtifact: (filePath, mimeType, viewId) =>
-      invoke('ui', 'registerMediaArtifact', { filePath, mimeType, ...(viewId ? { viewId } : {}) })
+      invoke('ui', 'registerMediaArtifact', { filePath, mimeType, ...(viewId ? { viewId } : {}) }),
+    renderOffscreenHtml: (input) => invoke('ui', 'renderOffscreenHtml', input),
+    createOffscreenSession: (input) => invoke('ui', 'createOffscreenSession', input),
+    renderOffscreenFrame: (sessionId, frameContext) =>
+      invoke('ui', 'renderOffscreenFrame', {
+        sessionId,
+        ...(frameContext ? { frameContext } : {})
+      }),
+    destroyOffscreenSession: (sessionId) => invoke('ui', 'destroyOffscreenSession', { sessionId })
   }
 }
 

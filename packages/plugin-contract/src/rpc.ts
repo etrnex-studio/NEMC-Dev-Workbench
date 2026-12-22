@@ -138,10 +138,40 @@ export interface PluginTasksApi {
   onCancel(taskId: string, cb: () => void | Promise<void>): () => void
 }
 
+export interface PluginOffscreenRenderInput {
+  readonly html: string
+  readonly width: number
+  readonly height: number
+  readonly transparent?: boolean
+  readonly frameContext?: Readonly<Record<string, unknown>>
+}
+
+export interface PluginOffscreenSessionInput {
+  readonly html: string
+  readonly width: number
+  readonly height: number
+  readonly transparent?: boolean
+}
+
+export interface PluginOffscreenFrameResult {
+  readonly pngBase64: string
+  readonly width: number
+  readonly height: number
+}
+
 export interface PluginUiApi {
   setViewSchema(viewId: string, schema: DeclarativeNode): Promise<void>
   postIframeMessage(viewId: string, msg: unknown): Promise<void>
   registerMediaArtifact(filePath: string, mimeType: string, viewId?: string): Promise<string>
+  renderOffscreenHtml?(input: PluginOffscreenRenderInput): Promise<PluginOffscreenFrameResult>
+  createOffscreenSession?(
+    input: PluginOffscreenSessionInput
+  ): Promise<{ readonly sessionId: string }>
+  renderOffscreenFrame?(
+    sessionId: string,
+    frameContext?: Readonly<Record<string, unknown>>
+  ): Promise<PluginOffscreenFrameResult>
+  destroyOffscreenSession?(sessionId: string): Promise<void>
 }
 
 export interface PluginSidecarHandle {

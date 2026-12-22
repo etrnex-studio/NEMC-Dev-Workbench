@@ -35,6 +35,7 @@ export const PLUGIN_PERMISSIONS = [
   'mcp:tools',
   'editor:slots',
   'ui:webview',
+  'ui:offscreen-renderer',
   'platform:read',
   'platform:write',
   'platform:publish'
@@ -131,6 +132,12 @@ export const PLUGIN_PERMISSION_META: Readonly<Record<PluginPermission, PluginPer
   },
   'ui:webview': {
     permission: 'ui:webview',
+    domain: 'ui',
+    risk: 'low',
+    highRisk: false
+  },
+  'ui:offscreen-renderer': {
+    permission: 'ui:offscreen-renderer',
     domain: 'ui',
     risk: 'low',
     highRisk: false
