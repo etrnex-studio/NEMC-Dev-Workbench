@@ -47,11 +47,11 @@ const GROUP_SECTIONS: Record<McpToolGroup, string> = {
   studio_anim: `编辑器 · 模型与动作（studio_anim_*）：
 - 面向工作台 3D 模型与骨骼动画编辑器内存会话，支持项目模型/动画文件及内置虚拟角色（builtin://steve、builtin://alex）。
 - 标准协同闭环：
-  1. 先用 studio_anim_sessions 或 studio_anim_open 获取会话 tabId，再调用 studio_anim_inspect 了解骨骼层级、关节限位、挂载片段关键帧与接地状态；
-  2. 默认所有姿态与动画改动（studio_anim_pose_ik、studio_anim_simulate_physics、studio_anim_edit_timeline）均写入草稿槽位（target="draft"），大改 live 前可用 studio_anim_checkpoint 留档；
-  3. 每次姿态或关键帧修改后，调用 studio_anim_render_sheet(target="draft") 渲染多视角/时间轴接触表 PNG 亲自审图（检查穿模、足部悬空或接地、对称性与动作弧线）；
-  4. 骨架侧写配置（关节限位、IK 链、物理骨骼组、地面偏移、骨骼别名与姿态预设库）通过 studio_anim_rig_config 维护；
-  5. 经 studio_anim_draft_ops 应用草稿且用户确认保存时，才调用 studio_anim_validate_save(confirmSave=true) 完成骨骼/平台校验并原子写盘（内置角色几何体为只读，仅可保存挂载动画或 Sidecar）。`,
+  1. 先用 studio_anim_sessions 或 studio_anim_open 获取会话 tabId，再调用 studio_anim_inspect 了解骨骼层级、锁定骨（lockedBones）、多段脊柱链（spineChain / spineWeights）、3 段柔弯 IK 链（ikChains）、关节限位、挂载片段关键帧与接地状态；
+  2. 默认所有姿态与动画改动（studio_anim_pose_ik、studio_anim_pose_ik_batch、studio_anim_simulate_physics〔含 ik_follow 双持附着烘焙与 secondary_spring 弹簧〕、studio_anim_edit_timeline）均写入草稿槽位（target="draft"），大改 live 前可用 studio_anim_checkpoint 留档；
+  3. 每次姿态或关键帧修改后，调用 studio_anim_render_sheet(target="draft")（支持 PNG/WebP 与 3D 速度热力 motionTrails）渲染多视角接触表亲自审图，或调用 studio_anim_render_preview_clip 导出 0.25x/0.5x/1x 慢放或原速 GIF/APNG 循环预览动图检视连贯性与刀光弧线；
+  4. 骨架侧写配置（set_rig_meta 持久化锁定骨/柔弯权重/脊柱权重、DQS 弯折、战斗基准、attach_prop 内置武器预设或简易参考盒、姿态预设库）通过 studio_anim_rig_config 维护；
+  5. 保存前先调用只读免弹窗的 studio_anim_validate（默认 target="auto" 校验草稿）排查缺失/大小写不匹配骨名、Bedrock Bezier 烘焙新增帧数与草稿/磁盘差异；经 studio_anim_draft_ops 应用草稿且用户确认保存时，再调用 studio_anim_validate_save(confirmSave=true) 完成原子写盘（内置角色几何体为只读，仅可保存挂载动画或 Sidecar）。`,
   projects: `项目（project_*）：
 - 只读：projects_list、project_detail、project_uuid_plan、project_review_result。
 - 本地编辑与生命周期：project_create、project_update_info、project_update_packs、project_pack_add/remove、project_rescan_packs、project_pack_lists_sync、project_world_create/update、project_uuid_regenerate、project_add/remove_dependency、project_set_cover、project_bind/unbind、project_git_init/set_remote/git_commit/git_push、project_review、project_remove/delete。

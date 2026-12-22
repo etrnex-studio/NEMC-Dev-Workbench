@@ -1,10 +1,10 @@
 /** 模型与动作运行时子域公开出口。 */
 export {
-  animRenderSheetOp,
   isAnimFilePath,
   resolveModelAnimContext,
   type ResolvedModelAnimContext
 } from './model-anim.context'
+export { animRenderPreviewClipOp, animRenderSheetOp } from './model-anim.render-rpc'
 export { computeModelAnimDraftDiff } from './model-anim.diff'
 export {
   animDraftApplyOp,
@@ -20,6 +20,7 @@ export {
   pickExternalPreviewModelOp
 } from './model-anim.preview-rig'
 export {
+  animValidateOp,
   animValidateSaveOp,
   buildValidationIssues,
   modelAnimHostSaveHooks

@@ -181,13 +181,19 @@ const rigBoneRoleSchema = z.enum([
   'custom'
 ])
 
+const flexWeightsSchema = z
+  .tuple([z.number().finite().min(0).max(1), z.number().finite().min(0).max(1)])
+  .refine(([a, b]) => a + b > 0, 'flexSplitWeights sum must be positive')
+
 const rigIkChainSchema = z
   .object({
     id: idSchema,
     name: z.string().trim().min(1).max(128),
     bones: z.array(z.string().min(1).max(128)).min(1).max(32),
     effector: z.string().min(1).max(128),
-    poleVector: vec3Schema.optional()
+    poleVector: vec3Schema.optional(),
+    flexSplitBone: z.string().trim().min(1).max(128).optional(),
+    flexSplitWeights: flexWeightsSchema.optional()
   })
   .strict()
 
@@ -255,7 +261,11 @@ const rigSecondarySpringChainSchema = z
     gravityScale: z.number().finite().min(-100).max(100),
     windVec: vec3Schema,
     dragFactor: z.number().finite().min(0).max(1e6),
-    maxAngleDeg: z.number().finite().min(0).max(180)
+    maxAngleDeg: z.number().finite().min(0).max(180),
+    mass: z.number().finite().min(0.01).max(1000).optional(),
+    maxDepth: z.number().int().min(1).max(32).optional(),
+    excludeBones: z.array(z.string().trim().min(1).max(128)).max(64).optional(),
+    additive: z.boolean().optional()
   })
   .strict()
 
@@ -270,7 +280,15 @@ const rigPhysicsMetaSchema = z
     fulcrumSensitivity: z.number().finite().min(0).max(1),
     combatFrames: z.array(combatFrameItemSchema).max(256).optional(),
     physicsCollider: rigPhysicsColliderSchema.optional(),
-    secondaryChains: z.array(rigSecondarySpringChainSchema).max(32).optional()
+    secondaryChains: z.array(rigSecondarySpringChainSchema).max(32).optional(),
+    lockedBones: z.array(z.string().trim().min(1).max(128)).max(128).optional(),
+    spineChain: z.array(z.string().trim().min(1).max(128)).max(8).optional(),
+    spineWeights: z
+      .array(z.number().finite().min(0).max(1))
+      .min(1)
+      .max(8)
+      .refine((arr) => arr.reduce((a, b) => a + b, 0) > 0, 'spineWeights sum must be positive')
+      .optional()
   })
   .strict()
 

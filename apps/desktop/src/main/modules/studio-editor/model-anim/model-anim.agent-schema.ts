@@ -1,11 +1,30 @@
 /** 模型与动作编辑器 Agent 协同、草稿提案、渲染器 RPC 与高语义工具 IPC 入参 zod schema。 */
 import { z } from 'zod'
+import {
+  animTargetSchema,
+  boneNameListSchema,
+  boneNameSchema,
+  builtinPropPresetSchema,
+  idSchema,
+  ikChainIdSchema,
+  interpolationSchema,
+  mirrorModeSchema,
+  motionTrailSpecSchema,
+  pathSchema,
+  poseBatchFrameSchema,
+  poseChestSchema,
+  poseHeadSchema,
+  poseLimbsSchema,
+  posePelvisSchema,
+  primitiveBoxPropSchema,
+  propScaleVec3Schema,
+  resetLocalSchema,
+  timelineStepSchema,
+  vec3Schema,
+  viewAngleSchema
+} from './model-anim.agent-subschemas'
 
-const idSchema = z.string().trim().min(1).max(128)
-const pathSchema = z.string().trim().min(1).max(1024)
-const vec3Schema = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()])
-const vec2Schema = z.tuple([z.number().finite(), z.number().finite()])
-const animTargetSchema = z.enum(['draft', 'live'])
+const exportTargetPlatformSchema = z.enum(['bedrock', 'geckolib4', 'player_animator', 'all'])
 
 export const animDraftPreviewSchema = z.object({ tabId: idSchema }).strict()
 export const animDraftApplySchema = z
@@ -19,10 +38,19 @@ export const animDraftDiscardSchema = z
   .object({ tabId: idSchema, notifyRenderer: z.boolean().optional() })
   .strict()
 
+export const animValidateSchema = z
+  .object({
+    tabId: idSchema,
+    target: z.enum(['auto', 'draft', 'live']).optional(),
+    targetPlatform: exportTargetPlatformSchema.optional(),
+    clipName: z.string().trim().min(1).max(128).optional()
+  })
+  .strict()
+
 export const animValidateSaveSchema = z
   .object({
     tabId: idSchema,
-    targetPlatform: z.enum(['bedrock', 'geckolib4', 'player_animator', 'all']).optional(),
+    targetPlatform: exportTargetPlatformSchema.optional(),
     confirmSave: z.boolean().optional(),
     includeDraft: z.boolean().optional(),
     overwrite: z.boolean().optional(),
@@ -58,8 +86,11 @@ const previewModelStateSchema = z
 const attachmentStateSchema = z
   .object({
     id: idSchema,
-    filePath: pathSchema,
-    targetBone: z.string().trim().min(1).max(128),
+    sourceKind: z.enum(['project', 'builtin_preset', 'primitive_box']).optional(),
+    filePath: pathSchema.optional(),
+    builtinPreset: builtinPropPresetSchema.optional(),
+    primitiveBox: primitiveBoxPropSchema.optional(),
+    targetBone: boneNameSchema,
     offset: vec3Schema,
     rotationDeg: vec3Schema,
     scale: vec3Schema
@@ -116,14 +147,31 @@ export const animRenderSheetSchema = z
     target: z.enum(['live', 'draft', 'overlay']).optional(),
     clipName: z.string().trim().min(1).max(128).optional(),
     timestamps: z.array(z.number().finite().min(0).max(3600)).min(1).max(8).optional(),
-    views: z
-      .array(z.enum(['three_quarter', 'front', 'side', 'top']))
-      .min(1)
-      .max(4)
-      .optional(),
+    views: z.array(viewAngleSchema).min(1).max(4).optional(),
     cellWidth: z.number().int().min(128).max(512).optional(),
     cellHeight: z.number().int().min(128).max(512).optional(),
-    showGuides: z.boolean().optional()
+    showGuides: z.boolean().optional(),
+    outputFormat: z.enum(['png', 'webp']).optional(),
+    motionTrails: z.array(motionTrailSpecSchema).max(8).optional()
+  })
+  .strict()
+
+export const animRenderPreviewClipSchema = z
+  .object({
+    tabId: idSchema,
+    target: z.enum(['live', 'draft', 'overlay']).optional(),
+    clipName: z.string().trim().min(1).max(128).optional(),
+    view: viewAngleSchema.optional(),
+    format: z.enum(['gif', 'apng']).optional(),
+    playbackSpeed: z.enum(['0.25x', '0.5x', '1x']).optional(),
+    fps: z.number().int().min(6).max(24).optional(),
+    maxFrames: z.number().int().min(2).max(48).optional(),
+    width: z.number().int().min(128).max(384).optional(),
+    height: z.number().int().min(128).max(384).optional(),
+    startTimeSec: z.number().finite().min(0).max(3600).optional(),
+    endTimeSec: z.number().finite().min(0).max(3600).optional(),
+    showGuides: z.boolean().optional(),
+    motionTrails: z.array(motionTrailSpecSchema).max(8).optional()
   })
   .strict()
 
@@ -133,45 +181,32 @@ export const animPoseIkSchema = z
     target: animTargetSchema.optional(),
     clipName: z.string().trim().min(1).max(128).optional(),
     timeSec: z.number().finite().min(0).max(3600).optional(),
-    pelvis: z
-      .object({
-        positionOffset: vec3Schema.optional(),
-        rotationDeg: vec3Schema.optional(),
-        targetWorld: vec3Schema.optional()
-      })
-      .strict()
-      .optional(),
-    chest: z
-      .object({
-        mode: z.enum(['chest_move', 'aim']),
-        targetWorld: vec3Schema.optional(),
-        rotationDeg: vec3Schema.optional(),
-        stiffness: z.number().finite().min(0).max(1).optional()
-      })
-      .strict()
-      .optional(),
-    head: z
-      .object({ lookAtWorld: vec3Schema.optional(), rotationDeg: vec3Schema.optional() })
-      .strict()
-      .optional(),
-    limbs: z
-      .array(
-        z
-          .object({
-            chain: z.enum(['arm_l', 'arm_r', 'leg_l', 'leg_r']),
-            targetWorld: vec3Schema,
-            poleDirection: vec3Schema.optional(),
-            blend: z.number().finite().min(0).max(1).optional()
-          })
-          .strict()
-      )
-      .max(4)
-      .optional(),
+    pelvis: posePelvisSchema.optional(),
+    chest: poseChestSchema.optional(),
+    head: poseHeadSchema.optional(),
+    limbs: poseLimbsSchema.optional(),
     groundFeet: z.boolean().optional(),
     lockTorso: z.boolean().optional(),
-    mirror: z.enum(['left_to_right', 'right_to_left', 'swap']).optional(),
-    resetLocal: z.enum(['all', 'upper_body', 'lower_body', 'limbs']).optional(),
-    interpolation: z.enum(['linear', 'catmullrom', 'step', 'bezier']).optional()
+    lockedBones: boneNameListSchema.optional(),
+    mirror: mirrorModeSchema.optional(),
+    resetLocal: resetLocalSchema.optional(),
+    interpolation: interpolationSchema.optional()
+  })
+  .strict()
+
+export const animPoseIkBatchSchema = z
+  .object({
+    tabId: idSchema,
+    target: animTargetSchema.optional(),
+    clipName: z.string().trim().min(1).max(128).optional(),
+    frames: z.array(poseBatchFrameSchema).min(1).max(256),
+    lockedBones: boneNameListSchema.optional(),
+    lockTorso: z.boolean().optional(),
+    groundFeet: z.boolean().optional(),
+    interpolation: interpolationSchema.optional(),
+    decimate: z.boolean().optional(),
+    posTolerance: z.number().finite().min(0.001).max(10).optional(),
+    rotToleranceDeg: z.number().finite().min(0.01).max(45).optional()
   })
   .strict()
 
@@ -180,8 +215,22 @@ export const animSimulatePhysicsSchema = z
     tabId: idSchema,
     target: animTargetSchema.optional(),
     clipName: z.string().trim().min(1).max(128).optional(),
-    mode: z.enum(['throw_catch', 'apex_aim', 'obb_bounce', 'secondary_spring', 'space_switch']),
-    boneName: z.string().trim().min(1).max(128),
+    mode: z.enum([
+      'throw_catch',
+      'apex_aim',
+      'obb_bounce',
+      'secondary_spring',
+      'space_switch',
+      'ik_follow'
+    ]),
+    boneName: boneNameSchema.optional(),
+    chain: ikChainIdSchema.optional(),
+    referenceBone: boneNameSchema.optional(),
+    localOffset: vec3Schema.optional(),
+    poleDirection: vec3Schema.optional(),
+    sampleFps: z.number().int().min(5).max(120).optional(),
+    lockedBones: boneNameListSchema.optional(),
+    lockTorso: z.boolean().optional(),
     startTimeSec: z.number().finite().min(0).max(3600).optional(),
     endTimeSec: z.number().finite().min(0).max(3600).optional(),
     startPos: vec3Schema.optional(),
@@ -195,57 +244,20 @@ export const animSimulatePhysicsSchema = z
     restitution: z.number().finite().min(0).max(1).optional(),
     friction: z.number().finite().min(0).max(2).optional(),
     springChainId: z.string().trim().min(1).max(64).optional(),
+    maxDepth: z.number().int().min(1).max(32).optional(),
+    excludeBones: z.array(boneNameSchema).max(64).optional(),
+    stiffness: z.number().finite().min(0).max(1e6).optional(),
+    damping: z.number().finite().min(0).max(1).optional(),
+    mass: z.number().finite().min(0.01).max(1000).optional(),
+    maxAngleDeg: z.number().finite().min(0).max(180).optional(),
+    gravityScale: z.number().finite().min(-100).max(100).optional(),
+    windVec: vec3Schema.optional(),
+    dragFactor: z.number().finite().min(0).max(1e6).optional(),
+    additive: z.boolean().optional(),
     spaceTarget: z.enum(['world', 'parent', 'bone']).optional(),
-    spaceReferenceBone: z.string().trim().min(1).max(128).optional(),
+    spaceReferenceBone: boneNameSchema.optional(),
     posTolerance: z.number().finite().min(0.001).max(10).optional(),
     rotToleranceDeg: z.number().finite().min(0.01).max(45).optional()
-  })
-  .strict()
-
-const timelineStepSchema = z
-  .object({
-    op: z.enum([
-      'set_keyframe',
-      'delete_keyframe',
-      'set_interpolation',
-      'set_bezier_handles',
-      'scale_speed',
-      'mirror_pose',
-      'euler_filter',
-      'set_combat_window',
-      'delete_combat_window',
-      'set_effect_event',
-      'delete_effect_event',
-      'set_clip_meta'
-    ]),
-    boneName: z.string().trim().min(1).max(128).optional(),
-    channel: z.enum(['rotation', 'position', 'scale']).optional(),
-    timeSec: z.number().finite().min(0).max(3600).optional(),
-    value: vec3Schema.optional(),
-    preValue: vec3Schema.optional(),
-    postValue: vec3Schema.optional(),
-    interpolation: z.enum(['linear', 'catmullrom', 'step', 'bezier']).optional(),
-    bezierIn: vec2Schema.optional(),
-    bezierOut: vec2Schema.optional(),
-    startTimeSec: z.number().finite().min(0).max(3600).optional(),
-    endTimeSec: z.number().finite().min(0).max(3600).optional(),
-    speedScale: z.number().finite().min(0.05).max(20).optional(),
-    mirrorMode: z.enum(['left_to_right', 'right_to_left', 'swap']).optional(),
-    combatId: idSchema.optional(),
-    combatKind: z.enum(['windup', 'active', 'hitstop', 'cancel', 'recovery']).optional(),
-    label: z.string().trim().min(1).max(128).optional(),
-    effectKind: z.enum(['sound_effects', 'particle_effects', 'timeline_events']).optional(),
-    effectName: z.string().trim().min(1).max(256).optional(),
-    effectLocator: z.string().trim().min(1).max(128).optional(),
-    effectPreEffectScript: z.string().max(1024).optional(),
-    clipLengthSec: z.number().finite().min(0.01).max(3600).optional(),
-    loopMode: z.enum(['loop', 'once', 'hold_on_last_frame']).optional(),
-    overridePreviousAnimation: z.boolean().optional(),
-    animTimeUpdate: z.string().max(1024).optional(),
-    blendWeight: z.string().max(512).optional(),
-    startDelay: z.string().max(512).optional(),
-    loopDelay: z.string().max(512).optional(),
-    extraFields: z.looseObject({}).optional()
   })
   .strict()
 
@@ -266,6 +278,7 @@ export const animRigConfigSchema = z
     action: z.enum([
       'get',
       'auto_rig',
+      'set_rig_meta',
       'set_dqs_bend',
       'set_stance_pose',
       'switch_preview_model',
@@ -278,6 +291,27 @@ export const animRigConfigSchema = z
     ]),
     previewVariant: z.enum(['steve', 'alex']).optional(),
     previewModelPath: pathSchema.optional(),
+    rigPatch: z
+      .object({
+        lockedBones: boneNameListSchema.optional(),
+        flexSplitOverrides: z
+          .array(
+            z
+              .object({
+                chainId: idSchema,
+                weights: z.tuple([
+                  z.number().finite().min(0).max(1),
+                  z.number().finite().min(0).max(1)
+                ])
+              })
+              .strict()
+          )
+          .max(16)
+          .optional(),
+        spineWeights: z.array(z.number().finite().min(0).max(1)).min(1).max(8).optional()
+      })
+      .strict()
+      .optional(),
     bendPatch: z
       .object({
         enabled: z.boolean().optional(),
@@ -301,11 +335,13 @@ export const animRigConfigSchema = z
     propSpec: z
       .object({
         id: idSchema.optional(),
-        filePath: pathSchema,
-        targetBone: z.string().trim().min(1).max(128),
+        filePath: pathSchema.optional(),
+        builtinPreset: builtinPropPresetSchema.optional(),
+        primitiveBox: primitiveBoxPropSchema.optional(),
+        targetBone: boneNameSchema,
         offset: vec3Schema.optional(),
         rotationDeg: vec3Schema.optional(),
-        scale: vec3Schema.optional()
+        scale: propScaleVec3Schema.optional()
       })
       .strict()
       .optional(),

@@ -1,5 +1,4 @@
-/** 模型与动作导出兼容性校验、待写入文件清点、宿主挂载/Sidecar 写盘与 confirmSave 原子落盘用例。 */
-import { stat } from 'node:fs/promises'
+/** 模型与动作校验落盘、宿主挂载/Sidecar 写盘与 confirmSave 原子提交用例。 */
 import {
   validateRigSidecarDocument,
   type RigSidecarDocument
@@ -7,11 +6,10 @@ import {
 import { fail, isOk, ok, type Result } from '@workbench/shared'
 import type {
   AnimValidateSaveInput,
-  AnimValidateSaveResult,
-  AnimValidationIssue
+  AnimValidateSaveResult
 } from '../../../../shared/dto/studio-editor'
 import { writeAtomically } from '../../../infra/json-store'
-import { resolveRigSidecarPath, resolveSessionSourceKey, saveRigMetaOp } from '../rig-meta'
+import { resolveSessionSourceKey, saveRigMetaOp } from '../rig-meta'
 import {
   broadcastAllWindows,
   emitSceneChanged,
@@ -22,59 +20,18 @@ import {
   type EditorSession,
   type ModelAnimHostSaveHooks
 } from '../sessions'
-import {
-  isAnimFilePath,
-  resolveModelAnimContext,
-  type ResolvedModelAnimContext
-} from './model-anim.context'
+import { isAnimFilePath, type ResolvedModelAnimContext } from './model-anim.context'
 import { animDraftApplyOp } from './model-anim.draft'
 import { buildValidationIssues } from './model-anim.scene'
-import { ensureModelAnimRuntime, guardBuiltinGeometrySave } from './model-anim.virtual'
+import {
+  animValidateOp,
+  buildValidationContextReport,
+  reportExtraFields,
+  type ValidationBundle
+} from './model-anim.validate'
+import { guardBuiltinGeometrySave } from './model-anim.virtual'
 
-export { buildValidationIssues }
-
-async function resolveSidecarWritePath(
-  ctx: EditorRuntimeContext,
-  opts: {
-    readonly session: EditorSession
-    readonly v: ResolvedModelAnimContext
-    readonly includeDraft: boolean
-  }
-): Promise<string | null> {
-  const { session, v, includeDraft } = opts
-  const projRes = await ctx.deps.projectOf(session.projectId)
-  if (!isOk(projRes)) return null
-  const sidePath = resolveRigSidecarPath(projRes.value.dir, v.sourceKey)
-  if (!isOk(sidePath)) return null
-  const draftSidecar = includeDraft
-    ? ensureModelAnimRuntime(session).draft?.draftSidecarJson
-    : undefined
-  const effectiveSidecar = draftSidecar ?? session.sidecarCurrentText
-  const changed = effectiveSidecar !== undefined && effectiveSidecar !== session.sidecarSavedText
-  if (changed) return sidePath.value.filePath
-  const existing = await stat(sidePath.value.filePath).catch(() => null)
-  return existing ? sidePath.value.filePath : null
-}
-
-async function collectFilesToWrite(
-  ctx: EditorRuntimeContext,
-  opts: {
-    readonly session: EditorSession
-    readonly v: ResolvedModelAnimContext
-    readonly includeDraft: boolean
-  }
-): Promise<string[]> {
-  const { session, v } = opts
-  const files: string[] = []
-  if (v.targetSource === 'mounted_anim' && session.mountedAnim) {
-    files.push(session.mountedAnim.filePath)
-  } else if (v.targetSource === 'session_text' && !isVirtualBuiltinPath(session.filePath)) {
-    files.push(session.filePath)
-  }
-  const sidecarFile = await resolveSidecarWritePath(ctx, opts)
-  if (sidecarFile) files.push(sidecarFile)
-  return files
-}
+export { animValidateOp, buildValidationIssues }
 
 async function writePrimaryAnimationOrHost(
   ctx: EditorRuntimeContext,
@@ -99,10 +56,7 @@ async function writePrimaryAnimationOrHost(
   return ok(undefined)
 }
 
-function resolveCanonicalSidecarToSave(
-  session: EditorSession,
-  fallback: RigSidecarDocument
-): RigSidecarDocument {
+function resolveCanonicalSidecar(session: EditorSession, fallback: RigSidecarDocument) {
   if (!session.sidecarCurrentText) return fallback
   try {
     const parsed = validateRigSidecarDocument(JSON.parse(session.sidecarCurrentText))
@@ -119,11 +73,10 @@ async function persistSidecarOnSave(
   v: ResolvedModelAnimContext
 ): Promise<Result<void>> {
   if (!session.sidecarCurrentText) return ok(undefined)
-  const canonicalSidecar = resolveCanonicalSidecarToSave(session, v.rawSidecar)
   const savedSide = await saveRigMetaOp(ctx, {
     projectId: session.projectId,
     sourceKey: v.sourceKey,
-    sidecar: canonicalSidecar
+    sidecar: resolveCanonicalSidecar(session, v.rawSidecar)
   })
   if (!isOk(savedSide)) return savedSide
   if (savedSide.value.saved) session.sidecarSavedText = session.sidecarCurrentText
@@ -170,7 +123,7 @@ async function performSaveAndBroadcast(
     readonly v: ResolvedModelAnimContext
     readonly input: AnimValidateSaveInput
     readonly filesToWrite: string[]
-    readonly issues: AnimValidationIssue[]
+    readonly report: ValidationBundle
   }
 ): Promise<Result<AnimValidateSaveResult>> {
   const saved = await commitValidatedSave(ctx, {
@@ -196,33 +149,11 @@ async function performSaveAndBroadcast(
     saved: true,
     pendingDraft: false,
     filesToWrite: opts.filesToWrite,
-    issues: opts.issues,
-    mcdkReloadTriggered: false
+    mcdkReloadTriggered: false,
+    ...reportExtraFields(opts.report),
+    pendingDraftDiff: null,
+    unsavedDiskDiff: null
   })
-}
-
-function collectValidationReport(
-  session: EditorSession,
-  v: ResolvedModelAnimContext,
-  input: AnimValidateSaveInput
-) {
-  const isReadonlyTarget =
-    v.targetSource !== 'mounted_anim' && isVirtualBuiltinPath(session.filePath)
-  const issues = buildValidationIssues({
-    doc: v.doc,
-    rawDoc: v.rawDoc,
-    animText: v.effectiveAnimText,
-    sidecar: v.sidecar,
-    targetPlatform: input.targetPlatform ?? 'bedrock'
-  })
-  if (isReadonlyTarget) {
-    issues.push({
-      severity: 'error',
-      code: 'studio_anim_builtin_readonly',
-      message: '内置人偶几何体为只读且未挂载外部动画文件，无法保存到磁盘'
-    })
-  }
-  return { isReadonlyTarget, issues, hasErrors: issues.some((i) => i.severity === 'error') }
 }
 
 /** 执行 Bedrock/Java 兼容性校验；仅当 confirmSave=true 且无阻塞错误时原子写盘。 */
@@ -231,48 +162,45 @@ export async function animValidateSaveOp(
   session: EditorSession,
   input: AnimValidateSaveInput
 ): Promise<Result<AnimValidateSaveResult>> {
-  const resolved = await resolveModelAnimContext(ctx, session, {
-    target: input.includeDraft ? 'auto' : 'live',
-    requireClip: false
+  const includeDraft = Boolean(input.includeDraft)
+  const res = await buildValidationContextReport(ctx, session, {
+    target: includeDraft ? 'auto' : 'live',
+    targetPlatform: input.targetPlatform ?? 'bedrock',
+    includeDraft
   })
-  if (!isOk(resolved)) return resolved
-  const v = resolved.value
-  if (input.confirmSave && v.hasDraft && !input.includeDraft) {
+  if (!isOk(res)) return res
+  const { v, report, filesToWrite } = res.value
+  if (input.confirmSave && v.hasDraft && !includeDraft) {
     return fail('invalid', '存在未应用的草稿提案，请先应用或传 includeDraft=true 再保存', {
       code: 'studio_anim_pending_draft_unapplied'
     })
   }
-  const { isReadonlyTarget, issues, hasErrors } = collectValidationReport(session, v, input)
-  const filesToWrite = await collectFilesToWrite(ctx, {
-    session,
-    v,
-    includeDraft: Boolean(input.includeDraft)
-  })
   if (!input.confirmSave) {
     return ok({
       tabId: session.tabId,
       validated: true,
-      readyToSave: !hasErrors,
+      readyToSave: !report.hasErrors,
       saved: false,
       pendingDraft: v.hasDraft,
       filesToWrite,
-      issues,
-      mcdkReloadTriggered: false
+      mcdkReloadTriggered: false,
+      ...reportExtraFields(report)
     })
   }
-  if (isReadonlyTarget) return guardBuiltinGeometrySave(session)
-  if (hasErrors) {
-    return fail('invalid', issues.find((i) => i.severity === 'error')?.message ?? '校验失败', {
-      code: 'studio_anim_validation_failed'
-    })
+  if (report.isReadonlyTarget) return guardBuiltinGeometrySave(session)
+  if (report.hasErrors) {
+    return fail(
+      'invalid',
+      report.issues.find((i) => i.severity === 'error')?.message ?? '校验失败',
+      {
+        code: 'studio_anim_validation_failed'
+      }
+    )
   }
-  return performSaveAndBroadcast(ctx, { session, v, input, filesToWrite, issues })
+  return performSaveAndBroadcast(ctx, { session, v, input, filesToWrite, report })
 }
 
-async function saveMountedAnimIfDirty(
-  ctx: EditorRuntimeContext,
-  session: EditorSession
-): Promise<Result<boolean>> {
+async function saveMountedAnimIfDirty(ctx: EditorRuntimeContext, session: EditorSession) {
   const m = session.mountedAnim
   if (!m || m.currentText === m.savedText) return ok(false)
   const res = await saveAnimationFileOp(ctx, {
@@ -284,14 +212,10 @@ async function saveMountedAnimIfDirty(
   return isOk(res) ? ok(true) : res
 }
 
-async function saveModelAnimSidecarIfDirty(
-  ctx: EditorRuntimeContext,
-  session: EditorSession
-): Promise<Result<boolean>> {
+async function saveModelAnimSidecarIfDirty(ctx: EditorRuntimeContext, session: EditorSession) {
   if (
     session.kind !== 'model_anim' ||
-    session.sidecarCurrentText === undefined ||
-    session.sidecarCurrentText === null ||
+    !session.sidecarCurrentText ||
     session.sidecarCurrentText === session.sidecarSavedText
   ) {
     return ok(false)
@@ -319,8 +243,7 @@ export const modelAnimHostSaveHooks: ModelAnimHostSaveHooks = {
     if (!isOk(mRes)) return mRes
     try {
       const sRes = await saveModelAnimSidecarIfDirty(ctx, session)
-      if (!isOk(sRes)) return sRes
-      return ok({ mountedDirty: mRes.value, sidecarSaved: sRes.value })
+      return isOk(sRes) ? ok({ mountedDirty: mRes.value, sidecarSaved: sRes.value }) : sRes
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       return fail('invalid', `骨骼 Sidecar JSON 解析失败：${msg}`, { code: 'invalid_rig_sidecar' })

@@ -28,6 +28,7 @@ import {
 import { saveRigMetaOp } from '../rig-meta'
 import { emitSceneChanged, type EditorRuntimeContext, type EditorSession } from '../sessions'
 import { collectResetBones } from './anim-ops.inspect'
+import { applyRigMetaPatch } from './anim-ops.rig-meta-patch'
 import { handleRigPreviewOrProp } from './anim-ops.rig-props'
 
 const POSE_LIB_ACTIONS = new Set<AnimRigConfigInput['action']>([
@@ -79,34 +80,44 @@ function captureStanceFromClip(
   return out
 }
 
+function buildStanceBasePosePatch(
+  v: ResolvedModelAnimContext,
+  patch: NonNullable<AnimRigConfigInput['stancePatch']>
+): StanceBasePoseConfig {
+  const prev = v.rawSidecar.stanceBasePose ?? { enabled: true, squatDepth: 0.25, boneOffsets: {} }
+  const squatDepth = patch.squatDepth ?? prev.squatDepth
+  const armBend = patch.armBend ?? prev.armBend
+  const boneOffsets =
+    patch.captureFromClipTimeSec !== undefined
+      ? captureStanceFromClip(v, patch.captureFromClipTimeSec)
+      : computeStancePoseFromDepth(v.doc, v.sidecar.rigMeta, { squatDepth, armBend })
+  return { enabled: patch.enabled ?? prev.enabled, squatDepth, armBend, boneOffsets }
+}
+
 function buildUpdatedSidecar(
   v: ResolvedModelAnimContext,
   input: AnimRigConfigInput
-): RigSidecarDocument {
-  if (input.action === 'auto_rig') return { ...v.rawSidecar, rigMeta: inferRigPhysicsMeta(v.doc) }
+): Result<RigSidecarDocument> {
+  if (input.action === 'auto_rig') {
+    return ok({ ...v.rawSidecar, rigMeta: inferRigPhysicsMeta(v.doc) })
+  }
+  if (input.action === 'set_rig_meta') {
+    if (!input.rigPatch) {
+      return fail('invalid', 'set_rig_meta 缺少 rigPatch 参数', { code: 'invalid_request' })
+    }
+    const patched = applyRigMetaPatch(v, input.rigPatch)
+    return isOk(patched) ? ok({ ...v.rawSidecar, rigMeta: patched.value }) : patched
+  }
   if (input.action === 'set_dqs_bend' && input.bendPatch) {
-    return {
+    return ok({
       ...v.rawSidecar,
       bendConfig: buildBendPatch(v.rawSidecar.bendConfig, input.bendPatch)
-    }
+    })
   }
   if (input.action === 'set_stance_pose' && input.stancePatch) {
-    const prev = v.rawSidecar.stanceBasePose ?? { enabled: true, squatDepth: 0.25, boneOffsets: {} }
-    const squatDepth = input.stancePatch.squatDepth ?? prev.squatDepth
-    const armBend = input.stancePatch.armBend ?? prev.armBend
-    const boneOffsets =
-      input.stancePatch.captureFromClipTimeSec !== undefined
-        ? captureStanceFromClip(v, input.stancePatch.captureFromClipTimeSec)
-        : computeStancePoseFromDepth(v.doc, v.sidecar.rigMeta, { squatDepth, armBend })
-    const stanceBasePose: StanceBasePoseConfig = {
-      enabled: input.stancePatch.enabled ?? prev.enabled,
-      squatDepth,
-      armBend,
-      boneOffsets
-    }
-    return { ...v.rawSidecar, stanceBasePose }
+    return ok({ ...v.rawSidecar, stanceBasePose: buildStanceBasePosePatch(v, input.stancePatch) })
   }
-  return v.rawSidecar
+  return ok(v.rawSidecar)
 }
 
 async function persistRigSidecarUpdate(
@@ -284,16 +295,19 @@ async function handleRigPoseLibrary(
 
 function readRigConfigSnapshot(
   session: EditorSession,
-  v: ResolvedModelAnimContext
+  v: ResolvedModelAnimContext,
+  target: 'draft' | 'live'
 ): AnimRigConfigResult {
   const rt = ensureModelAnimRuntime(session)
+  const attachments =
+    target !== 'live' && rt.draft?.draftAttachments ? rt.draft.draftAttachments : rt.attachments
   return {
     tabId: session.tabId,
     rigMeta: v.sidecar.rigMeta,
     bendConfig: v.sidecar.bendConfig ?? null,
     stanceBasePose: v.sidecar.stanceBasePose ?? null,
     previewModel: stripExternalPreviewRawText(rt.previewModel),
-    attachments: rt.attachments,
+    attachments,
     poseLibrary: v.sidecar.poseLibrary ?? []
   }
 }
@@ -308,10 +322,14 @@ async function dispatchRigConfigUpdate(
   }
 ): Promise<Result<AnimRigConfigResult>> {
   const { session, v, input, target } = opts
-  if (input.action === 'get') return ok(readRigConfigSnapshot(session, v))
-  if (PREVIEW_PROP_ACTIONS.has(input.action)) return handleRigPreviewOrProp(ctx, session, input)
+  if (input.action === 'get') return ok(readRigConfigSnapshot(session, v, target))
+  if (PREVIEW_PROP_ACTIONS.has(input.action)) {
+    return handleRigPreviewOrProp(ctx, session, { ...input, target })
+  }
   if (POSE_LIB_ACTIONS.has(input.action)) return handleRigPoseLibrary(ctx, { session, v, input })
-  const nextSidecar = buildUpdatedSidecar(v, input)
+  const nextSidecarRes = buildUpdatedSidecar(v, input)
+  if (!isOk(nextSidecarRes)) return nextSidecarRes
+  const nextSidecar = nextSidecarRes.value
   const saved = await persistRigSidecarUpdate(ctx, {
     session,
     v,

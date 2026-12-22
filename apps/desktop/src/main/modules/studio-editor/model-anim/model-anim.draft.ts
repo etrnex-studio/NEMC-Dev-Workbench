@@ -7,7 +7,8 @@ import type {
   ModelAnimDraftComparison,
   ModelAnimDraftDiscardResult,
   ModelAnimDraftPayload,
-  ModelAnimDraftSummary
+  ModelAnimDraftSummary,
+  SessionAttachmentState
 } from '../../../../shared/dto/studio-editor'
 import {
   broadcastAllWindows,
@@ -54,6 +55,7 @@ interface AnimWriteOpts {
   readonly liveAnimText: string | null
   readonly nextAnimText: string | null
   readonly nextSidecarJson?: string | null
+  readonly nextAttachments?: readonly SessionAttachmentState[]
   readonly notes?: string
 }
 
@@ -75,6 +77,23 @@ function hasMountedTargetMismatch(draft: ModelAnimDraftPayload, session: EditorS
   )
 }
 
+function resolveNextDraftPayloads(
+  reusable: ModelAnimDraftPayload | null,
+  baseSidecarJson: string | null,
+  opts: AnimWriteOpts
+) {
+  const fallbackSidecar = reusable ? reusable.draftSidecarJson : baseSidecarJson
+  const draftSidecarJson =
+    opts.nextSidecarJson !== undefined ? opts.nextSidecarJson : fallbackSidecar
+  const draftAnimText =
+    opts.targetSource === 'sidecar_only'
+      ? null
+      : (opts.nextAnimText ?? reusable?.draftAnimText ?? null)
+  const draftAttachments =
+    opts.nextAttachments !== undefined ? [...opts.nextAttachments] : reusable?.draftAttachments
+  return { draftSidecarJson, draftAnimText, draftAttachments }
+}
+
 function resolveDraftBase(
   existing: ModelAnimDraftPayload | null,
   session: EditorSession,
@@ -83,41 +102,36 @@ function resolveDraftBase(
   const reusable = existing && isSameDraftTarget(existing, opts) ? existing : null
   const baseAnimText = reusable ? reusable.baseAnimText : opts.liveAnimText
   const baseSidecarJson = reusable ? reusable.baseSidecarJson : (session.sidecarCurrentText ?? null)
-  const fallbackSidecar = reusable ? reusable.draftSidecarJson : baseSidecarJson
-  const draftSidecarJson =
-    opts.nextSidecarJson !== undefined ? opts.nextSidecarJson : fallbackSidecar
-  return { reusable, baseAnimText, baseSidecarJson, draftSidecarJson }
+  return {
+    reusable,
+    baseAnimText,
+    baseSidecarJson,
+    ...resolveNextDraftPayloads(reusable, baseSidecarJson, opts)
+  }
 }
 
 function upsertDraftEdit(ctx: EditorRuntimeContext, session: EditorSession, opts: AnimWriteOpts) {
   const rt = ensureModelAnimRuntime(session)
   const existing = rt.draft
-  const { reusable, baseAnimText, baseSidecarJson, draftSidecarJson } = resolveDraftBase(
-    existing,
-    session,
-    opts
-  )
-  const draftAnimText =
-    opts.targetSource === 'sidecar_only'
-      ? null
-      : (opts.nextAnimText ?? reusable?.draftAnimText ?? null)
+  const b = resolveDraftBase(existing, session, opts)
   const { summary } = computeModelAnimDraftDiff({
-    baseAnimText,
-    draftAnimText,
-    baseSidecarJson,
-    draftSidecarJson,
+    baseAnimText: b.baseAnimText,
+    draftAnimText: b.draftAnimText,
+    baseSidecarJson: b.baseSidecarJson,
+    draftSidecarJson: b.draftSidecarJson,
     notes: opts.notes
   })
   const payload: ModelAnimDraftPayload = {
-    draftId: reusable?.draftId ?? `anim_dr_${randomBytes(4).toString('hex')}`,
-    createdAt: reusable?.createdAt ?? Date.now(),
-    label: reusable?.label ?? opts.label,
+    draftId: b.reusable?.draftId ?? `anim_dr_${randomBytes(4).toString('hex')}`,
+    createdAt: b.reusable?.createdAt ?? Date.now(),
+    label: b.reusable?.label ?? opts.label,
     targetSource: opts.targetSource,
     mountedFilePath: opts.mountedFilePath,
-    baseAnimText,
-    draftAnimText,
-    baseSidecarJson,
-    draftSidecarJson,
+    baseAnimText: b.baseAnimText,
+    draftAnimText: b.draftAnimText,
+    baseSidecarJson: b.baseSidecarJson,
+    draftSidecarJson: b.draftSidecarJson,
+    ...(b.draftAttachments !== undefined ? { draftAttachments: b.draftAttachments } : {}),
     summary
   }
   rt.draft = payload
@@ -217,6 +231,13 @@ export function animDraftPreviewOp(session: EditorSession): Result<ModelAnimDraf
   })
 }
 
+function commitDraftAttachmentsToRuntime(
+  rt: ReturnType<typeof ensureModelAnimRuntime>,
+  draft: ModelAnimDraftPayload
+): void {
+  if (draft.draftAttachments) rt.attachments = [...draft.draftAttachments]
+}
+
 /** 将 model_anim 草稿原子应用到实时会话并压入撤销栈。 */
 export async function animDraftApplyOp(
   ctx: EditorRuntimeContext,
@@ -245,6 +266,7 @@ export async function animDraftApplyOp(
     nextAnimText: draft.draftAnimText,
     ...(draft.draftSidecarJson !== null ? { nextSidecarJson: draft.draftSidecarJson } : {})
   })
+  commitDraftAttachmentsToRuntime(rt, draft)
   const sidecarApplied =
     draft.draftSidecarJson !== null && draft.draftSidecarJson !== draft.baseSidecarJson
   rt.draft = null

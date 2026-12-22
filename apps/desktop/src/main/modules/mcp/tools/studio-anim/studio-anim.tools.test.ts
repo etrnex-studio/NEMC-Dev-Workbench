@@ -1,4 +1,4 @@
-/** studio_anim 11 个高语义 MCP 工具 Schema 扁平性、权限分层、作用域路由、richResult 与工作流单测。 */
+/** studio_anim 14 个高语义 MCP 工具 Schema 扁平性、权限分层、作用域路由、richResult 与工作流单测。 */
 import { describe, expect, it, vi } from 'vitest'
 import { createMcpServer } from '@workbench/mcp-server'
 import { fail, isOk, ok } from '@workbench/shared'
@@ -18,14 +18,25 @@ const STUDIO_ANIM_NAMES = [
   'studio_anim_open',
   'studio_anim_inspect',
   'studio_anim_render_sheet',
+  'studio_anim_render_preview_clip',
   'studio_anim_pose_ik',
+  'studio_anim_pose_ik_batch',
   'studio_anim_simulate_physics',
   'studio_anim_edit_timeline',
   'studio_anim_rig_config',
   'studio_anim_draft_ops',
   'studio_anim_checkpoint',
+  'studio_anim_validate',
   'studio_anim_validate_save'
 ] as const
+
+const READ_TOOL_NAMES = new Set<string>([
+  'studio_anim_sessions',
+  'studio_anim_inspect',
+  'studio_anim_render_sheet',
+  'studio_anim_render_preview_clip',
+  'studio_anim_validate'
+])
 
 function hasForbiddenSchemaKey(node: unknown): boolean {
   if (!node || typeof node !== 'object') return false
@@ -36,7 +47,7 @@ function hasForbiddenSchemaKey(node: unknown): boolean {
 }
 
 describe('studio_anim MCP 工具注册、Schema 扁平化、权限与作用域路由', () => {
-  it('全部 11 个工具在 studio_anim 分组导出扁平 JSON Schema（无 oneOf/propertyNames）与合规 RE2/枚举', () => {
+  it('全部 14 个工具在 studio_anim 分组导出扁平 JSON Schema（无 oneOf/propertyNames）与合规 RE2/枚举', () => {
     const groupTools = MCP_TOOLS.filter((t) => t.group === 'studio_anim')
     expect(groupTools.map((t) => t.name)).toEqual([...STUDIO_ANIM_NAMES])
 
@@ -61,13 +72,10 @@ describe('studio_anim MCP 工具注册、Schema 扁平化、权限与作用域�
         expect(tool.risk).toBe('write')
         expect(view.defaultPermission).toBe('ask')
         expect(permissionOf(tool, {})).toBe('ask')
-      } else if (
-        tool.name === 'studio_anim_sessions' ||
-        tool.name === 'studio_anim_inspect' ||
-        tool.name === 'studio_anim_render_sheet'
-      ) {
+      } else if (READ_TOOL_NAMES.has(tool.name)) {
         expect(tool.risk).toBe('read')
         expect(view.defaultPermission).toBe('allow')
+        expect(descriptorOf(tool).annotations?.readOnlyHint).toBe(true)
       } else {
         expect(tool.risk).toBe('local')
         expect(view.defaultPermission).toBe('allow')
@@ -426,7 +434,180 @@ describe('studio_anim 工具参数校验与 IPC 契约', () => {
     ])
   })
 
-  it('createMcpServer + createToolHost 在 compact&scope=studio_anim 下仅直出 11 个 studio_anim 工具与 2 个元工具', async () => {
+  it('studio_anim_validate、studio_anim_render_preview_clip、studio_anim_pose_ik_batch 与新参数契约', async () => {
+    const { call, calls } = fakeCall({
+      'studio-editor:anim-validate': {
+        tabId: 'tab_ma_1',
+        target: 'draft',
+        validated: true,
+        readyToSave: true,
+        pendingDraft: true,
+        filesToWrite: ['animations/hero.animation.json'],
+        issues: [],
+        missingBonesByClip: {},
+        bedrockBakeEstimate: {
+          hasBezier: true,
+          hasIsolatedCatmullrom: false,
+          originalKeyframes: 4,
+          bakedKeyframes: 16,
+          addedKeyframes: 12,
+          byClip: []
+        },
+        pendingDraftDiff: null,
+        unsavedDiskDiff: null
+      },
+      'studio-editor:anim-render-preview-clip': {
+        tabId: 'tab_ma_1',
+        clipName: 'slash',
+        target: 'draft',
+        view: 'three_quarter',
+        format: 'gif',
+        mimeType: 'image/gif',
+        dataBase64: 'R0lGODlh',
+        byteLength: 1024,
+        width: 256,
+        height: 256,
+        frameCount: 12,
+        fps: 12,
+        playbackSpeed: '0.5x',
+        durationSec: 2,
+        startTimeSec: 0,
+        endTimeSec: 1
+      },
+      'studio-editor:anim-pose-ik-batch': {
+        tabId: 'tab_ma_1',
+        target: 'draft',
+        clipName: 'slash',
+        frameCount: 2,
+        timeRangeSec: [0.1, 0.5],
+        solvedBones: ['leftArm', 'leftElbow'],
+        effectiveLockedBones: ['body'],
+        clampingWarnings: [],
+        decimated: true,
+        summary: null
+      },
+      'studio-editor:anim-simulate-physics': {
+        tabId: 'tab_ma_1',
+        target: 'draft',
+        clipName: 'slash',
+        mode: 'ik_follow',
+        boneName: 'arm_l',
+        startTimeSec: 0,
+        endTimeSec: 1,
+        apexTimeSec: null,
+        apexPos: null,
+        bounceTimestampsSec: [],
+        keyframeCount: 10,
+        posTolerance: 0.15,
+        rotToleranceDeg: 1.0,
+        effectiveLockedBones: [],
+        draftSummary: null
+      },
+      'studio-editor:anim-rig-config': { tabId: 'tab_ma_1', ok: true }
+    })
+
+    const valRes = await run(
+      'studio_anim_validate',
+      { tabId: 'tab_ma_1', target: 'auto', targetPlatform: 'bedrock' },
+      call
+    )
+    expect(isOk(valRes)).toBe(true)
+
+    const clipRes = await run(
+      'studio_anim_render_preview_clip',
+      {
+        tabId: 'tab_ma_1',
+        format: 'gif',
+        playbackSpeed: '0.5x',
+        fps: 12,
+        maxFrames: 24,
+        motionTrails: [{ target: 'prop:sword:tip', colorMode: 'speed_heatmap' }]
+      },
+      call
+    )
+    expect(isOk(clipRes)).toBe(true)
+    const renderedClip = renderOutput(clipRes)
+    expect(renderedClip.content[0]).toEqual({
+      type: 'image',
+      data: 'R0lGODlh',
+      mimeType: 'image/gif'
+    })
+    const clipMeta = JSON.parse((renderedClip.content[1] as { readonly text: string }).text) as {
+      readonly dataBase64?: string
+      readonly playbackSpeed: string
+    }
+    expect(clipMeta.dataBase64).toBeUndefined()
+    expect(clipMeta.playbackSpeed).toBe('0.5x')
+
+    const batchRes = await run(
+      'studio_anim_pose_ik_batch',
+      {
+        tabId: 'tab_ma_1',
+        frames: [
+          { timeSec: 0.1, limbs: [{ chain: 'arm_l', targetWorld: [-5, 14, -5] }] },
+          { timeSec: 0.5, limbs: [{ chain: 'arm_l', targetWorld: [-5, 18, -7] }] }
+        ],
+        lockedBones: ['body'],
+        decimate: true
+      },
+      call
+    )
+    expect(isOk(batchRes)).toBe(true)
+    expect(calls.some(([ch]) => ch === 'studio-editor:anim-pose-ik-batch')).toBe(true)
+
+    const followRes = await run(
+      'studio_anim_simulate_physics',
+      {
+        tabId: 'tab_ma_1',
+        mode: 'ik_follow',
+        chain: 'arm_l',
+        referenceBone: 'weapon',
+        localOffset: [0, 2, -4],
+        sampleFps: 30,
+        lockedBones: []
+      },
+      call
+    )
+    expect(isOk(followRes)).toBe(true)
+
+    const rigRes = await run(
+      'studio_anim_rig_config',
+      {
+        tabId: 'tab_ma_1',
+        action: 'set_rig_meta',
+        rigPatch: {
+          lockedBones: ['body'],
+          flexSplitOverrides: [{ chainId: 'left_arm', weights: [0.4, 0.6] }],
+          spineWeights: [0.3, 0.35, 0.35]
+        }
+      },
+      call
+    )
+    expect(isOk(rigRes)).toBe(true)
+
+    const propRes = await run(
+      'studio_anim_rig_config',
+      {
+        tabId: 'tab_ma_1',
+        action: 'attach_prop',
+        propSpec: {
+          id: 'sword',
+          builtinPreset: 'mc_chokuto',
+          targetBone: 'rightItem',
+          scale: [1.2, 1.2, 1.2]
+        }
+      },
+      call
+    )
+    expect(isOk(propRes)).toBe(true)
+
+    const batchTool = MCP_TOOLS.find((t) => t.name === 'studio_anim_pose_ik_batch')!
+    expect(batchTool.schema.safeParse({ tabId: 'tab_ma_1', frames: [] }).success).toBe(false)
+    const previewTool = MCP_TOOLS.find((t) => t.name === 'studio_anim_render_preview_clip')!
+    expect(previewTool.schema.safeParse({ tabId: 'tab_ma_1', maxFrames: 49 }).success).toBe(false)
+  })
+
+  it('createMcpServer + createToolHost 在 compact&scope=studio_anim 下仅直出 14 个 studio_anim 工具与 2 个元工具', async () => {
     const approvals = createApprovals({
       changed: vi.fn(),
       focus: () => {},

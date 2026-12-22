@@ -1,7 +1,6 @@
-/** 模型与动作 Agent 核心用例：会话上下文解析与离屏 Contact Sheet 渲染。 */
+/** 模型与动作 Agent 核心用例：会话上下文解析（并重导出离屏渲染用例）。 */
 import {
   decodeBedrockAnimation,
-  diagnosePoseKinematics,
   expandSingleSegmentBendRig,
   inferRigPhysicsMeta,
   normalizeRigMeta,
@@ -11,21 +10,11 @@ import {
   type SceneDocument
 } from '@workbench/mc-model-anim-engine'
 import { fail, isOk, ok, type Result } from '@workbench/shared'
-import type {
-  AnimRenderSheetInput,
-  AnimRenderSheetResult,
-  ContactSheetViewAngle,
-  RigSidecarSourceKey
-} from '../../../../shared/dto/studio-editor'
+import type { RigSidecarSourceKey } from '../../../../shared/dto/studio-editor'
 import { formatRigModelKey, loadRigMetaOp, resolveSessionSourceKey } from '../rig-meta'
 import { normalizePathKey, type EditorRuntimeContext, type EditorSession } from '../sessions'
-import type { EditorRendererRpcPort } from '../studio-editor.ports'
 import { isAnimFilePath, resolveSessionSceneDoc } from './model-anim.scene'
-import {
-  attachExternalPreviewForRpc,
-  ensureModelAnimRuntime,
-  getSessionActiveClip
-} from './model-anim.virtual'
+import { ensureModelAnimRuntime, getSessionActiveClip } from './model-anim.virtual'
 
 export { isAnimFilePath }
 
@@ -67,8 +56,7 @@ function parseSidecarOrDefault(
     try {
       const parsed = validateRigSidecarDocument(JSON.parse(sidecarJson))
       if (parsed.valid) {
-        const normalized = normalizeRigMeta(doc, parsed.value.rigMeta)
-        return { ...parsed.value, rigMeta: normalized.meta }
+        return { ...parsed.value, rigMeta: normalizeRigMeta(doc, parsed.value.rigMeta).meta }
       }
     } catch {
       // 损坏的缓存侧车文本回退为重新推断默认骨骼配置
@@ -112,19 +100,6 @@ async function ensureCachedSidecar(
   }
 }
 
-function pickActiveClip(
-  clips: readonly AnimationClip[],
-  clipName: string | undefined,
-  requireClip: boolean
-) {
-  if (!clipName) return ok(clips[0] ?? null)
-  const hit = clips.find((c) => c.name === clipName) ?? null
-  if (!hit && requireClip) {
-    return fail('invalid', `找不到动画剪辑：${clipName}`, { code: 'studio_anim_clip_not_found' })
-  }
-  return ok(hit)
-}
-
 function isMountedDraftMismatch(
   draft: NonNullable<ReturnType<typeof ensureModelAnimRuntime>['draft']>,
   mountedFilePath: string | null
@@ -157,11 +132,10 @@ function readDraftTexts(
   const effectiveAnimText = useDraft ? (draft.draftAnimText ?? live) : live
   const sidecarRaw =
     useDraft && draft.draftSidecarJson ? draft.draftSidecarJson : session.sidecarCurrentText
-  const curSide = session.sidecarCurrentText ?? null
   const baseChanged =
     mountedMismatch ||
     draft.baseAnimText !== opts.liveAnimText ||
-    (draft.baseSidecarJson ?? null) !== curSide
+    (draft.baseSidecarJson ?? null) !== (session.sidecarCurrentText ?? null)
   return { effectiveAnimText, sidecarRaw, hasDraft: true, baseChanged }
 }
 
@@ -171,23 +145,27 @@ function resolveClipSelection(
   opts: { readonly explicitName?: string; readonly requireClip: boolean }
 ) {
   const savedClip = getSessionActiveClip(session)
-  const effectiveClipName =
+  const name =
     opts.explicitName ??
     (savedClip && clips.some((c) => c.name === savedClip) ? savedClip : undefined)
-  return pickActiveClip(clips, effectiveClipName, opts.requireClip)
+  if (!name) return ok(clips[0] ?? null)
+  const hit = clips.find((c) => c.name === name) ?? null
+  if (!hit && opts.requireClip) {
+    return fail('invalid', `找不到动画剪辑：${name}`, { code: 'studio_anim_clip_not_found' })
+  }
+  return ok(hit)
 }
 
 function applyOptionalBendRig(
   rawDoc: SceneDocument,
   rawSidecar: RigSidecarDocument,
-  expandBend: boolean
-): { readonly doc: SceneDocument; readonly sidecar: RigSidecarDocument } {
-  if (!expandBend || !rawSidecar.bendConfig?.enabled) {
-    return { doc: rawDoc, sidecar: rawSidecar }
-  }
+  expand: boolean
+) {
+  if (!expand || !rawSidecar.bendConfig?.enabled) return { doc: rawDoc, sidecar: rawSidecar }
   const expanded = expandSingleSegmentBendRig(rawDoc, rawSidecar.rigMeta, rawSidecar.bendConfig)
-  if (!expanded.applied) return { doc: rawDoc, sidecar: rawSidecar }
-  return { doc: expanded.doc, sidecar: { ...rawSidecar, rigMeta: expanded.rigMeta } }
+  return expanded.applied
+    ? { doc: expanded.doc, sidecar: { ...rawSidecar, rigMeta: expanded.rigMeta } }
+    : { doc: rawDoc, sidecar: rawSidecar }
 }
 
 export async function resolveModelAnimContext(
@@ -243,168 +221,5 @@ export async function resolveModelAnimContext(
     activeClip: clipRes.value,
     hasDraft: texts.hasDraft,
     baseChanged: texts.baseChanged
-  })
-}
-
-function defaultTimestampsForClip(clip: AnimationClip): number[] {
-  const len = Math.max(0.1, clip.length)
-  return [0, 0.33, 0.67, 1].map((r) => Number((len * r).toFixed(3)))
-}
-
-function resolveSheetTimestamps(input: AnimRenderSheetInput, clip: AnimationClip | null): number[] {
-  if (input.timestamps?.length) return [...input.timestamps]
-  return clip ? defaultTimestampsForClip(clip) : [0]
-}
-
-function buildSheetSnapshotValue(
-  current: EditorSession,
-  resolved: ResolvedModelAnimContext,
-  input: AnimRenderSheetInput
-) {
-  const clip = resolved.activeClip
-  const timestamps = resolveSheetTimestamps(input, clip)
-  const views: ContactSheetViewAngle[] = input.views?.length
-    ? [...input.views]
-    : ['three_quarter', 'front', 'side']
-  const diagnosticsByTime = timestamps.map((timeSec) =>
-    diagnosePoseKinematics({
-      doc: resolved.doc,
-      ...(clip ? { clip } : { poses: new Map() }),
-      timeSec,
-      rigMeta: resolved.sidecar.rigMeta,
-      stanceBasePose: resolved.sidecar.stanceBasePose
-    })
-  )
-  const rt = ensureModelAnimRuntime(current)
-  return {
-    resolved,
-    clipName: clip?.name ?? '',
-    timestamps,
-    views,
-    diagnosticsByTime,
-    rt,
-    targetMode: input.target ?? (rt.draft ? ('overlay' as const) : ('live' as const))
-  }
-}
-
-async function prepareRenderSheetSnapshot(
-  ctx: EditorRuntimeContext,
-  session: EditorSession,
-  input: AnimRenderSheetInput
-) {
-  return ctx.sessions.serial(session.tabId, async () => {
-    const current = ctx.sessions.get(session.tabId)
-    if (!current) return fail('invalid', '会话已关闭', { code: 'editor_tab_not_found' })
-    const mode = input.target === 'draft' ? 'draft' : input.target === 'live' ? 'live' : 'auto'
-    const resolved = await resolveModelAnimContext(ctx, current, {
-      target: mode,
-      clipName: input.clipName,
-      requireClip: Boolean(input.clipName)
-    })
-    if (!isOk(resolved)) return resolved
-    if (!resolved.value.activeClip && resolved.value.targetSource !== 'sidecar_only') {
-      return fail('invalid', '未找到可用的动画剪辑', { code: 'studio_anim_clip_not_found' })
-    }
-    return ok(buildSheetSnapshotValue(current, resolved.value, input))
-  })
-}
-
-function summarizeSheetIssues(
-  diagnosticsByTime: readonly ReturnType<typeof diagnosePoseKinematics>[]
-): string[] {
-  const out: string[] = []
-  for (const d of diagnosticsByTime) {
-    if (!d.comDiagnostics.balanced) {
-      out.push(`t=${d.timeSec}s 重心超出足部支撑多边形 (margin=${d.supportMarginPx})`)
-    }
-    if (d.jointLimitViolations.length > 0) {
-      out.push(`t=${d.timeSec}s 存在 ${d.jointLimitViolations.length} 处关节限位越界`)
-    }
-  }
-  return out
-}
-
-async function invokeRenderSheetRpc(
-  ctx: EditorRuntimeContext,
-  opts: {
-    readonly tabId: string
-    readonly rpc: EditorRendererRpcPort
-    readonly input: AnimRenderSheetInput
-    readonly snap: ReturnType<typeof buildSheetSnapshotValue>
-  }
-) {
-  const { tabId, rpc, input, snap } = opts
-  const currentSession = ctx.sessions.get(tabId)
-  if (!currentSession) {
-    return fail('invalid', '会话已关闭', { code: 'editor_tab_not_found' })
-  }
-  const currentWin = ctx.windows.windowOfTab(tabId)
-  if (!currentWin) {
-    return fail('invalid', '渲染器窗口或 RPC 不可用，无法生成 Contact Sheet', {
-      code: 'editor_renderer_unavailable'
-    })
-  }
-  const { resolved, clipName, timestamps, views, rt, targetMode } = snap
-  return rpc.request({
-    windowId: currentWin.windowId,
-    tabId,
-    method: 'model-anim:render-contact-sheet',
-    params: {
-      tabId,
-      clipName,
-      targetMode,
-      animText: resolved.liveAnimText,
-      draftAnimText: rt.draft?.draftAnimText ?? null,
-      sidecarJson: currentSession.sidecarCurrentText ?? null,
-      draftSidecarJson: rt.draft?.draftSidecarJson ?? null,
-      timestamps,
-      views,
-      cellWidth: input.cellWidth ?? 256,
-      cellHeight: input.cellHeight ?? 256,
-      showGuides: input.showGuides !== false,
-      previewModel: attachExternalPreviewForRpc(currentSession, rt.previewModel),
-      attachments: rt.attachments
-    }
-  })
-}
-
-/** 调度渲染器离屏 FBO 生成多时刻×多视角 Contact Sheet PNG 并附数值运动学诊断。 */
-export async function animRenderSheetOp(
-  ctx: EditorRuntimeContext,
-  opts: {
-    readonly session: EditorSession
-    readonly rpc?: EditorRendererRpcPort
-    readonly input: AnimRenderSheetInput
-  }
-): Promise<Result<AnimRenderSheetResult>> {
-  const { session, rpc, input } = opts
-  const win = ctx.windows.windowOfTab(session.tabId)
-  if (!win || !rpc) {
-    return fail('invalid', '渲染器窗口或 RPC 不可用，无法生成 Contact Sheet', {
-      code: 'editor_renderer_unavailable'
-    })
-  }
-  const snap = await prepareRenderSheetSnapshot(ctx, session, input)
-  if (!isOk(snap)) return snap
-  const rpcRes = await invokeRenderSheetRpc(ctx, {
-    tabId: session.tabId,
-    rpc,
-    input,
-    snap: snap.value
-  })
-  if (!isOk(rpcRes)) return rpcRes
-  const { clipName, timestamps, views, diagnosticsByTime, targetMode } = snap.value
-  return ok({
-    tabId: session.tabId,
-    clipName,
-    target: targetMode,
-    timestamps,
-    views,
-    pngBase64: rpcRes.value.pngBase64,
-    width: rpcRes.value.width,
-    height: rpcRes.value.height,
-    cellCount: rpcRes.value.cellCount,
-    diagnosticsByTime: diagnosticsByTime as unknown as Record<string, unknown>[],
-    summaryIssues: summarizeSheetIssues(diagnosticsByTime)
   })
 }

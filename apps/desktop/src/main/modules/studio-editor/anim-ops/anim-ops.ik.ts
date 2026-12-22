@@ -28,6 +28,8 @@ function resolveChainEffectorBone(
   readonly solverMode: 'two_bone' | 'ccd'
   readonly chainLength: number
   readonly poleVector?: Vec3
+  readonly flexSplitBone?: string
+  readonly flexSplitWeights?: readonly [number, number]
 } | null {
   const chainIdMap = {
     arm_l: 'left_arm',
@@ -45,7 +47,9 @@ function resolveChainEffectorBone(
       boneName: hasTipInDoc ? tipName : ikChain.effector,
       solverMode: isTwoBone ? 'two_bone' : 'ccd',
       chainLength: Math.max(1, ikChain.bones.length),
-      poleVector: ikChain.poleVector
+      poleVector: ikChain.poleVector,
+      ...(ikChain.flexSplitBone ? { flexSplitBone: ikChain.flexSplitBone } : {}),
+      ...(ikChain.flexSplitWeights ? { flexSplitWeights: ikChain.flexSplitWeights } : {})
     }
   }
   const defaultPole: Vec3 = chain.startsWith('arm') ? [0, 0, 1] : [0, 0, -1]
@@ -90,7 +94,9 @@ export function buildFbikEffectors(
       chainLength: resolved.chainLength,
       weight: limb.blend ?? 1,
       torsoFollow,
-      ...(pole ? { poleVector: [...pole] as Vec3 } : {})
+      ...(pole ? { poleVector: [...pole] as Vec3 } : {}),
+      ...(resolved.flexSplitBone ? { flexSplitBone: resolved.flexSplitBone } : {}),
+      ...(resolved.flexSplitWeights ? { flexSplitWeights: resolved.flexSplitWeights } : {})
     })
   }
   return out
@@ -163,8 +169,9 @@ export function applyGroundFeetShift(opts: {
   readonly groundBoneName: string | null
   readonly poses: Map<string, EvaluatedBonePose>
   readonly order: EulerOrder
+  readonly lockedSet?: ReadonlySet<string>
 }): number {
-  if (!opts.groundBoneName) return 0
+  if (!opts.groundBoneName || opts.lockedSet?.has(opts.groundBoneName.toLowerCase())) return 0
   const diag = diagnosePoseKinematics({
     doc: opts.doc,
     poses: opts.poses,
@@ -226,7 +233,7 @@ function buildChestSolveOpts(
 }
 
 export function buildSolveOptions(
-  input: AnimPoseIkInput,
+  input: Pick<AnimPoseIkInput, 'chest' | 'pelvis' | 'head' | 'groundFeet'>,
   ws: FbikSolveOptions['workspace'],
   fbikCtx: FbikRigContext
 ): FbikSolveOptions {

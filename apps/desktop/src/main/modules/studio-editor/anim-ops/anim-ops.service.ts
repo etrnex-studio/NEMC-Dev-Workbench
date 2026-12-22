@@ -14,7 +14,9 @@ import {
   animDraftApplyOp,
   animDraftDiscardOp,
   animDraftPreviewOp,
+  animRenderPreviewClipOp,
   animRenderSheetOp,
+  animValidateOp,
   animValidateSaveOp,
   listPreviewRigCandidatesOp,
   loadPreviewRigOp,
@@ -60,6 +62,7 @@ import {
 import { animInspectOp, buildModelAnimSceneView } from './anim-ops.inspect'
 import { animSimulatePhysicsOp } from './anim-ops.physics'
 import { solvePoseIkAndCommit } from './anim-ops.pose'
+import { animPoseIkBatchOp } from './anim-ops.pose-batch'
 import { animRigConfigOp } from './anim-ops.rig'
 import { animOpenOp, animSessionsOp } from './anim-ops.sessions'
 import { executeTimelineBatch } from './anim-ops.timeline'
@@ -202,6 +205,7 @@ async function animPoseIkOp(
     clipName: solved.clip.name,
     timeSec: input.timeSec ?? 0,
     solvedBones: solved.solvedBones,
+    effectiveLockedBones: input.lockedBones ?? v.sidecar.rigMeta.lockedBones ?? [],
     clampingWarnings: solved.clampingWarnings,
     pelvisDeltaY: solved.pelvisDeltaY,
     summary
@@ -281,53 +285,32 @@ function buildAgentOps(
   guards: KindSessionGuards,
   rpc: EditorRendererRpcPort
 ): StudioEditorModelAnimAgentOps {
-  const { runWithKind, readWithKind } = guards
+  const run = <T>(tabId: string, fn: (s: EditorSession) => Promise<Result<T>>) =>
+    guards.runWithKind(ctx, { tabId, expectedKind: 'model_anim' }, fn)
+  const read = <T>(tabId: string, fn: (s: EditorSession) => Promise<Result<T>> | Result<T>) =>
+    guards.readWithKind(ctx, { tabId, expectedKind: 'model_anim' }, fn)
   return {
-    animDraftPreview: (tabId) =>
-      readWithKind(ctx, { tabId, expectedKind: 'model_anim' }, (s) => animDraftPreviewOp(s)),
-    animDraftApply: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        animDraftApplyOp(ctx, s, input)
-      ),
+    animDraftPreview: (tabId) => read(tabId, (s) => animDraftPreviewOp(s)),
+    animDraftApply: (input) => run(input.tabId, (s) => animDraftApplyOp(ctx, s, input)),
     animDraftDiscard: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        animDraftDiscardOp(ctx, s, input.notifyRenderer)
-      ),
-    animValidateSave: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        animValidateSaveOp(ctx, s, input)
-      ),
-    syncAnimMeta: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        syncAnimMetaOp(ctx, s, input)
-      ),
+      run(input.tabId, (s) => animDraftDiscardOp(ctx, s, input.notifyRenderer)),
+    animValidate: (input) => read(input.tabId, (s) => animValidateOp(ctx, s, input)),
+    animValidateSave: (input) => run(input.tabId, (s) => animValidateSaveOp(ctx, s, input)),
+    syncAnimMeta: (input) => run(input.tabId, (s) => syncAnimMetaOp(ctx, s, input)),
     replyRendererRpc: (reply) => ok({ accepted: rpc.reply(reply) }),
     animSessions: (input) => Promise.resolve(animSessionsOp(ctx, input)),
     animOpen: (input) => animOpenOp(ctx, input),
-    animInspect: (input) =>
-      readWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        animInspectOp(ctx, s, input)
-      ),
+    animInspect: (input) => read(input.tabId, (s) => animInspectOp(ctx, s, input)),
     animRenderSheet: (input) =>
-      readWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        animRenderSheetOp(ctx, { session: s, rpc, input })
-      ),
-    animPoseIk: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        animPoseIkOp(ctx, s, input)
-      ),
+      read(input.tabId, (s) => animRenderSheetOp(ctx, { session: s, rpc, input })),
+    animRenderPreviewClip: (input) =>
+      read(input.tabId, (s) => animRenderPreviewClipOp(ctx, { session: s, rpc, input })),
+    animPoseIk: (input) => run(input.tabId, (s) => animPoseIkOp(ctx, s, input)),
+    animPoseIkBatch: (input) => run(input.tabId, (s) => animPoseIkBatchOp(ctx, s, input)),
     animSimulatePhysics: (input) =>
-      readWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        animSimulatePhysicsOp(ctx, { session: s, rpc, input })
-      ),
-    animEditTimeline: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        animEditTimelineOp(ctx, s, input)
-      ),
-    animRigConfig: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        animRigConfigOp(ctx, s, input)
-      )
+      read(input.tabId, (s) => animSimulatePhysicsOp(ctx, { session: s, rpc, input })),
+    animEditTimeline: (input) => run(input.tabId, (s) => animEditTimelineOp(ctx, s, input)),
+    animRigConfig: (input) => run(input.tabId, (s) => animRigConfigOp(ctx, s, input))
   }
 }
 
@@ -335,41 +318,24 @@ function buildCoreModelAnimOps(
   ctx: EditorRuntimeContext,
   guards: KindSessionGuards
 ): Pick<StudioEditorService, ModelAnimServiceKeys> {
-  const { runWithKind, readWithKind } = guards
+  const run = <T>(tabId: string, fn: (s: EditorSession) => Promise<Result<T>>) =>
+    guards.runWithKind(ctx, { tabId, expectedKind: 'model_anim' }, fn)
+  const read = <T>(tabId: string, fn: (s: EditorSession) => Promise<Result<T>> | Result<T>) =>
+    guards.readWithKind(ctx, { tabId, expectedKind: 'model_anim' }, fn)
   return {
-    modelLoad: (tabId) =>
-      readWithKind(ctx, { tabId, expectedKind: 'model_anim' }, (s) => modelLoadOp(ctx, s)),
-    modelCommit: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        modelCommitOp(ctx, s, input)
-      ),
-    modelHistory: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        modelHistoryOp(ctx, s, input)
-      ),
+    modelLoad: (tabId) => read(tabId, (s) => modelLoadOp(ctx, s)),
+    modelCommit: (input) => run(input.tabId, (s) => modelCommitOp(ctx, s, input)),
+    modelHistory: (input) => run(input.tabId, (s) => modelHistoryOp(ctx, s, input)),
     assetSearchTextures: (input) => assetSearchTexturesOp(ctx, input),
     assetTexturePreviews: (input) => assetTexturePreviewsOp(ctx, input),
-    textureInspect: (tabId) =>
-      readWithKind(ctx, { tabId, expectedKind: 'model_anim' }, (s) => textureInspectOp(ctx, s)),
-    textureCommit: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        textureCommitOp(ctx, s, input)
-      ),
-    textureHistory: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        textureHistoryOp(ctx, s, input)
-      ),
-    textureSavePng: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        textureSavePngOp(ctx, s, input)
-      ),
+    textureInspect: (tabId) => read(tabId, (s) => textureInspectOp(ctx, s)),
+    textureCommit: (input) => run(input.tabId, (s) => textureCommitOp(ctx, s, input)),
+    textureHistory: (input) => run(input.tabId, (s) => textureHistoryOp(ctx, s, input)),
+    textureSavePng: (input) => run(input.tabId, (s) => textureSavePngOp(ctx, s, input)),
     textureBindToTab: (input) => textureBindToTabOp(ctx, input),
     vanillaPlayerAssets: (projectId) => vanillaPlayerAssetsOp(ctx, projectId),
     readProjectText: (input) => readProjectTextOp(ctx, input),
-    combatFramesExport: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        combatFramesExportOp(ctx, s, input)
-      ),
+    combatFramesExport: (input) => run(input.tabId, (s) => combatFramesExportOp(ctx, s, input)),
     readProjectAudio: (input) => readProjectAudioOp(ctx, input),
     listProjectAudio: (projectId) => listProjectAudioOp(ctx, projectId),
     importProjectAudio: (input) => importProjectAudioOp(ctx, input),
@@ -378,10 +344,7 @@ function buildCoreModelAnimOps(
     pickExternalPreviewModel: (windowId) => pickExternalPreviewModelOp(ctx, windowId),
     createAnimationFile: (input) => createAnimationFileOp(ctx, input),
     saveAnimationFile: (input) => saveAnimationFileOp(ctx, input),
-    syncMountedAnim: (input) =>
-      runWithKind(ctx, { tabId: input.tabId, expectedKind: 'model_anim' }, (s) =>
-        syncMountedAnimOp(ctx, s, input)
-      ),
+    syncMountedAnim: (input) => run(input.tabId, (s) => syncMountedAnimOp(ctx, s, input)),
     rigMetaLoad: (input) => loadRigMetaOp(ctx, input),
     rigMetaSave: (input) => saveRigMetaSerializedOp(ctx, input),
     exportBendGeo: (input) => exportBendGeoOp(ctx, input)

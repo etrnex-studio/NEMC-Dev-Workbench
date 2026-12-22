@@ -7,6 +7,7 @@ import {
   diagnoseClipBoneMatch,
   diagnoseClipExportCompatibility,
   inspectBedrockRuntimeCompat,
+  normalizeClipsForBedrockRuntime,
   validateCombatFrames,
   validateRigSidecarDocument,
   type AnimationClip,
@@ -17,7 +18,10 @@ import {
 import { isOk } from '@workbench/shared'
 import type {
   AnimExportTargetPlatform,
-  AnimValidationIssue
+  AnimValidationIssue,
+  BedrockBakeEstimate,
+  BedrockClipBakeEstimate,
+  MissingRigBoneDetail
 } from '../../../../shared/dto/studio-editor'
 import { isRealPathInsideDir } from '../assets'
 import {
@@ -111,9 +115,7 @@ async function resolvePreviewModelDoc(
   if (preview.kind === 'builtin') {
     return buildProceduralPlayerRigDocument(preview.variant ?? 'steve')
   }
-  if (preview.kind === 'external') {
-    return resolveExternalPreviewDoc(session, preview.name)
-  }
+  if (preview.kind === 'external') return resolveExternalPreviewDoc(session, preview.name)
   if (preview.kind !== 'project' || !preview.filePath) return null
   return resolveProjectPreviewDoc(ctx, session, preview.filePath)
 }
@@ -179,17 +181,51 @@ const PLATFORM_MAP: Record<
   player_animator: 'pal'
 }
 
-function appendBedrockCompatIssues(clip: AnimationClip, issues: AnimValidationIssue[]): void {
+function countClipKeyframes(clip: AnimationClip): number {
+  let total = 0
+  for (const track of clip.tracks) total += track.keyframes.length
+  return total
+}
+
+function computeClipBedrockBakeEstimate(clip: AnimationClip): BedrockClipBakeEstimate {
   const compat = inspectBedrockRuntimeCompat([clip])
-  if (compat.hasBezier) {
+  const originalKeyframes = countClipKeyframes(clip)
+  if (!compat.hasBezier && !compat.hasIsolatedCatmullrom) {
+    return {
+      clipName: clip.name,
+      hasBezier: false,
+      hasIsolatedCatmullrom: false,
+      originalKeyframes,
+      bakedKeyframes: originalKeyframes,
+      addedKeyframes: 0
+    }
+  }
+  const normalized = normalizeClipsForBedrockRuntime([clip]).clips[0]
+  const bakedKeyframes = normalized ? countClipKeyframes(normalized) : originalKeyframes
+  return {
+    clipName: clip.name,
+    hasBezier: compat.hasBezier,
+    hasIsolatedCatmullrom: compat.hasIsolatedCatmullrom,
+    originalKeyframes,
+    bakedKeyframes,
+    addedKeyframes: Math.max(0, bakedKeyframes - originalKeyframes)
+  }
+}
+
+function appendBedrockCompatIssues(
+  clip: AnimationClip,
+  issues: AnimValidationIssue[]
+): BedrockClipBakeEstimate {
+  const est = computeClipBedrockBakeEstimate(clip)
+  if (est.hasBezier) {
     issues.push({
       severity: 'info',
       code: 'bedrock_bezier_will_bake_on_save',
-      message: `剪辑 ${clip.name} 包含 bezier 关键帧，落盘 Bedrock 1.8.0 时将自动按误差阈值重采样为标准 linear 关键帧`,
+      message: `剪辑 ${clip.name} 包含 bezier 关键帧，落盘 Bedrock 1.8.0 时将自动重采样为 linear（原 ${est.originalKeyframes} 帧，烘焙后 ${est.bakedKeyframes} 帧，预计新增 ${est.addedKeyframes} 帧）`,
       clipName: clip.name
     })
   }
-  if (compat.hasIsolatedCatmullrom) {
+  if (est.hasIsolatedCatmullrom) {
     issues.push({
       severity: 'info',
       code: 'bedrock_isolated_catmullrom_linearized',
@@ -197,6 +233,40 @@ function appendBedrockCompatIssues(clip: AnimationClip, issues: AnimValidationIs
       clipName: clip.name
     })
   }
+  return est
+}
+
+function appendClipBoneMatchIssues(
+  doc: SceneDocument,
+  clip: AnimationClip,
+  out: {
+    readonly issues: AnimValidationIssue[]
+    readonly missingBonesByClip: Record<string, MissingRigBoneDetail[]>
+  }
+): void {
+  const match = diagnoseClipBoneMatch(doc, clip)
+  if (match.missedTracks.length === 0) return
+  const details: MissingRigBoneDetail[] = []
+  for (const missed of match.missedTracks) {
+    details.push({
+      boneName: missed.trackBone,
+      kind: missed.kind,
+      ...(missed.suggestedRigBone ? { suggestedRigBone: missed.suggestedRigBone } : {})
+    })
+    const hint = missed.suggestedRigBone ? `，建议改为 ${missed.suggestedRigBone}` : ''
+    const isCase = missed.kind === 'case_mismatch'
+    out.issues.push({
+      severity: 'warning',
+      code: isCase ? 'anim_bone_case_mismatch' : 'anim_missing_rig_bones',
+      message: isCase
+        ? `剪辑 ${clip.name} 骨骼 ${missed.trackBone} 与模型骨架大小写不一致${hint}`
+        : `剪辑 ${clip.name} 轨道骨骼 ${missed.trackBone} 未匹配到模型骨骼${hint}`,
+      clipName: clip.name,
+      boneName: missed.trackBone,
+      ...(missed.suggestedRigBone ? { suggestedRigBone: missed.suggestedRigBone } : {})
+    })
+  }
+  out.missingBonesByClip[clip.name] = details
 }
 
 function collectClipValidationIssues(
@@ -207,12 +277,16 @@ function collectClipValidationIssues(
     readonly sidecar: RigSidecarDocument
     readonly targets: readonly ('bedrock' | 'geckolib4' | 'pal')[]
   },
-  issues: AnimValidationIssue[]
+  out: {
+    readonly issues: AnimValidationIssue[]
+    readonly missingBonesByClip: Record<string, MissingRigBoneDetail[]>
+    readonly clipBakeEstimates: BedrockClipBakeEstimate[]
+  }
 ): void {
   for (const t of opts.targets) {
     const checkDoc = t === 'bedrock' ? opts.rawDoc : opts.doc
     for (const d of diagnoseClipExportCompatibility(clip, t, checkDoc)) {
-      issues.push({
+      out.issues.push({
         severity: d.severity,
         code: d.code,
         message: d.message,
@@ -221,17 +295,12 @@ function collectClipValidationIssues(
       })
     }
   }
-  if (opts.targets.includes('bedrock')) appendBedrockCompatIssues(clip, issues)
-  if (diagnoseClipBoneMatch(opts.doc, clip).missingCount > 0) {
-    issues.push({
-      severity: 'warning',
-      code: 'anim_missing_rig_bones',
-      message: `剪辑 ${clip.name} 存在未匹配到模型骨骼的轨道`,
-      clipName: clip.name
-    })
+  if (opts.targets.includes('bedrock')) {
+    out.clipBakeEstimates.push(appendBedrockCompatIssues(clip, out.issues))
   }
+  appendClipBoneMatchIssues(opts.doc, clip, out)
   for (const cfIssue of validateCombatFrames(opts.sidecar.combatFramesByClip?.[clip.name] ?? [])) {
-    issues.push({
+    out.issues.push({
       severity: 'error',
       code: 'editor_combat_frame_invalid',
       message: cfIssue.message,
@@ -240,15 +309,47 @@ function collectClipValidationIssues(
   }
 }
 
-/** 汇总动画与骨架的跨平台导出兼容性、骨骼匹配与战斗帧校验诊断列表。 */
-export function buildValidationIssues(opts: {
+function summarizeBedrockBakeEstimate(
+  byClip: readonly BedrockClipBakeEstimate[]
+): BedrockBakeEstimate {
+  let originalKeyframes = 0
+  let bakedKeyframes = 0
+  let hasBezier = false
+  let hasIsolatedCatmullrom = false
+  for (const item of byClip) {
+    originalKeyframes += item.originalKeyframes
+    bakedKeyframes += item.bakedKeyframes
+    if (item.hasBezier) hasBezier = true
+    if (item.hasIsolatedCatmullrom) hasIsolatedCatmullrom = true
+  }
+  return {
+    hasBezier,
+    hasIsolatedCatmullrom,
+    originalKeyframes,
+    bakedKeyframes,
+    addedKeyframes: Math.max(0, bakedKeyframes - originalKeyframes),
+    byClip
+  }
+}
+
+export interface DetailedValidationReport {
+  readonly issues: AnimValidationIssue[]
+  readonly missingBonesByClip: Readonly<Record<string, readonly MissingRigBoneDetail[]>>
+  readonly bedrockBakeEstimate: BedrockBakeEstimate | null
+}
+
+/** 汇总动画与骨架的结构化跨平台校验诊断、缺失骨清单与 Bedrock Bezier 烘焙帧数估算。 */
+export function buildDetailedValidationReport(opts: {
   readonly doc: SceneDocument
   readonly rawDoc?: SceneDocument
   readonly animText: string
   readonly sidecar: RigSidecarDocument
   readonly targetPlatform: AnimExportTargetPlatform
-}): AnimValidationIssue[] {
+  readonly clipName?: string
+}): DetailedValidationReport {
   const issues: AnimValidationIssue[] = []
+  const missingBonesByClip: Record<string, MissingRigBoneDetail[]> = {}
+  const clipBakeEstimates: BedrockClipBakeEstimate[] = []
   const dec = opts.animText.trim()
     ? decodeBedrockAnimation(opts.animText)
     : { animations: [], diagnostics: [] }
@@ -266,12 +367,30 @@ export function buildValidationIssues(opts: {
       ? (['bedrock', 'geckolib4', 'pal'] as const)
       : [PLATFORM_MAP[opts.targetPlatform]]
   const rawDoc = opts.rawDoc ?? opts.doc
-  for (const clip of dec.animations) {
+  const clips = opts.clipName
+    ? dec.animations.filter((c) => c.name === opts.clipName)
+    : dec.animations
+  for (const clip of clips) {
     collectClipValidationIssues(
       clip,
       { doc: opts.doc, rawDoc, sidecar: opts.sidecar, targets },
-      issues
+      { issues, missingBonesByClip, clipBakeEstimates }
     )
   }
-  return issues
+  const bedrockBakeEstimate = targets.includes('bedrock')
+    ? summarizeBedrockBakeEstimate(clipBakeEstimates)
+    : null
+  return { issues, missingBonesByClip, bedrockBakeEstimate }
+}
+
+/** 汇总动画与骨架的跨平台导出兼容性、骨骼匹配与战斗帧校验诊断列表。 */
+export function buildValidationIssues(opts: {
+  readonly doc: SceneDocument
+  readonly rawDoc?: SceneDocument
+  readonly animText: string
+  readonly sidecar: RigSidecarDocument
+  readonly targetPlatform: AnimExportTargetPlatform
+  readonly clipName?: string
+}): AnimValidationIssue[] {
+  return buildDetailedValidationReport(opts).issues
 }

@@ -391,9 +391,19 @@ describe('Domain B/C 对抗性探针', () => {
   it('4. pose_ik & simulate_physics & draft_ops(compare) & timeline 语义校验', async () => {
     const fx = makeProjectFixture({
       extraBones: [
-        { name: 'cape', parent: 'body', pivot: [0, 22, 2] },
-        { name: 'cape_mid', parent: 'cape', pivot: [0, 14, 2] },
-        { name: 'cape_tip', parent: 'cape_mid', pivot: [0, 6, 2] }
+        {
+          name: 'cape',
+          parent: 'body',
+          pivot: [0, 22, 2],
+          cubes: [{ origin: [-3, 14, 1.5], size: [6, 8, 1], uv: [0, 0] }]
+        },
+        {
+          name: 'cape_lower',
+          parent: 'cape',
+          pivot: [0, 14, 2],
+          cubes: [{ origin: [-3, 6, 1.5], size: [6, 8, 1], uv: [0, 8] }]
+        },
+        { name: 'cape_tip', parent: 'cape_lower', pivot: [0, 6, 2] }
       ]
     })
     const rpcSpy = vi.fn(async () =>
@@ -506,14 +516,14 @@ describe('Domain B/C 对抗性探针', () => {
       expect(pos?.keyframes.every((k) => k.time >= 0.3 - 1e-4 && k.time <= 0.9 + 1e-4)).toBe(true)
     }
 
-    // 4d. secondary_spring 默认 stiffness=0.45 且递归子骨骼遍历（cape -> cape_mid -> cape_tip）
+    // 4d. secondary_spring 默认 maxDepth=1 刚体隔离 + 显式 maxDepth=3 深链遍历并跳过 0-cube 锚点（cape_tip）
     const geoOpened = await ops.animOpen({
       projectId: fx.projA.id,
       filePath: fx.projA.modelFile,
       animationPath: fx.projA.animFile
     })
     if (isOk(geoOpened)) {
-      const spr = await ops.animSimulatePhysics({
+      const sprDefault = await ops.animSimulatePhysics({
         tabId: geoOpened.value.tabId,
         target: 'draft',
         mode: 'secondary_spring',
@@ -521,11 +531,32 @@ describe('Domain B/C 对抗性探针', () => {
         startTimeSec: 0,
         endTimeSec: 0.8
       })
-      expect(isOk(spr)).toBe(true)
-      const cmpSpr = await ops.animDraftPreview(geoOpened.value.tabId)
-      if (isOk(cmpSpr) && cmpSpr.value.draftAnimText) {
-        const clip = decodeBedrockAnimation(cmpSpr.value.draftAnimText).animations[0]
-        expect(clip?.tracks.some((t) => t.boneName === 'cape_tip')).toBe(true)
+      expect(isOk(sprDefault)).toBe(true)
+      const cmpDefault = await ops.animDraftPreview(geoOpened.value.tabId)
+      if (isOk(cmpDefault) && cmpDefault.value.draftAnimText) {
+        const clip = decodeBedrockAnimation(cmpDefault.value.draftAnimText).animations[0]
+        expect(clip?.tracks.some((t) => t.boneName === 'cape')).toBe(true)
+        expect(clip?.tracks.some((t) => t.boneName === 'cape_lower')).toBe(false)
+        expect(clip?.tracks.some((t) => t.boneName === 'cape_tip')).toBe(false)
+      }
+
+      await ops.animDraftDiscard({ tabId: geoOpened.value.tabId })
+      const sprDeep = await ops.animSimulatePhysics({
+        tabId: geoOpened.value.tabId,
+        target: 'draft',
+        mode: 'secondary_spring',
+        boneName: 'cape',
+        maxDepth: 3,
+        startTimeSec: 0,
+        endTimeSec: 0.8
+      })
+      expect(isOk(sprDeep)).toBe(true)
+      const cmpDeep = await ops.animDraftPreview(geoOpened.value.tabId)
+      if (isOk(cmpDeep) && cmpDeep.value.draftAnimText) {
+        const clip = decodeBedrockAnimation(cmpDeep.value.draftAnimText).animations[0]
+        expect(clip?.tracks.some((t) => t.boneName === 'cape')).toBe(true)
+        expect(clip?.tracks.some((t) => t.boneName === 'cape_lower')).toBe(true)
+        expect(clip?.tracks.some((t) => t.boneName === 'cape_tip')).toBe(false)
       }
     }
 
