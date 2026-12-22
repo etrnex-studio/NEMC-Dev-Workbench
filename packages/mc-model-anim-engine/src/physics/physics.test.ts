@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bakeBoneTransformSpaceRange,
   bakeSecondaryChainToClip,
+  composePoseWithStance,
   convertWorldSamplesToLocalDelta,
   createEmptyCubeFaces,
   createEmptySceneDocument,
@@ -30,9 +31,11 @@ import {
   type RigSidecarDocument,
   type SceneDocument,
   type SceneNode,
+  type StanceBasePoseConfig,
   type Vec3,
   type Vec4
 } from '../index'
+import { bakeIkFollowToClip, collectSpringChainBoneNames } from './index'
 
 function makeHierarchyDoc(): SceneDocument {
   const base = createEmptySceneDocument({ formatId: 'bedrock_entity', name: 'phys_rig' })
@@ -806,5 +809,852 @@ describe('world-local-convert, space-switch range guards, and ballistics validat
         gravityY: Number.NaN
       })
     ).toThrow(RangeError)
+  })
+})
+
+function makeTwoHandedHumanoidDoc(): SceneDocument {
+  const base = createEmptySceneDocument({ formatId: 'bedrock_entity', name: 'two_hand_rig' })
+  const makeGroup = (
+    id: string,
+    name: string,
+    parentId: string | null,
+    origin: Vec3,
+    children: string[] = []
+  ): BoneGroupNode => ({
+    kind: 'group',
+    id,
+    name,
+    parentId,
+    origin,
+    rotation: [0, 0, 0],
+    mirrorUv: false,
+    reset: false,
+    colorIndex: 0,
+    visible: true,
+    locked: false,
+    export: true,
+    children
+  })
+  const makeCube = (id: string, parentId: string, from: Vec3, to: Vec3): CubeNode => ({
+    kind: 'cube',
+    id,
+    name: id,
+    parentId,
+    from,
+    to,
+    origin: [0, 0, 0],
+    rotation: [0, 0, 0],
+    inflate: 0,
+    stretch: [1, 1, 1],
+    boxUv: false,
+    uvOffset: [0, 0],
+    mirrorUv: false,
+    faces: createEmptyCubeFaces(null),
+    colorIndex: 0,
+    visible: true,
+    locked: false,
+    export: true
+  })
+  const nodes: Record<string, SceneNode> = {
+    b_root: makeGroup('b_root', 'root', null, [0, 0, 0], ['b_waist']),
+    b_waist: makeGroup('b_waist', 'waist', 'b_root', [0, 12, 0], ['b_torso_mid']),
+    b_torso_mid: makeGroup(
+      'b_torso_mid',
+      'torsoMid',
+      'b_waist',
+      [0, 16, 0],
+      ['c_torso_mid', 'b_torso_upper']
+    ),
+    c_torso_mid: makeCube('c_torso_mid', 'b_torso_mid', [-4, 12, -2], [4, 24, 2]),
+    b_torso_upper: makeGroup(
+      'b_torso_upper',
+      'torsoUpper',
+      'b_torso_mid',
+      [0, 20, 0],
+      ['b_arm_r', 'b_arm_l']
+    ),
+    b_arm_r: makeGroup(
+      'b_arm_r',
+      'rightArm',
+      'b_torso_upper',
+      [-5, 22, 0],
+      ['b_forearm_r', 'c_arm_r']
+    ),
+    c_arm_r: makeCube('c_arm_r', 'b_arm_r', [-7, 16, -2], [-3, 22, 2]),
+    b_forearm_r: makeGroup(
+      'b_forearm_r',
+      'rightForearm',
+      'b_arm_r',
+      [-5, 16, 0],
+      ['b_weapon', 'c_forearm_r']
+    ),
+    c_forearm_r: makeCube('c_forearm_r', 'b_forearm_r', [-7, 10, -2], [-3, 16, 2]),
+    b_weapon: makeGroup('b_weapon', 'weapon', 'b_forearm_r', [-5, 11, -3], ['c_weapon']),
+    c_weapon: makeCube('c_weapon', 'b_weapon', [-6, 10, -10], [-4, 12, 0]),
+    b_arm_l: makeGroup(
+      'b_arm_l',
+      'leftArm',
+      'b_torso_upper',
+      [5, 22, 0],
+      ['b_forearm_l', 'c_arm_l']
+    ),
+    c_arm_l: makeCube('c_arm_l', 'b_arm_l', [3, 16, -2], [7, 22, 2]),
+    b_forearm_l: makeGroup(
+      'b_forearm_l',
+      'leftForearm',
+      'b_arm_l',
+      [5, 16, 0],
+      ['b_hand_l', 'c_forearm_l']
+    ),
+    c_forearm_l: makeCube('c_forearm_l', 'b_forearm_l', [3, 10, -2], [7, 16, 2]),
+    b_hand_l: makeGroup('b_hand_l', 'leftHand', 'b_forearm_l', [5, 11, 0], ['c_hand_l']),
+    c_hand_l: makeCube('c_hand_l', 'b_hand_l', [4, 10, -1], [6, 12, 1])
+  }
+  return { ...base, rootNodes: ['b_root'], nodes }
+}
+
+describe('ik_follow range IK attachment baker', () => {
+  it('tracks weapon localOffset across slash with < 0.1px error, rotation-only tracks, and sub-range merge', () => {
+    const doc = makeTwoHandedHumanoidDoc()
+    const rigMeta = inferRigPhysicsMeta(doc)
+    const slashClip: AnimationClip = {
+      id: 'clip_two_hand',
+      name: 'two_hand_slash',
+      loop: 'once',
+      override: false,
+      length: 1.0,
+      snapping: 30,
+      tracks: [
+        {
+          boneName: 'rightArm',
+          channel: 'rotation',
+          keyframes: [
+            {
+              id: 'r0',
+              time: 0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-35, -15, 0] }]
+            },
+            {
+              id: 'r1',
+              time: 0.5,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-60, 15, 0] }]
+            },
+            {
+              id: 'r2',
+              time: 1.0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-25, -5, 0] }]
+            }
+          ]
+        },
+        {
+          boneName: 'leftArm',
+          channel: 'rotation',
+          keyframes: [
+            {
+              id: 'l0',
+              time: 0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-10, 0, 0] }]
+            },
+            {
+              id: 'l1',
+              time: 1.0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-10, 0, 0] }]
+            }
+          ]
+        }
+      ],
+      effects: []
+    }
+    const localOffset: Vec3 = [8, 3, -1]
+    const baked = bakeIkFollowToClip({
+      doc,
+      clip: slashClip,
+      rigMeta,
+      chain: 'arm_l',
+      referenceBone: 'weapon',
+      localOffset,
+      startTimeSec: 0,
+      endTimeSec: 1.0,
+      sampleFps: 30,
+      rotToleranceDeg: 0.15,
+      lockTorso: true
+    })
+
+    // 绝不向四肢骨写入 position 轨
+    expect(baked.tracks.some((t) => t.boneName === 'leftArm' && t.channel === 'position')).toBe(
+      false
+    )
+    expect(baked.tracks.some((t) => t.boneName === 'leftForearm' && t.channel === 'position')).toBe(
+      false
+    )
+
+    // 挥斩全程副手末端偏移误差 < 0.1px
+    let maxErr = 0
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20
+      const fk = solveSceneForwardKinematics(doc, { poses: evaluateClipPose(baked, t, { doc }) })
+      const targetWorld = mat4TransformPoint(fk.get('b_weapon')!.worldMat, localOffset)
+      const handWorld = fk.get('b_hand_l')!.worldPos
+      const err = Math.hypot(
+        handWorld[0] - targetWorld[0],
+        handWorld[1] - targetWorld[1],
+        handWorld[2] - targetWorld[2]
+      )
+      if (err > maxErr) maxErr = err
+    }
+    expect(maxErr).toBeLessThan(0.1)
+
+    // 缺省 localOffset 自动在 startTimeSec 采样并保留区间外关键帧
+    const subBaked = bakeIkFollowToClip({
+      doc,
+      clip: slashClip,
+      rigMeta,
+      chain: 'arm_l',
+      referenceBone: 'weapon',
+      startTimeSec: 0.25,
+      endTimeSec: 0.75,
+      sampleFps: 20,
+      rotToleranceDeg: 0.5
+    })
+    const leftArmRot = subBaked.tracks.find(
+      (t) => t.boneName === 'leftArm' && t.channel === 'rotation'
+    )!
+    expect(leftArmRot.keyframes[0]?.time).toBe(0)
+    expect(leftArmRot.keyframes.at(-1)?.time).toBe(1.0)
+    expect(leftArmRot.keyframes[0]?.dataPoints[0]?.pre).toEqual([-10, 0, 0])
+  })
+
+  it('respects stanceBasePose, lockedBones override, and rejects circular referenceBone dependencies', () => {
+    const doc = makeTwoHandedHumanoidDoc()
+    const rigMeta = { ...inferRigPhysicsMeta(doc), lockedBones: ['leftArm'] }
+    const stance: StanceBasePoseConfig = {
+      enabled: true,
+      squatDepth: 0,
+      boneOffsets: {
+        leftArm: { rotation: [-15, 5, 0] },
+        leftForearm: { rotation: [20, 0, 0] }
+      }
+    }
+    const clip: AnimationClip = {
+      id: 'clip_stance',
+      name: 'stance_follow',
+      loop: 'once',
+      override: false,
+      length: 0.5,
+      snapping: 30,
+      tracks: [
+        {
+          boneName: 'rightArm',
+          channel: 'rotation',
+          keyframes: [
+            {
+              id: 'a0',
+              time: 0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-30, -10, 0] }]
+            },
+            {
+              id: 'a1',
+              time: 0.5,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-50, 10, 0] }]
+            }
+          ]
+        }
+      ],
+      effects: []
+    }
+    const localOffset: Vec3 = [8, 3, -1]
+
+    // 覆盖 lockedBones: [] 临时解锁，且与 stanceBasePose 合成/扣除一致
+    const unlocked = bakeIkFollowToClip({
+      doc,
+      clip,
+      rigMeta,
+      stanceBasePose: stance,
+      chain: 'arm_l',
+      referenceBone: 'weapon',
+      localOffset,
+      startTimeSec: 0,
+      endTimeSec: 0.5,
+      sampleFps: 20,
+      rotToleranceDeg: 0.2,
+      lockedBones: []
+    })
+    const posesMid = evaluateClipPose(unlocked, 0.25, { doc })
+    composePoseWithStance(posesMid, stance, { doc })
+    const fkMid = solveSceneForwardKinematics(doc, { poses: posesMid })
+    const targetMid = mat4TransformPoint(fkMid.get('b_weapon')!.worldMat, localOffset)
+    const handMid = fkMid.get('b_hand_l')!.worldPos
+    expect(
+      Math.hypot(handMid[0] - targetMid[0], handMid[1] - targetMid[1], handMid[2] - targetMid[2])
+    ).toBeLessThan(0.2)
+
+    // 继承 rigMeta.lockedBones=['leftArm'] 时绝不写 leftArm 轨道
+    const locked = bakeIkFollowToClip({
+      doc,
+      clip,
+      rigMeta,
+      chain: 'arm_l',
+      referenceBone: 'weapon',
+      localOffset,
+      startTimeSec: 0,
+      endTimeSec: 0.5
+    })
+    expect(locked.tracks.some((t) => t.boneName === 'leftArm')).toBe(false)
+
+    // 循环依赖防呆：参考骨在目标链内报错；lockTorso=false 且参考骨在胸腔子树下报错
+    expect(() =>
+      bakeIkFollowToClip({
+        doc,
+        clip,
+        rigMeta,
+        chain: 'arm_l',
+        referenceBone: 'leftHand',
+        startTimeSec: 0,
+        endTimeSec: 0.5
+      })
+    ).toThrow(RangeError)
+    expect(() =>
+      bakeIkFollowToClip({
+        doc,
+        clip,
+        rigMeta,
+        chain: 'arm_l',
+        referenceBone: 'weapon',
+        startTimeSec: 0,
+        endTimeSec: 0.5,
+        lockTorso: false
+      })
+    ).toThrow(RangeError)
+  })
+})
+
+describe('secondary spring upgrades: rigid isolation, branching tree, mass, additive, range & torsoMid', () => {
+  function makeBranchAndAnchorDoc(): SceneDocument {
+    const base = createEmptySceneDocument({ formatId: 'bedrock_entity', name: 'branch_rig' })
+    const makeCube = (id: string, parentId: string, from: Vec3, to: Vec3): CubeNode => ({
+      kind: 'cube',
+      id,
+      name: id,
+      parentId,
+      from,
+      to,
+      origin: [0, 0, 0],
+      rotation: [0, 0, 0],
+      inflate: 0,
+      stretch: [1, 1, 1],
+      boxUv: false,
+      uvOffset: [0, 0],
+      mirrorUv: false,
+      faces: createEmptyCubeFaces(null),
+      colorIndex: 0,
+      visible: true,
+      locked: false,
+      export: true
+    })
+    const makeGroup = (
+      id: string,
+      name: string,
+      parentId: string | null,
+      origin: Vec3,
+      children: string[] = []
+    ): BoneGroupNode => ({
+      kind: 'group',
+      id,
+      name,
+      parentId,
+      origin,
+      rotation: [0, 0, 0],
+      mirrorUv: false,
+      reset: false,
+      colorIndex: 0,
+      visible: true,
+      locked: false,
+      export: true,
+      children
+    })
+    return {
+      ...base,
+      rootNodes: ['b_torso'],
+      nodes: {
+        b_torso: makeGroup(
+          'b_torso',
+          'torsoMid',
+          null,
+          [0, 20, 0],
+          ['c_torso', 'b_ribbon_root', 'b_sword']
+        ),
+        c_torso: makeCube('c_torso', 'b_torso', [-4, 12, -2], [4, 24, 2]),
+        b_ribbon_root: makeGroup(
+          'b_ribbon_root',
+          'ribbon_root',
+          'b_torso',
+          [0, 22, 2],
+          ['c_r0', 'b_ribbon_l', 'b_ribbon_r']
+        ),
+        c_r0: makeCube('c_r0', 'b_ribbon_root', [-1, 17, 1.5], [1, 22, 2.5]),
+        b_ribbon_l: makeGroup('b_ribbon_l', 'ribbon_l', 'b_ribbon_root', [-3, 17, 2], ['c_rl']),
+        c_rl: makeCube('c_rl', 'b_ribbon_l', [-4, 11, 1.5], [-2, 17, 2.5]),
+        b_ribbon_r: makeGroup('b_ribbon_r', 'ribbon_r', 'b_ribbon_root', [3, 17, 2], ['c_rr']),
+        c_rr: makeCube('c_rr', 'b_ribbon_r', [2, 11, 1.5], [4, 17, 2.5]),
+        b_sword: makeGroup(
+          'b_sword',
+          'sword',
+          'b_torso',
+          [5, 16, 0],
+          ['c_sword', 'b_guard', 'b_tip']
+        ),
+        c_sword: makeCube('c_sword', 'b_sword', [4, 8, -1], [6, 16, 1]),
+        b_guard: makeGroup('b_guard', 'swordGuard', 'b_sword', [5, 14, 0], ['c_guard']),
+        c_guard: makeCube('c_guard', 'b_guard', [3, 13, -1], [7, 15, 1]),
+        b_tip: makeGroup('b_tip', 'swordTip', 'b_sword', [5, 2, 0], [])
+      }
+    }
+  }
+
+  it('isolates rigid bones by maxDepth, skips 0-cube anchors unless root, and filters excludeBones', () => {
+    const doc = makeBranchAndAnchorDoc()
+    const sword = doc.nodes['b_sword'] as BoneGroupNode
+    const tip = doc.nodes['b_tip'] as BoneGroupNode
+    expect(collectSpringChainBoneNames(doc, sword)).toEqual(['sword'])
+    expect(collectSpringChainBoneNames(doc, sword, { maxDepth: 3 })).toEqual([
+      'sword',
+      'swordGuard'
+    ])
+    expect(
+      collectSpringChainBoneNames(doc, sword, { maxDepth: 3, excludeBones: ['SWORDGUARD'] })
+    ).toEqual(['sword'])
+    // 显式作为根骨时不跳过 0-cube *Tip
+    expect(collectSpringChainBoneNames(doc, tip, { maxDepth: 1 })).toEqual(['swordTip'])
+  })
+
+  it('simulates branching ribbon siblings symmetrically by true parentId and prevents torsoMid clipping', () => {
+    const doc = makeBranchAndAnchorDoc()
+    const staticClip: AnimationClip = { ...makeSwingClip(), tracks: [] }
+    const sim = simulateSecondarySpringChain({
+      doc,
+      clip: staticClip,
+      chain: {
+        id: 'ribbons',
+        rootBoneName: 'torsoMid',
+        boneNames: ['ribbon_root', 'ribbon_l', 'ribbon_r'],
+        stiffness: 0.4,
+        damping: 0.5,
+        gravityScale: 1,
+        windVec: [0, 0, -1400],
+        dragFactor: 0.2,
+        maxAngleDeg: 60
+      },
+      fps: 60,
+      preRollCycles: 1
+    })
+    const last = sim.frames.at(-1)!
+    const left = last.bones.find((b) => b.boneName === 'ribbon_l')!
+    const right = last.bones.find((b) => b.boneName === 'ribbon_r')!
+    expect(Math.abs(left.rotationDeg[0] - right.rotationDeg[0])).toBeLessThan(0.5)
+    expect(Math.abs(left.worldPos[0] + right.worldPos[0])).toBeLessThan(1e-3)
+    // torsoMid 防穿模生效
+    for (const f of sim.frames) {
+      const rootSample = f.bones.find((b) => b.boneName === 'ribbon_root')!
+      const fk = solveSceneForwardKinematics(doc, {
+        poses: new Map([['ribbon_root', { rotationDeg: rootSample.rotationDeg }]])
+      })
+      const tipWorld = mat4TransformPoint(fk.get('b_ribbon_root')!.worldMat, [0, -5, 0])
+      expect(tipWorld[2]).toBeGreaterThanOrEqual(1.85)
+    }
+  })
+
+  it('supports mass scaling (mass=1 bit-exact), additive layering, and sub-range + stanceBasePose baking', () => {
+    const doc = makeHierarchyDoc()
+    const baseClip: AnimationClip = {
+      ...makeSwingClip(),
+      tracks: [
+        {
+          boneName: 'cape_0',
+          channel: 'rotation',
+          keyframes: [
+            {
+              id: 'c0',
+              time: 0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [25, 0, 0] }]
+            },
+            {
+              id: 'c1',
+              time: 1.0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [25, 0, 0] }]
+            }
+          ]
+        }
+      ]
+    }
+    const baseChain: RigSecondarySpringChain = {
+      id: 'cape_mass',
+      rootBoneName: 'pelvis',
+      boneNames: ['cape_0'],
+      stiffness: 0.5,
+      damping: 0.4,
+      gravityScale: 1,
+      windVec: [0, 0, 600],
+      dragFactor: 0.2,
+      maxAngleDeg: 60
+    }
+    const simDefault = simulateSecondarySpringChain({
+      doc,
+      clip: baseClip,
+      chain: baseChain,
+      fps: 60
+    })
+    const simMass1 = simulateSecondarySpringChain({
+      doc,
+      clip: baseClip,
+      chain: { ...baseChain, mass: 1 },
+      fps: 60
+    })
+    expect(simMass1.frames).toEqual(simDefault.frames)
+
+    const simHeavy = simulateSecondarySpringChain({
+      doc,
+      clip: baseClip,
+      chain: { ...baseChain, mass: 4 },
+      fps: 60
+    })
+    const degLight = Math.hypot(...simMass1.frames.at(-1)!.bones[0]!.rotationDeg)
+    const degHeavy = Math.hypot(...simHeavy.frames.at(-1)!.bones[0]!.rotationDeg)
+    expect(Math.abs(degHeavy - degLight)).toBeGreaterThan(0.5)
+
+    // additive 叠加模式保留既有 25° 基底，并支持子区间合并保留区间外关键帧
+    const bakedAdditive = bakeSecondaryChainToClip({
+      doc,
+      clip: baseClip,
+      chain: { ...baseChain, gravityScale: 0, windVec: [0, 0, 0] },
+      fps: 30,
+      startTimeSec: 0.2,
+      endTimeSec: 0.8,
+      ignoreChainRotationTracks: false
+    })
+    const tr = bakedAdditive.tracks.find(
+      (t) => t.boneName === 'cape_0' && t.channel === 'rotation'
+    )!
+    expect(tr.keyframes[0]?.time).toBe(0)
+    expect(tr.keyframes.at(-1)?.time).toBe(1.0)
+    const midPose = evaluateClipPose(bakedAdditive, 0.5, { doc })
+    expect(midPose.get('cape_0')?.rotationDeg?.[0]).toBeCloseTo(25, 1)
+
+    // stanceBasePose 无力静止时零额外漂移
+    const stance: StanceBasePoseConfig = {
+      enabled: true,
+      squatDepth: 0,
+      boneOffsets: { cape_0: { rotation: [12, 0, 0] } }
+    }
+    const simStance = simulateSecondarySpringChain({
+      doc,
+      clip: baseClip,
+      chain: { ...baseChain, gravityScale: 0, windVec: [0, 0, 0] },
+      fps: 30,
+      stanceBasePose: stance,
+      ignoreChainRotationTracks: false
+    })
+    expect(simStance.frames.at(-1)!.bones[0]!.rotationDeg[0]).toBeCloseTo(25, 1)
+
+    // 区间烘焙左边界前邻帧在 [-180, 180] 外（如 350°）时，以该帧为种子连续解缠，避免 360° 跳变
+    const wrappedClip: AnimationClip = {
+      ...baseClip,
+      tracks: [
+        {
+          boneName: 'cape_0',
+          channel: 'rotation',
+          keyframes: [
+            {
+              id: 'w0',
+              time: 0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [350, 0, 0] }]
+            },
+            {
+              id: 'w1',
+              time: 1.0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [350, 0, 0] }]
+            }
+          ]
+        }
+      ]
+    }
+    const wrappedBaked = bakeSecondaryChainToClip({
+      doc,
+      clip: wrappedClip,
+      chain: { ...baseChain, gravityScale: 0, windVec: [0, 0, 0] },
+      fps: 30,
+      startTimeSec: 0.2,
+      endTimeSec: 0.8,
+      ignoreChainRotationTracks: false
+    })
+    const wrappedTrack = wrappedBaked.tracks.find(
+      (t) => t.boneName === 'cape_0' && t.channel === 'rotation'
+    )!
+    const kfAtStart = wrappedTrack.keyframes.find((k) => Math.abs(k.time - 0.2) < 1e-4)!
+    expect(kfAtStart.dataPoints[0]?.pre[0]).toBeCloseTo(350, 1)
+  })
+
+  it('syncs hasCustomScale during ik_follow when animated bone scale is non-unit', () => {
+    const doc = makeTwoHandedHumanoidDoc()
+    const rigMeta = inferRigPhysicsMeta(doc)
+    const scaledClip: AnimationClip = {
+      id: 'clip_scaled_follow',
+      name: 'scaled_follow',
+      loop: 'once',
+      override: false,
+      length: 0.5,
+      snapping: 30,
+      tracks: [
+        {
+          boneName: 'rightArm',
+          channel: 'rotation',
+          keyframes: [
+            {
+              id: 'sr0',
+              time: 0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-35, -10, 0] }]
+            },
+            {
+              id: 'sr1',
+              time: 0.5,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-50, 10, 0] }]
+            }
+          ]
+        },
+        {
+          boneName: 'weapon',
+          channel: 'scale',
+          keyframes: [
+            {
+              id: 'ss0',
+              time: 0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [1.2, 1.2, 1.2] }]
+            },
+            {
+              id: 'ss1',
+              time: 0.5,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [1.2, 1.2, 1.2] }]
+            }
+          ]
+        }
+      ],
+      effects: []
+    }
+    const localOffset: Vec3 = [6.5, 2.5, -1]
+    const baked = bakeIkFollowToClip({
+      doc,
+      clip: scaledClip,
+      rigMeta,
+      chain: 'arm_l',
+      referenceBone: 'weapon',
+      localOffset,
+      startTimeSec: 0,
+      endTimeSec: 0.5,
+      sampleFps: 20,
+      rotToleranceDeg: 0.15
+    })
+    for (const t of [0, 0.25, 0.5]) {
+      const fk = solveSceneForwardKinematics(doc, { poses: evaluateClipPose(baked, t, { doc }) })
+      const targetWorld = mat4TransformPoint(fk.get('b_weapon')!.worldMat, localOffset)
+      const handWorld = fk.get('b_hand_l')!.worldPos
+      expect(
+        Math.hypot(
+          handWorld[0] - targetWorld[0],
+          handWorld[1] - targetWorld[1],
+          handWorld[2] - targetWorld[2]
+        )
+      ).toBeLessThan(0.15)
+    }
+  })
+
+  it('handles ik_follow over-reach frames smoothly and aligns right-boundary Euler phase without 360-deg snap', () => {
+    const doc = makeTwoHandedHumanoidDoc()
+    const rigMeta = inferRigPhysicsMeta(doc)
+    // 复现 0..0.22s 双持追武器（含超距帧）且区间外 0.237s 有原关键帧 [-38, 28, -46]
+    const clip: AnimationClip = {
+      id: 'clip_overreach_boundary',
+      name: 'overreach_boundary',
+      loop: 'once',
+      override: false,
+      length: 0.4,
+      snapping: 30,
+      tracks: [
+        {
+          boneName: 'rightArm',
+          channel: 'rotation',
+          keyframes: [
+            {
+              id: 'r0',
+              time: 0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-30, 0, -45] }]
+            },
+            {
+              id: 'r1',
+              time: 0.12,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-80, 60, -80] }]
+            },
+            {
+              id: 'r2',
+              time: 0.22,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-40, 20, -20] }]
+            }
+          ]
+        },
+        {
+          boneName: 'leftArm',
+          channel: 'rotation',
+          keyframes: [
+            {
+              id: 'l0',
+              time: 0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-15, 10, -10] }]
+            },
+            {
+              id: 'l_out',
+              time: 0.237,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-38, 28, -46] }]
+            }
+          ]
+        }
+      ],
+      effects: []
+    }
+    const baked = bakeIkFollowToClip({
+      doc,
+      clip,
+      rigMeta,
+      chain: 'arm_l',
+      referenceBone: 'weapon',
+      localOffset: [0, 0, -8],
+      startTimeSec: 0,
+      endTimeSec: 0.22,
+      sampleFps: 30,
+      rotToleranceDeg: 0.5,
+      lockTorso: true
+    })
+    const armTrack = baked.tracks.find((t) => t.boneName === 'leftArm' && t.channel === 'rotation')!
+    expect(armTrack.keyframes.length).toBeGreaterThanOrEqual(3)
+    const outIdx = armTrack.keyframes.findIndex((k) => Math.abs(k.time - 0.237) < 1e-4)
+    expect(outIdx).toBeGreaterThan(0)
+    // 所有相邻帧（含 0.220s -> 0.237s 右边界）任意轴不得出现 > 180° 瞬翻
+    for (let i = 1; i < armTrack.keyframes.length; i++) {
+      const prev = armTrack.keyframes[i - 1]!.dataPoints[0]!.pre as Vec3
+      const cur = armTrack.keyframes[i]!.dataPoints[0]!.pre as Vec3
+      for (let ax = 0; ax < 3; ax++) {
+        expect(Number.isFinite(cur[ax])).toBe(true)
+        expect(Math.abs(cur[ax]! - prev[ax]!)).toBeLessThanOrEqual(180.01)
+      }
+    }
+  })
+
+  it('preserves off-grid burst peak keyframe timestamps in secondary_spring additive mode', () => {
+    const doc = makeHierarchyDoc()
+    // 爆发峰值在 t=0.120s，20fps 均匀栅格 (0.00, 0.05, 0.10, 0.15, 0.20) 恰好跨过 0.120s
+    const burstClip: AnimationClip = {
+      ...makeSwingClip(),
+      length: 0.3,
+      tracks: [
+        {
+          boneName: 'cape_0',
+          channel: 'rotation',
+          keyframes: [
+            {
+              id: 'b0',
+              time: 0,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [0, 0, 0] }]
+            },
+            {
+              id: 'b1',
+              time: 0.1,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [0, 0, 0] }]
+            },
+            {
+              id: 'b_peak',
+              time: 0.12,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [-95, 0, 0] }]
+            },
+            {
+              id: 'b2',
+              time: 0.15,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [0, 0, 0] }]
+            },
+            {
+              id: 'b3',
+              time: 0.3,
+              interpolation: 'linear',
+              uniform: false,
+              dataPoints: [{ pre: [0, 0, 0] }]
+            }
+          ]
+        }
+      ]
+    }
+    const sim = simulateSecondarySpringChain({
+      doc,
+      clip: burstClip,
+      chain: {
+        id: 'burst_additive',
+        rootBoneName: 'pelvis',
+        boneNames: ['cape_0'],
+        stiffness: 1.0,
+        damping: 0.9,
+        gravityScale: 0,
+        windVec: [0, 0, 0],
+        dragFactor: 0.1,
+        maxAngleDeg: 15
+      },
+      fps: 20,
+      ignoreChainRotationTracks: false
+    })
+    const peakFrame = sim.frames.find((f) => Math.abs(f.time - 0.12) < 1e-4)
+    expect(peakFrame).toBeDefined()
+    expect(peakFrame!.bones[0]!.rotationDeg[0]).toBeLessThan(-75)
   })
 })

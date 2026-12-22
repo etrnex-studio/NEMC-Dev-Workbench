@@ -1,5 +1,10 @@
-/** 双骨腿部 IK 骨盆双球可达域钳制与上胸牵引地面下界约束。 */
+/** 双骨与 3 段柔弯腿部 IK 骨盆双球可达域钳制与上胸牵引地面下界约束。 */
 import { clampChestPullForPinnedHands, getChestPullBuffer } from './fbik-chest-pull'
+import {
+  evalFlexLocalPosSq,
+  resolveFlexThetaMax,
+  writeFlexRestSegmentsToCore
+} from './fbik-flex-ik'
 import {
   EFF_FLAG_HAS_FLOOR,
   EFF_FLAG_PIN_POS,
@@ -22,28 +27,45 @@ type EffList = readonly FbikEffector[]
 type RigCtx = FbikRigContext
 const TIP_PIN_MASK = EFF_FLAG_TIP_BONE | EFF_FLAG_PIN_ROT
 
+function dist3(wp: Float64Array, idxA: number, idxB: number): number {
+  const a3 = idxA * 3
+  const b3 = idxB * 3
+  const dx = (wp[b3] as number) - (wp[a3] as number)
+  const dy = (wp[b3 + 1] as number) - (wp[a3 + 1] as number)
+  const dz = (wp[b3 + 2] as number) - (wp[a3 + 2] as number)
+  return Math.sqrt(dx * dx + dy * dy + dz * dz)
+}
+
 function writeLegSpanWithCore(ws: FbikWorkspace, slot: number, lc: Float64Array): boolean {
   if (slot >= 0) {
     const base = slot * (ws.boneCount > 1 ? ws.boneCount : 1)
+    const eb = ws.internal.compiledEffectors
     lc[0] = ws.chainIndices[base + 1] as number
     lc[1] = ws.chainIndices[base] as number
     lc[2] = ws.effectorBoneIndices[slot] as number
+    lc[8] = eb.flexBoneIndices[slot] as number
+    lc[9] = eb.flexWeights[slot * 2] as number
+    lc[10] = eb.flexWeights[slot * 2 + 1] as number
   }
-  if ((lc[0] as number) < 0 || (lc[1] as number) < 0 || (lc[2] as number) < 0) return false
+  const upperIdx = lc[0] as number
+  const lowerIdx = lc[1] as number
+  const effIdx = lc[2] as number
+  if (upperIdx < 0 || lowerIdx < 0 || effIdx < 0) return false
   const wp = ws.fkWorkspace.worldPos
-  let sq1 = 0
-  let sq2 = 0
-  for (let k = 0; k < 3; k++) {
-    const lowV = wp[(lc[1] as number) * 3 + k] as number
-    sq1 += (lowV - (wp[(lc[0] as number) * 3 + k] as number)) ** 2
-    sq2 += ((wp[(lc[2] as number) * 3 + k] as number) - lowV) ** 2
+  const flexIdx = lc[8] as number
+  if (flexIdx >= 0) {
+    const la = (ws.legScratch[37] = dist3(wp, upperIdx, flexIdx))
+    const lm = (ws.legScratch[45] = lc[11] = dist3(wp, flexIdx, lowerIdx))
+    const lb = (ws.legScratch[38] = dist3(wp, lowerIdx, effIdx))
+    return la > 1e-5 && lb > 1e-5 && (ws.legScratch[43] = (la + lm + lb) * 0.996) > 1e-4
   }
-  const l1 = (ws.legScratch[37] = Math.sqrt(sq1))
-  const l2 = (ws.legScratch[38] = Math.sqrt(sq2))
+  ws.legScratch[45] = lc[11] = 0
+  const l1 = (ws.legScratch[37] = dist3(wp, upperIdx, lowerIdx))
+  const l2 = (ws.legScratch[38] = dist3(wp, lowerIdx, effIdx))
   return (ws.legScratch[43] = (l1 + l2) * 0.996) > 1e-4
 }
 
-/** 计算双骨腿链上/下段骨长并写入 legScratch[37..38, 43]。 */
+/** 计算双骨/3 段柔弯腿链各段骨长并写入 legScratch[37..38, 43, 45]。 */
 export function writeLegSpan(ws: FbikWorkspace, slot: number): boolean {
   return writeLegSpanWithCore(ws, slot, ws.internal.legCore)
 }
@@ -51,17 +73,35 @@ export function writeLegSpan(ws: FbikWorkspace, slot: number): boolean {
 function writeLegMinReachTo39(ctx: FbikRigContext, ws: FbikWorkspace, ebFlags: Uint8Array): void {
   const slot = ws.stepScratch[SC_EFF_SLOT] as number
   const ls = ws.legScratch
+  const lc = ws.internal.legCore
   const lowIdx = ws.chainIndices[slot * Math.max(1, ws.boneCount)] as number
-  const lim = ctx.limitSpecs[lowIdx]
-  const deg = lim ? Math.min(179, Math.max(Math.abs(lim.minX), Math.abs(lim.maxX))) : 179
   const l1 = ls[37] as number
   const l2 = ls[38] as number
-  const c = l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos((deg * Math.PI) / 180)
+  const lm = ls[45] as number
+  let minR: number
+  if ((lc[8] as number) >= 0) {
+    const lim = ctx.limitSpecs[lc[8] as number] ?? ctx.limitSpecs[lowIdx]
+    const sign: 1 | -1 = lim && lim.minX >= -1e-4 ? 1 : -1
+    const thetaMax = resolveFlexThetaMax(ctx, lc, sign)
+    if (writeFlexRestSegmentsToCore(ctx, ws, lc)) {
+      minR = Math.sqrt(Math.max(0, evalFlexLocalPosSq(lc, thetaMax, sign)))
+    } else {
+      const w1 = lc[9] as number
+      const x = l1 + lm * Math.cos(w1 * thetaMax) + l2 * Math.cos(thetaMax)
+      const y = lm * Math.sin(w1 * thetaMax) + l2 * Math.sin(thetaMax)
+      minR = Math.sqrt(x * x + y * y)
+    }
+  } else {
+    const lim = ctx.limitSpecs[lowIdx]
+    const deg = lim ? Math.min(179, Math.max(Math.abs(lim.minX), Math.abs(lim.maxX))) : 179
+    const c = l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos((deg * Math.PI) / 180)
+    minR = c > 0 ? Math.sqrt(c) : 0
+  }
   const effIdx = ws.effectorBoneIndices[slot] as number
   const sole = (ctx.soleHalfDepths[effIdx] as number) || (ctx.soleHalfDepths[lowIdx] as number)
   const add =
     sole > 1e-5 && ((ebFlags[slot] as number) & TIP_PIN_MASK) === TIP_PIN_MASK ? sole * 0.88 : 0
-  ls[39] = (c > 0 ? Math.sqrt(c) : 0) * 1.004 + add
+  ls[39] = minR * 1.004 + add
 }
 
 function clampPelvisToSingleLeg(
@@ -75,7 +115,8 @@ function clampPelvisToSingleLeg(
   const ebFlags = eb.flags
   const { legScratch: ls, fkWorkspace: fk, effectiveTargets: tgts } = ws
   const initR = eb.initReach[slot] ?? 0
-  const maxR = Math.max(ls[43] as number, Math.min((ls[37] as number) + (ls[38] as number), initR))
+  const totalSpan = (ls[37] as number) + (ls[38] as number) + (ls[45] as number)
+  const maxR = Math.max(ls[43] as number, Math.min(totalSpan, initR))
   writeLegMinReachTo39(ctx, ws, ebFlags)
   const up3 = (ws.chainIndices[slot * Math.max(1, ws.boneCount) + 1] as number) * 3
   const p3 = ctx.pelvisBoneIndex * 3

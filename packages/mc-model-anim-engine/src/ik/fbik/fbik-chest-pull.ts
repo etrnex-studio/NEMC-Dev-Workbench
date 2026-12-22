@@ -184,27 +184,28 @@ function resolveChestPullSpineAxis(ctx: FbikRigContext, ws: FbikWorkspace, sb: F
   sb[39] = 4
 }
 
+const isFreeSpineJoint = (ctx: FbikRigContext, idx: number): boolean =>
+  idx >= 0 && ctx.internal.lockedMask[idx] !== 1 && (ctx.stiffness[idx] as number) < 0.999
+
 function applyChestPullJointAngles(ctx: FbikRigContext, ws: FbikWorkspace, sb: Float64Array): void {
-  const waistIdx = sb[44] as number
-  const chestIdx = sb[45] as number
-  if (waistIdx >= 0 && waistIdx !== chestIdx) {
-    if (sb[52] === 1) {
-      sb[42] = 0.55
-      sb[43] = 0.45
-      return applyCoupledAxisAngle(ctx, ws, sb)
+  const { spineChainIndices: chain, spineChainCount: n } = ctx.internal
+  if (n <= 0) return
+  if (n === 2 && sb[52] !== 1) {
+    const wIdx = chain[0] as number
+    const cIdx = chain[1] as number
+    if (isFreeSpineJoint(ctx, wIdx) && isFreeSpineJoint(ctx, cIdx)) {
+      const wg = (sb[53] as number) * 1.15
+      sb[49] = wIdx
+      sb[50] = (sb[54] as number) * (wg < 1.3 ? wg : 1.3)
+      applyAxisDeltaToBone(ctx, ws, sb)
+      sb[49] = cIdx
+      sb[50] = (sb[54] as number) * ((sb[53] as number) * 0.65) + (sb[50] as number) * 0.5
+      return applyAxisDeltaToBone(ctx, ws, sb)
     }
-    const wg = (sb[53] as number) * 1.15
-    sb[49] = waistIdx
-    sb[50] = (sb[54] as number) * (wg < 1.3 ? wg : 1.3)
-    applyAxisDeltaToBone(ctx, ws, sb)
-    sb[49] = chestIdx
-    sb[50] = (sb[54] as number) * ((sb[53] as number) * 0.65) + (sb[50] as number) * 0.5
-    return applyAxisDeltaToBone(ctx, ws, sb)
   }
-  if ((ctx.stiffness[chestIdx] as number) >= 0.999) return
-  sb[49] = chestIdx
-  sb[50] = (sb[54] as number) * (sb[53] as number)
-  applyAxisDeltaToBone(ctx, ws, sb)
+  const gain = sb[52] === 1 ? 1 : Math.min(1.6, (sb[53] as number) * (n >= 2 ? 1.5 : 1))
+  sb[54] = (sb[54] as number) * gain
+  applyCoupledAxisAngle(ctx, ws, sb)
 }
 
 function applyChestPullSpineBend(
@@ -282,7 +283,9 @@ export function computeChestPullSpineAndPelvisTarget(ctx: FbikRigContext, ws: Fb
 export function applyChestPullPelvisTranslation(rigCtx: FbikRigContext, ws: FbikWorkspace): void {
   const cp = getChestPullBuffer(ws)
   const pIdx = rigCtx.pelvisBoneIndex
-  if (!cp || cp[4] === 1 || cp[34] !== 1 || pIdx < 0) return
+  if (!cp || cp[4] === 1 || cp[34] !== 1 || pIdx < 0 || rigCtx.internal.lockedMask[pIdx] === 1) {
+    return
+  }
   const sc = ws.stepScratch
   const p3 = pIdx * 3
   for (let k = 0; k < 3; k++)

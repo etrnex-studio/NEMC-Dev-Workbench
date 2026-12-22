@@ -174,6 +174,7 @@ function computeWorldQuatDeltaToSb(ws: FbikWorkspace, boneIdx: number, sb: Float
 export function applyAxisDeltaToBone(ctx: RigCtx, ws: FbikWorkspace, sb: Float64Array): void {
   const boneIdx = sb[49] as number
   const angleRad = sb[50] as number
+  if (boneIdx < 0 || ctx.internal.lockedMask[boneIdx] === 1) return
   sb[50] = 0
   if (Math.abs(angleRad) <= 1e-8) return
   sb[51] = 15
@@ -200,26 +201,49 @@ export function applyAxisDeltaToBone(ctx: RigCtx, ws: FbikWorkspace, sb: Float64
     angleRad >= 0 ? Math.max(0, Math.min(angleRad, rem)) : Math.max(angleRad, Math.min(0, rem))
 }
 
-export function applyCoupledAxisAngle(ctx: RigCtx, ws: FbikWorkspace, sb: Float64Array): void {
-  const wWaist = sb[42] as number
-  const wChest = sb[43] as number
-  let overflow = 0
-  if (wChest > 0) {
-    sb[49] = sb[45] as number
-    sb[50] = (sb[54] as number) * wChest
-    applyAxisDeltaToBone(ctx, ws, sb)
-    overflow = sb[50] as number
+const isSpineBoneFree = (ctx: RigCtx, idx: number): boolean =>
+  idx >= 0 && ctx.internal.lockedMask[idx] !== 1 && (ctx.stiffness[idx] as number) < 0.999
+
+function sumActiveSpineWeight(ctx: RigCtx): number {
+  const { spineChainIndices: chain, spineChainWeights: weights, spineChainCount: n } = ctx.internal
+  let wSum = 0
+  for (let i = 0; i < n; i++) {
+    if (isSpineBoneFree(ctx, chain[i] as number)) wSum += weights[i] as number
   }
-  if (wWaist > 0) {
-    sb[49] = sb[44] as number
-    sb[50] = (sb[54] as number) * wWaist + overflow
-    applyAxisDeltaToBone(ctx, ws, sb)
-    overflow = sb[50] as number
-  }
-  if (wChest > 0 && Math.abs(overflow) > 1e-5) {
-    sb[49] = sb[45] as number
+  return wSum
+}
+
+function redistributeSpineOverflow(ctx: RigCtx, ws: FbikWorkspace, sb: Float64Array): void {
+  const { spineChainIndices: chain, spineChainCount: n } = ctx.internal
+  let overflow = sb[50] as number
+  for (let i = 1; i < n && Math.abs(overflow) > 1e-5; i++) {
+    const idx = chain[i] as number
+    if (!isSpineBoneFree(ctx, idx)) continue
+    sb[49] = idx
     sb[50] = overflow
     applyAxisDeltaToBone(ctx, ws, sb)
+    overflow = sb[50] as number
+  }
+}
+
+export function applyCoupledAxisAngle(ctx: RigCtx, ws: FbikWorkspace, sb: Float64Array): void {
+  const { spineChainIndices: chain, spineChainWeights: weights, spineChainCount: n } = ctx.internal
+  const totalAngle = sb[54] as number
+  if (n <= 0 || Math.abs(totalAngle) <= 1e-8) return
+  const wSum = sumActiveSpineWeight(ctx)
+  if (wSum <= 1e-8) return
+  let overflow = 0
+  for (let i = n - 1; i >= 0; i--) {
+    const idx = chain[i] as number
+    if (!isSpineBoneFree(ctx, idx)) continue
+    sb[49] = idx
+    sb[50] = (totalAngle * (weights[i] as number)) / wSum + overflow
+    applyAxisDeltaToBone(ctx, ws, sb)
+    overflow = sb[50] as number
+  }
+  if (Math.abs(overflow) > 1e-5) {
+    sb[50] = overflow
+    redistributeSpineOverflow(ctx, ws, sb)
   }
 }
 
@@ -280,19 +304,33 @@ function applyResidualSwingStep(rigCtx: FbikRigContext, ws: FbikWorkspace, sb: F
 }
 
 function prepareSpineStepWeights(ctx: RigCtx, ws: FbikWorkspace, sb: F64): boolean {
-  const waistIdx = sb[44] as number,
-    chestIdx = sb[45] as number,
-    wStiff = waistIdx >= 0 ? (ctx.stiffness[waistIdx] as number) : 1,
-    cStiff = chestIdx >= 0 ? (ctx.stiffness[chestIdx] as number) : 1,
-    useW = wStiff < 0.999,
-    useC = cStiff < 0.999
-  if (!useW && !useC) return false
-  const p3 = (useW ? waistIdx : chestIdx) * 3
+  const {
+    spineChainIndices: chain,
+    spineChainWeights: weights,
+    spineChainCount: n,
+    lockedMask
+  } = ctx.internal
+  let wSum = 0
+  let lowestIdx = -1
+  let highestIdx = -1
+  let stiffAcc = 0
+  for (let i = 0; i < n; i++) {
+    const idx = chain[i] as number
+    const st = idx >= 0 ? (ctx.stiffness[idx] as number) : 1
+    if (idx < 0 || lockedMask[idx] === 1 || st >= 0.999) continue
+    const w = weights[i] as number
+    wSum += w
+    stiffAcc += st * w
+    if (lowestIdx < 0) lowestIdx = idx
+    highestIdx = idx
+  }
+  if (wSum <= 1e-8 || lowestIdx < 0 || highestIdx < 0) return false
+  sb[44] = lowestIdx
+  sb[45] = highestIdx
+  const p3 = lowestIdx * 3
   for (let k = 0; k < 3; k++) sb[38 + k] = ws.fkWorkspace.worldPos[p3 + k] as number
-  const wW = (sb[42] = useW ? (useC ? 0.45 : 1) : 0),
-    wC = (sb[43] = useC ? (useW ? 0.55 : 1) : 0)
-  sb[26] = wC > 0 ? chestIdx : waistIdx
-  sb[55] = clamp(1 - (wStiff * wW + cStiff * wC) * 0.65, 0.05, 1)
+  sb[26] = highestIdx
+  sb[55] = clamp(1 - (stiffAcc / wSum) * 0.65, 0.05, 1)
   return true
 }
 

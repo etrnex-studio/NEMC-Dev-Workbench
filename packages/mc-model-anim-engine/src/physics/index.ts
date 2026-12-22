@@ -1,4 +1,4 @@
-/** 纯 TypeScript 物理接口、弹道逆向瞄准、空间切换与次级弹簧模块出口。 */
+/** 纯 TypeScript 物理接口、弹道逆向瞄准、空间切换、区间 IK 附着与次级弹簧模块出口。 */
 export {
   DEFAULT_EARTH_GRAVITY_PX_S2,
   DEFAULT_MC_GRAVITY_PX_S2,
@@ -25,8 +25,12 @@ export type {
   SpaceSwitchOptions,
   SpaceSwitchResult
 } from './space-switch'
+export { bakeIkFollowToClip } from './ik-follow-bake'
+export type { BakeIkFollowOptions, IkFollowChain } from './ik-follow-bake'
 export { simulateSecondarySpringChain } from './secondary-spring'
 export { bakeSecondaryChainToClip } from './secondary-spring-bake'
+export { collectSpringChainBoneNames } from './spring-pose-sampling'
+export type { CollectSpringChainBonesOptions } from './spring-pose-sampling'
 export type {
   SecondarySpringBoneSample,
   SecondarySpringFrameSample,

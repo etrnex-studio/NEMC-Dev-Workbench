@@ -59,8 +59,10 @@ export type {
   MolangVec3
 } from './animation'
 export type {
+  BuiltinPropPreset,
   CombatFrameKind,
   DeformationMode,
+  PrimitiveBoxPropSpec,
   RigBoneRole,
   RigCombatFrame,
   RigIkChain,

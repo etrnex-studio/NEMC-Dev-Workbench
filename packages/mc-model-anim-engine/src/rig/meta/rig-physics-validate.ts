@@ -89,6 +89,36 @@ function validateChainNumbers(item: Record<string, unknown>): boolean {
   )
 }
 
+function isValidExcludeBoneList(raw: unknown): raw is readonly string[] {
+  if (!Array.isArray(raw) || raw.length > 64) return false
+  return raw.every((b) => typeof b === 'string' && b.trim().length > 0 && b.length <= 128)
+}
+
+function isValidMaxDepth(raw: unknown): raw is number {
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 32
+}
+
+function areOptionalSpringFieldsValid(item: Record<string, unknown>): boolean {
+  const { mass, maxDepth, excludeBones, additive } = item
+  if (mass !== undefined && !inRange(mass, 0.01, 1000)) return false
+  if (maxDepth !== undefined && !isValidMaxDepth(maxDepth)) return false
+  if (excludeBones !== undefined && !isValidExcludeBoneList(excludeBones)) return false
+  return additive === undefined || typeof additive === 'boolean'
+}
+
+function parseOptionalSpringFields(
+  item: Record<string, unknown>
+): Pick<RigSecondarySpringChain, 'mass' | 'maxDepth' | 'excludeBones' | 'additive'> | null {
+  if (!areOptionalSpringFieldsValid(item)) return null
+  const { mass, maxDepth, excludeBones, additive } = item
+  return {
+    ...(typeof mass === 'number' ? { mass } : {}),
+    ...(typeof maxDepth === 'number' ? { maxDepth } : {}),
+    ...(Array.isArray(excludeBones) ? { excludeBones: excludeBones as readonly string[] } : {}),
+    ...(typeof additive === 'boolean' ? { additive } : {})
+  }
+}
+
 function parseSingleSecondaryChain(
   item: unknown,
   errors: string[]
@@ -99,7 +129,8 @@ function parseSingleSecondaryChain(
   }
   const strs = validateChainStrings(item)
   const windVec = readVec3(item['windVec'])
-  if (!strs || !windVec || !validateChainNumbers(item)) {
+  const opt = parseOptionalSpringFields(item)
+  if (!strs || !windVec || !validateChainNumbers(item) || !opt) {
     errors.push('invalid secondaryChain fields')
     return null
   }
@@ -110,7 +141,8 @@ function parseSingleSecondaryChain(
     gravityScale: item['gravityScale'] as number,
     windVec,
     dragFactor: item['dragFactor'] as number,
-    maxAngleDeg: item['maxAngleDeg'] as number
+    maxAngleDeg: item['maxAngleDeg'] as number,
+    ...opt
   }
 }
 
@@ -154,4 +186,72 @@ export function parseClipAudioBinding(
     return null
   }
   return { filePath, offsetSec, volume, muted }
+}
+
+/** 校验并归一化 3 段柔弯分角权重对。 */
+export function parseFlexSplitWeights(raw: unknown): readonly [number, number] | null {
+  if (!Array.isArray(raw) || raw.length !== 2) return null
+  const [w0, w1] = raw
+  if (!inRange(w0, 0, 1) || !inRange(w1, 0, 1)) return null
+  const sum = w0 + w1
+  if (sum <= 0) return null
+  return [w0 / sum, w1 / sum]
+}
+
+/** 校验并按大小写无关去重骨骼名称列表。 */
+export function validateBoneNameArray(
+  raw: unknown,
+  opts: { readonly label: string; readonly maxLen: number; readonly errors: string[] }
+): readonly string[] | undefined {
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw) || raw.length > opts.maxLen) {
+    opts.errors.push(`${opts.label} must be an array of at most ${opts.maxLen} bone names`)
+    return undefined
+  }
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    if (typeof item !== 'string' || item.trim().length === 0 || item.length > 128) {
+      opts.errors.push(`${opts.label} contains invalid bone name`)
+      return undefined
+    }
+    const lower = item.toLowerCase()
+    if (!seen.has(lower)) {
+      seen.add(lower)
+      out.push(item)
+    }
+  }
+  return out
+}
+
+/** 校验并归一化多段脊柱权重列表。 */
+export function validateSpineWeights(
+  raw: unknown,
+  spineChain: readonly string[] | undefined,
+  errors: string[]
+): readonly number[] | undefined {
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 8) {
+    errors.push('spineWeights must be a non-empty array of at most 8 weights')
+    return undefined
+  }
+  const nums: number[] = []
+  let sum = 0
+  for (const item of raw) {
+    if (!inRange(item, 0, 1)) {
+      errors.push('spineWeights values must be finite numbers in [0, 1]')
+      return undefined
+    }
+    nums.push(item)
+    sum += item
+  }
+  if (sum <= 0) {
+    errors.push('spineWeights sum must be positive')
+    return undefined
+  }
+  if (spineChain && spineChain.length > 0 && spineChain.length !== nums.length) {
+    errors.push('spineWeights length must match spineChain length')
+    return undefined
+  }
+  return nums.map((n) => n / sum)
 }

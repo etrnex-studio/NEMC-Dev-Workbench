@@ -3,7 +3,6 @@ import type {
   BoneGroupNode,
   CubeNode,
   RigBoneRole,
-  RigIkChain,
   RigJointLimit,
   RigMassOverride,
   RigPhysicsMeta,
@@ -14,11 +13,18 @@ import type {
 } from '../ir'
 import { solveSceneForwardKinematics, type FkBoneTransform } from '../math'
 import type { ModelFormatProfile } from '../profile'
+import {
+  applyFlexSplitLimits,
+  buildIkChains,
+  buildSpineChainMeta,
+  refineWaistTorsoRole
+} from './auto-rig-chains'
 
 interface BoneSummary {
   readonly node: BoneGroupNode
   readonly worldPos: Vec3
   readonly cubeCount: number
+  readonly childBoneCount: number
 }
 
 const TORSO_LIMIT: RigJointLimit = { min: [-25, -30, -18], max: [30, 30, 18], stiffness: 0.72 }
@@ -92,16 +98,23 @@ function detectSide(norm: string, xPos: number): 'l' | 'r' | null {
   return xPos < -0.5 ? 'l' : null
 }
 
-function matchCentralRole(norm: string): RigBoneRole | null {
-  if (norm === 'root' || norm === 'character' || norm === 'entity') return 'root'
-  if (/pelvis|hips?|waist|crotch|groin/.test(norm)) return 'pelvis'
-  if (/spine|abdomen|lower_?back/.test(norm)) return 'spine'
-  if (/^(?:chest|torso|body|upper_?body|ribcage)$/.test(norm)) return 'chest'
-  if (/^(?:head|skull|neck)$/.test(norm)) return 'head'
-  if (/tail/.test(norm)) return 'tail'
-  if (/cape|cloak/.test(norm)) return 'cape'
-  if (/(?:^|_)(?:bow|item)(?:_|$)|weapon|sword|blade|shield|staff|rightitem|leftitem/.test(norm)) {
-    return 'weapon'
+const CENTRAL_ROLE_PATTERNS: readonly (readonly [RegExp, RigBoneRole])[] = [
+  [/^(?:root|character|entity)$/, 'root'],
+  [/pelvis|hips?|waist|crotch|groin/, 'pelvis'],
+  [/spine\d*|abdomen|lower_?back|torso_?mid|mid_?torso|torso_?lower|lower_?torso/, 'spine'],
+  [/^(?:chest|torso|upper_?body|ribcage|torso_?upper|upper_?torso|upper_?chest)$/, 'chest'],
+  [/^(?:head|skull|neck)$/, 'head'],
+  [/tail/, 'tail'],
+  [/cape|cloak/, 'cape'],
+  [/(?:^|_)(?:bow|item)(?:_|$)|weapon|sword|blade|shield|staff|rightitem|leftitem/, 'weapon']
+]
+
+function matchCentralRole(norm: string, summary: BoneSummary): RigBoneRole | null {
+  if (norm === 'body') {
+    return summary.cubeCount === 0 && summary.childBoneCount > 0 ? null : 'chest'
+  }
+  for (const [pat, role] of CENTRAL_ROLE_PATTERNS) {
+    if (pat.test(norm)) return role
   }
   return null
 }
@@ -143,10 +156,18 @@ function summarizeBones(
   for (const node of Object.values(doc.nodes)) {
     if (node.kind !== 'group') continue
     let cubeCount = 0
+    let childBoneCount = 0
     for (const cid of node.children) {
-      if ((doc.nodes[cid] as CubeNode | undefined)?.kind === 'cube') cubeCount += 1
+      const child = doc.nodes[cid] as CubeNode | BoneGroupNode | undefined
+      if (child?.kind === 'cube') cubeCount += 1
+      else if (child?.kind === 'group') childBoneCount += 1
     }
-    map.set(node.id, { node, worldPos: fk.get(node.id)?.worldPos ?? node.origin, cubeCount })
+    map.set(node.id, {
+      node,
+      worldPos: fk.get(node.id)?.worldPos ?? node.origin,
+      cubeCount,
+      childBoneCount
+    })
   }
   return map
 }
@@ -266,7 +287,7 @@ function assignLexicalRoles(
       quadrupedNamedHits += 1
       continue
     }
-    const central = matchCentralRole(norm)
+    const central = matchCentralRole(norm, s)
     if (central) {
       roles[s.node.name] = central
       continue
@@ -318,68 +339,26 @@ function classifySkeletonKind(
   return 'custom'
 }
 
-function findRoleBone(
-  roles: Readonly<Record<string, RigBoneRole>>,
-  role: RigBoneRole
-): string | undefined {
-  for (const [name, r] of Object.entries(roles)) {
-    if (r === role) return name
+function collectDefaultLockedMountBones(
+  summaries: ReadonlyMap<SceneNodeId, BoneSummary>,
+  boneRoles: Readonly<Record<string, RigBoneRole>>,
+  ikChains: readonly { readonly flexSplitBone?: string }[]
+): string[] {
+  const flexNames = new Set(
+    ikChains.map((c) => c.flexSplitBone?.toLowerCase()).filter((n): n is string => Boolean(n))
+  )
+  const out: string[] = []
+  for (const s of summaries.values()) {
+    if (
+      s.cubeCount === 0 &&
+      s.childBoneCount > 0 &&
+      boneRoles[s.node.name] === 'custom' &&
+      !flexNames.has(s.node.name.toLowerCase())
+    ) {
+      out.push(s.node.name)
+    }
   }
-  return undefined
-}
-
-function buildCustomChains(doc: SceneDocument): RigIkChain[] {
-  const chains: RigIkChain[] = []
-  for (const node of Object.values(doc.nodes)) {
-    if (node.kind !== 'group' || chains.length >= 4) continue
-    const child = node.children
-      .map((cid) => doc.nodes[cid])
-      .find((c): c is BoneGroupNode => c?.kind === 'group')
-    if (!child) continue
-    const grand = child.children
-      .map((cid) => doc.nodes[cid])
-      .find((c): c is BoneGroupNode => c?.kind === 'group')
-    chains.push({
-      id: `chain_${chains.length}`,
-      name: node.name,
-      bones: grand ? [node.name, child.name] : [node.name],
-      effector: grand ? grand.name : child.name,
-      poleVector: [0, 0, 1]
-    })
-  }
-  return chains
-}
-
-type ChainSpecTuple = readonly [string, string, RigBoneRole, RigBoneRole, RigBoneRole, Vec3]
-
-function buildIkChains(
-  doc: SceneDocument,
-  roles: Readonly<Record<string, RigBoneRole>>,
-  kind: RigSkeletonKind
-): RigIkChain[] {
-  if (kind === 'custom') return buildCustomChains(doc)
-  const q = kind === 'quadruped'
-  const specs: readonly ChainSpecTuple[] = [
-    ['left_arm', q ? 'Front Left Leg' : 'Left Arm', 'arm_l', 'forearm_l', 'hand_l', [0, 0, 1]],
-    ['right_arm', q ? 'Front Right Leg' : 'Right Arm', 'arm_r', 'forearm_r', 'hand_r', [0, 0, 1]],
-    ['left_leg', q ? 'Back Left Leg' : 'Left Leg', 'thigh_l', 'shin_l', 'foot_l', [0, 0, -1]],
-    ['right_leg', q ? 'Back Right Leg' : 'Right Leg', 'thigh_r', 'shin_r', 'foot_r', [0, 0, -1]]
-  ]
-  const chains: RigIkChain[] = []
-  for (const [id, name, up, low, tip, poleVector] of specs) {
-    const upper = findRoleBone(roles, up)
-    if (!upper) continue
-    const lower = findRoleBone(roles, low)
-    const tipBone = findRoleBone(roles, tip)
-    chains.push({
-      id,
-      name,
-      bones: lower ? [upper, lower] : [upper],
-      effector: tipBone ?? lower ?? upper,
-      poleVector
-    })
-  }
-  return chains
+  return out
 }
 
 /** 根据模型骨骼命名与几何拓扑自动推导 RigPhysicsMeta（分类、IK 链、限位与质量密度）。 */
@@ -393,6 +372,7 @@ export function inferRigPhysicsMeta(
   const quadNamed = assignLexicalRoles(summaries, boneRoles)
   const quadTopo = assignFallbackTopologyRoles(summaries, boneRoles)
   promoteCentralFallbackRoles(summaries, boneRoles)
+  refineWaistTorsoRole(doc, boneRoles)
   const skeletonKind = classifySkeletonKind(boneRoles, quadNamed >= 4 || quadTopo)
   const ikChains = buildIkChains(doc, boneRoles, skeletonKind)
   const jointLimits: Record<string, RigJointLimit> = {}
@@ -403,6 +383,11 @@ export function inferRigPhysicsMeta(
     const density = DEFAULT_DENSITY[role]
     if (density !== undefined) massOverrides[boneName] = { density }
   }
+  applyFlexSplitLimits(ikChains, boneRoles, jointLimits)
+  const worldPosById = new Map<SceneNodeId, Vec3>()
+  for (const [id, s] of summaries) worldPosById.set(id, s.worldPos)
+  const spineMeta = buildSpineChainMeta(doc, worldPosById, boneRoles)
+  const defaultLockedBones = collectDefaultLockedMountBones(summaries, boneRoles, ikChains)
   return {
     version: 1,
     skeletonKind,
@@ -410,6 +395,8 @@ export function inferRigPhysicsMeta(
     ikChains,
     jointLimits,
     massOverrides,
-    fulcrumSensitivity: 0.5
+    fulcrumSensitivity: 0.5,
+    ...(defaultLockedBones.length > 0 ? { lockedBones: defaultLockedBones } : {}),
+    ...spineMeta
   }
 }

@@ -1,5 +1,13 @@
-/** 末端效应器 IK 链预编译、肩部参考解析与有效地面目标初始化。 */
-import { resolveChainPoleRefIndex, ROLE_ARM_ROOT, ROLE_CHEST, ROLE_SPINE } from '../ik-pole-math'
+/** 末端效应器 IK 链预编译、3 段柔弯过渡骨解析、肩部参考解析与有效地面目标初始化。 */
+import {
+  resolveChainPoleRefIndex,
+  ROLE_ARM_LIMB,
+  ROLE_ARM_ROOT,
+  ROLE_CHEST,
+  ROLE_LEG_LIMB,
+  ROLE_OTHER,
+  ROLE_SPINE
+} from '../ik-pole-math'
 import {
   EFF_FLAG_HAS_FLOOR,
   EFF_FLAG_PIN_POS,
@@ -69,7 +77,7 @@ function compileUpperLimb(ctx: FbikRigContext, ws: FbikWorkspace, effSlot: numbe
     } else if (isTorsoBoundaryTag(tag)) {
       underSpine = tag === ROLE_CHEST || tag === ROLE_SPINE
       break
-    } else if (step <= 2) {
+    } else if (step <= 3) {
       sc[SC_FALLBACK_UPPER_IDX] = cur
       sc[SC_FALLBACK_UPPER_REACH] = distSum
     }
@@ -80,12 +88,17 @@ function compileUpperLimb(ctx: FbikRigContext, ws: FbikWorkspace, effSlot: numbe
   return underSpine
 }
 
+function resolveBoneIndexByName(rigCtx: FbikRigContext, name: string | undefined): number {
+  return name
+    ? (rigCtx.indexByName.get(name) ??
+        rigCtx.hierarchy.indexByNameLower.get(name.toLowerCase()) ??
+        -1)
+    : -1
+}
+
 function resolveEffectorBoneIndex(rigCtx: FbikRigContext, eff: FbikEffector): number {
   if (eff.boneIndex !== undefined) return eff.boneIndex
-  const n = eff.boneName
-  return n
-    ? (rigCtx.indexByName.get(n) ?? rigCtx.hierarchy.indexByNameLower.get(n.toLowerCase()) ?? -1)
-    : -1
+  return resolveBoneIndexByName(rigCtx, eff.boneName)
 }
 
 function encodeEffectorMask(eff: FbikEffector): number {
@@ -118,6 +131,35 @@ function encodeEffectorScalars(
   return mask
 }
 
+function writeEffectorFlexWeights(ctx: FbikRigContext, ws: FbikWorkspace, eff: FbikEffector): void {
+  const slot = ws.stepScratch[SC_AUX_SLOT] as number
+  const eb = ws.internal.compiledEffectors
+  const flexIdx = eb.flexBoneIndices[slot] as number
+  const w2 = slot * 2
+  if (flexIdx < 0) {
+    eb.flexWeights[w2] = eb.flexWeights[w2 + 1] = 0
+    return
+  }
+  if (eff.flexSplitWeights) {
+    const [a, b] = eff.flexSplitWeights
+    const sum = a + b
+    if (Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b >= 0 && sum > 0) {
+      eb.flexWeights[w2] = a / sum
+      eb.flexWeights[w2 + 1] = b / sum
+      return
+    }
+  }
+  const stride = ws.boneCount > 1 ? ws.boneCount : 1
+  const lowerIdx = ws.chainIndices[slot * stride] as number
+  if (lowerIdx >= 0 && (ctx.internal.flexByLower[lowerIdx] as number) === flexIdx) {
+    eb.flexWeights[w2] = ctx.internal.flexWeightsByLower[lowerIdx * 2] as number
+    eb.flexWeights[w2 + 1] = ctx.internal.flexWeightsByLower[lowerIdx * 2 + 1] as number
+    return
+  }
+  eb.flexWeights[w2] = 0.45
+  eb.flexWeights[w2 + 1] = 0.55
+}
+
 function matchesEffTopo(cache: EffectorTopoCache, effs: EffList, effCount: number): boolean {
   for (let e = 0; e < effCount; e++) {
     const eff = effs[e]
@@ -127,7 +169,8 @@ function matchesEffTopo(cache: EffectorTopoCache, effs: EffList, effCount: numbe
       eff.boneIndex !== cache.indices[e] ||
       eff.solverMode !== cache.modes[e] ||
       eff.chainLength !== cache.lens[e] ||
-      eff.torsoFollow !== cache.follows[e]
+      eff.torsoFollow !== cache.follows[e] ||
+      eff.flexSplitBone !== cache.flexNames[e]
     )
       return false
   }
@@ -143,27 +186,77 @@ function resolveEffTopoFlag(ctx: FbikRigContext, ws: FbikWorkspace, eff: FbikEff
   return topoFlag
 }
 
+function isMidFlexTransitionBone(
+  ctx: FbikRigContext,
+  opts: {
+    readonly cur: number
+    readonly prevIdx: number
+    readonly explicitFlexIdx: number
+    readonly isTwoBone: boolean
+  }
+): boolean {
+  const { cur, prevIdx, explicitFlexIdx, isTwoBone } = opts
+  if (explicitFlexIdx >= 0 && cur === explicitFlexIdx) return true
+  if (prevIdx >= 0 && (ctx.internal.flexByLower[prevIdx] as number) === cur) return true
+  if (!isTwoBone || prevIdx < 0) return false
+  const tags = ctx.internal.roleTags
+  if (((tags[cur] as number) & 127) !== ROLE_OTHER) return false
+  const pIdx = ctx.hierarchy.parentIndices[cur] as number
+  if (pIdx < 0) return false
+  const prevTag = (tags[prevIdx] as number) & 127
+  const parentTag = (tags[pIdx] as number) & 127
+  return (
+    (prevTag === ROLE_ARM_LIMB && parentTag === ROLE_ARM_ROOT) ||
+    (prevTag === ROLE_LEG_LIMB && parentTag === ROLE_LEG_LIMB)
+  )
+}
+
+function walkEffChainBones(
+  ctx: FbikRigContext,
+  ws: FbikWorkspace,
+  eff: FbikEffector
+): { readonly len: number; readonly resolvedFlex: number } {
+  const slot = ws.stepScratch[SC_AUX_SLOT] as number
+  const bIdx = ws.effectorBoneIndices[slot] as number
+  const stride = ws.boneCount > 1 ? ws.boneCount : 1
+  const reqLen = ws.stepScratch[SC_REQ_CHAIN_LEN] as number
+  const maxLen = stride < reqLen ? stride : reqLen
+  const stopAtTorso = eff.torsoFollow === true || eff.solverMode === 'two_bone'
+  const explicitFlexIdx = resolveBoneIndexByName(ctx, eff.flexSplitBone)
+  const isTwoBone = eff.solverMode === 'two_bone'
+  const parents = ctx.hierarchy.parentIndices
+  let len = 0
+  let resolvedFlex = -1
+  let cur = parents[bIdx] as number
+  while (cur >= 0 && len < maxLen) {
+    if (stopAtTorso && isSpineBoundaryBone(ctx, cur)) break
+    const prevIdx = len === 1 ? (ws.chainIndices[slot * stride] as number) : -1
+    if (
+      resolvedFlex < 0 &&
+      isMidFlexTransitionBone(ctx, { cur, prevIdx, explicitFlexIdx, isTwoBone })
+    ) {
+      resolvedFlex = cur
+      cur = parents[cur] as number
+      continue
+    }
+    ws.chainIndices[slot * stride + len++] = cur
+    cur = parents[cur] as number
+  }
+  return { len, resolvedFlex }
+}
+
 function fillEffChain(ctx: FbikRigContext, ws: FbikWorkspace, eff: FbikEffector): number {
   const slot = ws.stepScratch[SC_AUX_SLOT] as number
   const eb = ws.internal.compiledEffectors
   const mask = encodeEffectorScalars(eb, slot, eff)
   const bIdx = ws.effectorBoneIndices[slot] as number
-  const stride = ws.boneCount > 1 ? ws.boneCount : 1
-  const { boneCount: count, parentIndices: parents } = ctx.hierarchy
-  if (bIdx < 0 || bIdx >= count) return 0
+  if (bIdx < 0 || bIdx >= ctx.hierarchy.boneCount) return 0
   const topoFlag = resolveEffTopoFlag(ctx, ws, eff)
   eb.flags[slot] = mask | topoFlag
-  const reqLen = ws.stepScratch[SC_REQ_CHAIN_LEN] as number
-  const maxLen = stride < reqLen ? stride : reqLen
-  const stopAtTorso = eff.torsoFollow === true || eff.solverMode === 'two_bone'
-  let len = 0
-  let cur = parents[bIdx] as number
-  while (cur >= 0 && len < maxLen) {
-    if (stopAtTorso && isSpineBoundaryBone(ctx, cur)) break
-    ws.chainIndices[slot * stride + len++] = cur
-    cur = parents[cur] as number
-  }
+  const { len, resolvedFlex } = walkEffChainBones(ctx, ws, eff)
   ws.chainLengths[slot] = len
+  eb.flexBoneIndices[slot] = len >= 2 ? resolvedFlex : -1
+  writeEffectorFlexWeights(ctx, ws, eff)
   eb.poleRefIndices[slot] = resolveChainPoleRefIndex(ctx, ws, {
     slot,
     isUnderSpine: (topoFlag & EFF_FLAG_UNDER_SPINE) !== 0,
@@ -174,7 +267,7 @@ function fillEffChain(ctx: FbikRigContext, ws: FbikWorkspace, eff: FbikEffector)
   return topoFlag
 }
 
-/** 预编译全部末端效应器的 IK 骨骼链、肩部参考索引、伸展距离与脊柱驱动资格。 */
+/** 预编译全部末端效应器的 IK 骨骼链、过渡柔弯骨、肩部参考索引、伸展距离与脊柱驱动资格。 */
 export function compileFbikEffectorChains(
   ctx: FbikRigContext,
   effs: EffList,
@@ -184,9 +277,12 @@ export function compileFbikEffectorChains(
   const eb = ws.internal.compiledEffectors
   const cache = ws.internal.effectorTopo
   if (cache.rigCtx === ctx && cache.count === effCount && matchesEffTopo(cache, effs, effCount)) {
-    for (let e = 0; e < effCount; e++)
-      eb.flags[e] =
-        encodeEffectorScalars(eb, e, effs[e] as FbikEffector) | (cache.topoFlags[e] as number)
+    for (let e = 0; e < effCount; e++) {
+      const eff = effs[e] as FbikEffector
+      eb.flags[e] = encodeEffectorScalars(eb, e, eff) | (cache.topoFlags[e] as number)
+      ws.stepScratch[SC_AUX_SLOT] = e
+      writeEffectorFlexWeights(ctx, ws, eff)
+    }
     return effCount
   }
   const count = ctx.hierarchy.boneCount
@@ -201,6 +297,8 @@ export function compileFbikEffectorChains(
   eb.baseTargetY.fill(0)
   eb.prevBendValid.fill(0)
   eb.nextBendValid.fill(0)
+  eb.flexBoneIndices.fill(-1)
+  eb.flexWeights.fill(0)
   for (let e = 0; e < effCount; e++) {
     const eff = effs[e]
     if (!eff) continue
@@ -212,6 +310,7 @@ export function compileFbikEffectorChains(
     cache.modes[e] = eff.solverMode
     cache.lens[e] = eff.chainLength
     cache.follows[e] = eff.torsoFollow
+    cache.flexNames[e] = eff.flexSplitBone
     cache.topoFlags[e] = fillEffChain(ctx, ws, eff)
   }
   cache.rigCtx = ctx

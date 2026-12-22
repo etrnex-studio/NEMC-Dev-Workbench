@@ -351,14 +351,12 @@ export function decomposeSwingTwist(
   return { swing, twist }
 }
 
-/** 将欧拉角（度）归一化并钳制到 RigJointLimit 的 [min, max] 区间内。 */
+/** 将欧拉角（度）先归一化至 [-180, 180] 再钳制到 RigJointLimit 的 [min, max] 区间内。 */
 export function clampEulerWithLimit(eulerDeg: Vec3, limit: RigJointLimit): Vec3 {
-  const clampAxis = (v: number, min: number, max: number): number =>
-    v >= min && v <= max ? v : clampScalar(wrapDeg180(v), min, max)
   return [
-    clampAxis(eulerDeg[0], limit.min[0], limit.max[0]),
-    clampAxis(eulerDeg[1], limit.min[1], limit.max[1]),
-    clampAxis(eulerDeg[2], limit.min[2], limit.max[2])
+    clampScalar(wrapDeg180(eulerDeg[0]), limit.min[0], limit.max[0]),
+    clampScalar(wrapDeg180(eulerDeg[1]), limit.min[1], limit.max[1]),
+    clampScalar(wrapDeg180(eulerDeg[2]), limit.min[2], limit.max[2])
   ]
 }
 

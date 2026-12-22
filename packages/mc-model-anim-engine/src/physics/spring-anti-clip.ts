@@ -20,7 +20,8 @@ export interface TorsoColliderBox {
   readonly maxLocal: Vec3
 }
 
-const TORSO_BONE_PAT = /^(?:body|chest|torso|waist|pelvis|upper_body|lower_body)$/i
+const TORSO_BONE_PAT =
+  /^(?:body|chest|torso(?:_?(?:lower|mid|upper))?|(?:lower|mid|upper)_?torso|waist|pelvis|upper_?body|lower_?body|spine\d*)$/i
 const PENETRATION_EPS = 1e-3
 
 /** 从角色躯干骨骼提取局域防穿模包围盒列表（排除弹簧链自身骨骼）。 */

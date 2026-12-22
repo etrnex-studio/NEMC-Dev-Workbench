@@ -37,3 +37,13 @@ export {
 } from './meta/rig-meta'
 export { validatePoseLibraryEntries } from './meta/rig-pose-validate'
 export type { RigMetaValidationResult } from './meta/rig-meta'
+export {
+  BUILTIN_PROP_PRESETS,
+  buildBuiltinPropPresetDocument,
+  buildPrimitiveBoxPropDocument,
+  buildPropPaletteRgba,
+  computeAttachmentTipWorldPos,
+  PROP_TIP_LOCATOR_NAME,
+  resolvePropTipLocalPos
+} from './prop-presets'
+export type { BuiltPropAsset } from './prop-presets'

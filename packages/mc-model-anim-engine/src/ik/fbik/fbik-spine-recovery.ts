@@ -20,7 +20,13 @@ function recoverSingleSpineBone(
 ): boolean {
   const boneIdx = sb[49] as number
   const alpha = sb[50] as number
-  if (boneIdx < 0 || (rigCtx.stiffness[boneIdx] as number) >= 0.999) return false
+  if (
+    boneIdx < 0 ||
+    rigCtx.internal.lockedMask[boneIdx] === 1 ||
+    (rigCtx.stiffness[boneIdx] as number) >= 0.999
+  ) {
+    return false
+  }
   const lq = ws.localPose.localQuat
   const rq = rigCtx.restLocalQuats
   const b4 = boneIdx * 4
@@ -65,7 +71,7 @@ function recoverSingleSpineBone(
   return true
 }
 
-/** 对开启 torsoFollow 的场景施加无状态弹性回正力，仅作用于腰椎与胸椎。 */
+/** 对开启 torsoFollow 的场景施加无状态弹性回正力，作用于多段脊柱中所有未锁定骨骼。 */
 export function applyElasticSpineRecovery(
   rigCtx: FbikRigContext,
   ws: FbikWorkspace,
@@ -75,15 +81,15 @@ export function applyElasticSpineRecovery(
   const stiff = sb[24] as number
   sb[50] =
     maxW <= 1e-4 ? 0.28 : 0.04 * (1 - maxW * 0.5) * (0.4 + Math.max(0, Math.min(1, stiff)) * 0.6)
-  const waistIdx = sb[44] as number
-  const chestIdx = sb[45] as number
-  sb[49] = waistIdx
-  const wChanged = recoverSingleSpineBone(rigCtx, ws, sb)
-  sb[49] = chestIdx
-  const cChanged = recoverSingleSpineBone(rigCtx, ws, sb)
-  if (wChanged) updateSubtreeFkFast(rigCtx, ws, waistIdx)
-  else if (cChanged) updateSubtreeFkFast(rigCtx, ws, chestIdx)
-  return wChanged || cChanged
+  const { spineChainIndices: chain, spineChainCount: n } = rigCtx.internal
+  let lowestChanged = -1
+  for (let i = 0; i < n; i++) {
+    const idx = chain[i] as number
+    sb[49] = idx
+    if (recoverSingleSpineBone(rigCtx, ws, sb) && lowestChanged < 0) lowestChanged = idx
+  }
+  if (lowestChanged >= 0) updateSubtreeFkFast(rigCtx, ws, lowestChanged)
+  return lowestChanged >= 0
 }
 
 /** 计算单个 torsoFollow 末端的柔和伸展权重（死区 0.88，含脊柱刚度阻尼）并写入 sb[41]。 */

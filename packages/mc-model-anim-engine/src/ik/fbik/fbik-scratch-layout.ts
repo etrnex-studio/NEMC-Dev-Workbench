@@ -43,6 +43,8 @@ export interface CompiledEffectorBuffers {
   readonly nextBendDirs: Float64Array
   readonly nextBendValid: Uint8Array
   readonly followWeights: Float64Array
+  readonly flexBoneIndices: Int32Array
+  readonly flexWeights: Float64Array
 }
 
 export interface EffectorTopoCache {
@@ -53,6 +55,7 @@ export interface EffectorTopoCache {
   readonly modes: (string | undefined)[]
   readonly lens: (number | undefined)[]
   readonly follows: (boolean | undefined)[]
+  readonly flexNames: (string | undefined)[]
   readonly topoFlags: Uint8Array
 }
 
@@ -70,6 +73,12 @@ export interface FbikContextInternalState {
   readonly armSides: Uint8Array
   readonly spineIndices: Int32Array
   readonly limbIndices: Int32Array
+  readonly lockedMask: Uint8Array
+  readonly spineChainIndices: Int32Array
+  readonly spineChainWeights: Float64Array
+  spineChainCount: number
+  readonly flexByLower: Int32Array
+  readonly flexWeightsByLower: Float64Array
 }
 
 export interface FbikWorkspaceInternalState {
@@ -87,7 +96,13 @@ export function createFbikContextInternal(boneCount: number): FbikContextInterna
     roleTags: new Uint8Array(boneCount),
     armSides: new Uint8Array(boneCount),
     spineIndices: new Int32Array(3).fill(-1),
-    limbIndices: new Int32Array(6).fill(-1)
+    limbIndices: new Int32Array(6).fill(-1),
+    lockedMask: new Uint8Array(boneCount),
+    spineChainIndices: new Int32Array(8).fill(-1),
+    spineChainWeights: new Float64Array(8),
+    spineChainCount: 0,
+    flexByLower: new Int32Array(boneCount).fill(-1),
+    flexWeightsByLower: new Float64Array(boneCount * 2)
   }
 }
 
@@ -107,7 +122,9 @@ export function createFbikWorkspaceInternal(effectorCount: number): FbikWorkspac
       prevBendValid: new Uint8Array(n),
       nextBendDirs: new Float64Array(n * 3),
       nextBendValid: new Uint8Array(n),
-      followWeights: new Float64Array(n)
+      followWeights: new Float64Array(n),
+      flexBoneIndices: new Int32Array(n).fill(-1),
+      flexWeights: new Float64Array(n * 2)
     },
     effectorTopo: {
       rigCtx: null,
@@ -117,10 +134,11 @@ export function createFbikWorkspaceInternal(effectorCount: number): FbikWorkspac
       modes: new Array<string | undefined>(n),
       lens: new Array<number | undefined>(n),
       follows: new Array<boolean | undefined>(n),
+      flexNames: new Array<string | undefined>(n),
       topoFlags: new Uint8Array(n)
     },
     spineScratch: new Float64Array(56),
-    legCore: new Float64Array(8),
+    legCore: new Float64Array(24),
     poseControls: {
       torsoAim: new Float64Array(12),
       pelvisRot: new Float64Array(9),

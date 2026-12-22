@@ -7,6 +7,7 @@ import {
 } from '../joint-limits'
 import { resolveSmoothLegBendScratch } from '../ik-pole-math'
 import { getChestPullBuffer } from './fbik-chest-pull'
+import { solveFlexThreeBoneCore } from './fbik-flex-ik'
 import {
   clampPelvisForChestPull,
   constrainPelvisForGroundedLegs,
@@ -131,6 +132,7 @@ function resolveLegBendDir(ctx: FbikRigContext, ws: FbikWorkspace, slot: number)
 }
 
 function applyBoneWorldAlignDelta(ctx: FbikRigContext, ws: FbikWorkspace, b: number): void {
+  if (ctx.internal.lockedMask[b] === 1) return
   ws.stepScratch[29] = b
   ws.stepScratch[30] = ctx.hierarchy.parentIndices[b] as number
   applyConjugatedDeltaToBuf(ws.localPose.localQuat, ws.fkWorkspace.worldQuats, ws.stepScratch)
@@ -160,6 +162,7 @@ function applyHingeTwistAlignment(ctx: FbikRigContext, ws: FbikWorkspace, lc: Fl
 
 function lockFootLevelRotation(ctx: FbikRigContext, ws: FbikWorkspace, lc: Float64Array): void {
   const effIdx = lc[2] as number
+  if (ctx.internal.lockedMask[effIdx] === 1) return
   const { stepScratch: sc, fkWorkspace: fk, localPose: lp } = ws
   sc[17] = sc[18] = 0
   sc[19] = -1
@@ -205,11 +208,20 @@ function compensateSoleGround(ctx: FbikRigContext, ws: FbikWorkspace, flag: numb
   ws.effectiveTargets[slot * 3 + 1] = Math.max(baseY, floorY)
 }
 
+function applyFootPinOrGroundComp(ctx: RigCtx, ws: FbikWorkspace, lc: Float64Array): void {
+  const slot = lc[3] as number
+  if (slot < 0) return (lc[4] as number) < 0.5 ? lockFootLevelRotation(ctx, ws, lc) : undefined
+  const flag = ws.internal.compiledEffectors.flags[slot] ?? 0
+  if ((flag & EFF_FLAG_PIN_ROT) === 0) return
+  if ((flag & EFF_FLAG_TIP_BONE) === 0) return lockFootLevelRotation(ctx, ws, lc)
+  ws.stepScratch[SC_EFF_SLOT] = slot
+  compensateSoleGround(ctx, ws, flag)
+}
+
 function solveLowerAndFootPin(ctx: RigCtx, ws: FbikWorkspace, lc: Float64Array): void {
   const { legScratch: ls, fkWorkspace: fk } = ws
   const lowerIdx = lc[1] as number
   const effIdx = lc[2] as number
-  const slot = lc[3] as number
   for (let k = 0; k < 3; k++) {
     ls[9 + k] = (fk.worldPos[effIdx * 3 + k] as number) - (fk.worldPos[lowerIdx * 3 + k] as number)
     ls[6 + k] = (lc[5 + k] as number) - (fk.worldPos[lowerIdx * 3 + k] as number)
@@ -218,12 +230,7 @@ function solveLowerAndFootPin(ctx: RigCtx, ws: FbikWorkspace, lc: Float64Array):
     writeUnitQuatFromScratchVecs(ws, 9, 6)
     applyBoneWorldAlignDelta(ctx, ws, lowerIdx)
   }
-  if (slot < 0) return (lc[4] as number) < 0.5 ? lockFootLevelRotation(ctx, ws, lc) : undefined
-  const flag = ws.internal.compiledEffectors.flags[slot] ?? 0
-  if ((flag & EFF_FLAG_PIN_ROT) === 0) return
-  if ((flag & EFF_FLAG_TIP_BONE) === 0) return lockFootLevelRotation(ctx, ws, lc)
-  ws.stepScratch[SC_EFF_SLOT] = slot
-  compensateSoleGround(ctx, ws, flag)
+  applyFootPinOrGroundComp(ctx, ws, lc)
 }
 
 function distToLcTarget(ws: FbikWorkspace, lc: Float64Array, boneIdx: number): number {
@@ -233,11 +240,36 @@ function distToLcTarget(ws: FbikWorkspace, lc: Float64Array, boneIdx: number): n
   return Math.sqrt(sq)
 }
 
+function solveFlexBranch(ctx: RigCtx, ws: FbikWorkspace, lc: Float64Array): void {
+  ws.legScratch[44] = distToLcTarget(ws, lc, lc[2] as number)
+  const lowerDone = solveFlexThreeBoneCore(ctx, ws, () =>
+    resolveLegBendDir(ctx, ws, lc[3] as number)
+  )
+  if (lowerDone) applyFootPinOrGroundComp(ctx, ws, lc)
+  else solveLowerAndFootPin(ctx, ws, lc)
+}
+
+function computeTwoBoneCosSin(ls: Float64Array, lc: Float64Array, rawDist: number): void {
+  const len1 = ls[37] as number
+  const len2 = ls[38] as number
+  let dot = 0
+  for (let k = 0; k < 3; k++) dot += (ls[9 + k] as number) * (ls[k] as number)
+  ls[32] = 1
+  ls[33] = 0
+  const straight = rawDist >= len1 + len2 - 1e-5 && dot > 0.9999
+  if (straight && Math.abs(rawDist - (lc[4] as number)) <= 1e-4) return
+  const minR = Math.abs(len1 - len2) + 1e-4
+  const maxR0 = (len1 + len2) * 0.9995
+  const dist = clamp(rawDist, minR, maxR0 > minR ? maxR0 : minR)
+  const c = (ls[32] = clamp((len1 * len1 + dist * dist - len2 * len2) / (2 * len1 * dist), -1, 1))
+  ls[33] = Math.sqrt(clamp(1 - c * c, 0, 1))
+}
+
 function solveTwoBoneLegCore(ctx: RigCtx, ws: FbikWorkspace, lc: Float64Array): void {
+  if ((lc[8] as number) >= 0) return solveFlexBranch(ctx, ws, lc)
   const { fkWorkspace: fk, legScratch: ls } = ws
   const wp = fk.worldPos
   const len1 = ls[37] as number
-  const len2 = ls[38] as number
   const u3 = (lc[0] as number) * 3
   let rawSq = 0
   for (let k = 0; k < 3; k++) {
@@ -251,19 +283,7 @@ function solveTwoBoneLegCore(ctx: RigCtx, ws: FbikWorkspace, lc: Float64Array): 
       ls[k] = (wp[(lc[2] as number) * 3 + k] as number) - (wp[u3 + k] as number)
     if (!normScratch(ls, 0, 3)) return
   }
-  let dot = 0
-  for (let k = 0; k < 3; k++) dot += (ls[9 + k] as number) * (ls[k] as number)
-  ls[32] = 1
-  ls[33] = 0
-  const straight = rawDist >= len1 + len2 - 1e-5 && dot > 0.9999
-  if (!straight || Math.abs(rawDist - (lc[4] as number)) > 1e-4) {
-    const minR = Math.abs(len1 - len2) + 1e-4
-    const maxR0 = (len1 + len2) * 0.9995
-    const dist = clamp(rawDist, minR, maxR0 > minR ? maxR0 : minR)
-    const cosNum = len1 * len1 + dist * dist - len2 * len2
-    const c = (ls[32] = clamp(cosNum / (2 * len1 * dist), -1, 1))
-    ls[33] = Math.sqrt(clamp(1 - c * c, 0, 1))
-  }
+  computeTwoBoneCosSin(ls, lc, rawDist)
   ls[44] = distToLcTarget(ws, lc, lc[2] as number)
   resolveLegBendDir(ctx, ws, lc[3] as number)
   for (let k = 0; k < 3; k++)
@@ -294,6 +314,11 @@ function solveChestPullLegSide(ctx: FbikRigContext, ws: FbikWorkspace, cp: Float
     lc[k] = legs[side * 3 + k] as number
     lc[5 + k] = cp[10 + side * 4 + k] as number
   }
+  const lowerIdx = lc[1] as number
+  const flexIdx = lowerIdx >= 0 ? (ctx.internal.flexByLower[lowerIdx] as number) : -1
+  lc[8] = flexIdx
+  lc[9] = flexIdx >= 0 ? (ctx.internal.flexWeightsByLower[lowerIdx * 2] as number) : 0
+  lc[10] = flexIdx >= 0 ? (ctx.internal.flexWeightsByLower[lowerIdx * 2 + 1] as number) : 0
   if (!writeLegSpan(ws, -1)) return
   const maxR = ws.legScratch[43] as number
   const rawD = distToLcTarget(ws, lc, lc[0] as number)

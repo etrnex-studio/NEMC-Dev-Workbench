@@ -32,6 +32,8 @@ export interface RigIkChain {
   readonly bones: readonly string[]
   readonly effector: string
   readonly poleVector?: Vec3
+  readonly flexSplitBone?: string
+  readonly flexSplitWeights?: readonly [number, number]
 }
 
 export interface RigJointLimit {
@@ -108,6 +110,18 @@ export interface RigSecondarySpringChain {
   readonly windVec: Vec3
   readonly dragFactor: number
   readonly maxAngleDeg: number
+  readonly mass?: number
+  readonly maxDepth?: number
+  readonly excludeBones?: readonly string[]
+  readonly additive?: boolean
+}
+
+export type BuiltinPropPreset = 'mc_sword' | 'mc_chokuto' | 'mc_axe' | 'mc_spear' | 'mc_shield'
+
+export interface PrimitiveBoxPropSpec {
+  readonly size: Vec3
+  readonly pivotOffset?: Vec3
+  readonly tipMarker?: boolean
 }
 
 export interface ClipAudioBinding {
@@ -141,6 +155,9 @@ export interface RigPhysicsMeta {
   readonly combatFrames?: readonly RigCombatFrame[]
   readonly physicsCollider?: RigPhysicsColliderConfig
   readonly secondaryChains?: readonly RigSecondarySpringChain[]
+  readonly lockedBones?: readonly string[]
+  readonly spineChain?: readonly string[]
+  readonly spineWeights?: readonly number[]
 }
 
 export interface RigSidecarDocument {

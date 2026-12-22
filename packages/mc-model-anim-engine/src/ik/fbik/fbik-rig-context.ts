@@ -88,7 +88,22 @@ function populateRigMeta(doc: SceneDocument, meta: RigPhysicsMeta, ctx: FbikRigC
   }
 }
 
-/** 预编译 FBIK 骨骼上下文（含扁平层级、刚度、Swing-Twist 限位、扭转轴与脚底深度缓冲）。 */
+function applyLockedBonesMask(
+  ctx: FbikRigContext,
+  lockedBones: readonly string[] | undefined
+): void {
+  if (!lockedBones || lockedBones.length === 0) return
+  const mask = ctx.internal.lockedMask
+  const byLower = ctx.hierarchy.indexByNameLower
+  for (const name of lockedBones) {
+    const idx = byLower.get(name.toLowerCase())
+    if (idx === undefined) continue
+    mask[idx] = 1
+    ctx.stiffness[idx] = 1
+  }
+}
+
+/** 预编译 FBIK 骨骼上下文（含扁平层级、刚度、Swing-Twist 限位、扭转轴、锁定掩码与脚底深度缓冲）。 */
 export function createFbikRigContext(
   doc: SceneDocument,
   rigMeta: RigPhysicsMeta,
@@ -115,6 +130,7 @@ export function createFbikRigContext(
     }
   populateRigMeta(doc, rigMeta, ctx)
   registerRigContextRoleTags(ctx, rigMeta)
+  applyLockedBonesMask(ctx, options.lockedBones ?? rigMeta.lockedBones)
   for (const [name, pose] of options.initialPoses?.entries() ?? []) {
     const idx = hierarchy.indexByNameLower.get(name.toLowerCase())
     if (idx !== undefined && applyPoseEntry(idx, pose, ctx))

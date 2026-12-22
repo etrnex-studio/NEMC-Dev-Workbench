@@ -61,18 +61,25 @@ export type {
 export {
   bakeStancePoseToClip,
   buildBendGeoDocument,
+  buildBuiltinPropPresetDocument,
   buildCombatFrameExport,
+  buildPrimitiveBoxPropDocument,
   buildProceduralPlayerRigDocument,
+  buildPropPaletteRgba,
+  BUILTIN_PROP_PRESETS,
   canExpandSingleSegmentBendRig,
   canSplitTorso,
   composePoseWithStance,
   computeAdaptiveSeamOverlap,
+  computeAttachmentTipWorldPos,
   computeStancePoseFromDepth,
   diagnosePoseKinematics,
   expandSingleSegmentBendRig,
   hasRenderableSceneNodes,
   inferRigPhysicsMeta,
   normalizeRigMeta,
+  PROP_TIP_LOCATOR_NAME,
+  resolvePropTipLocalPos,
   stanceConfigToBasePoseMap,
   subtractStanceFromBoneDelta,
   validateCombatFrames,
@@ -81,6 +88,7 @@ export {
   validateRigSidecarDocument
 } from './rig'
 export type {
+  BuiltPropAsset,
   CombatExportTarget,
   CombatFrameValidationIssue,
   JavaArpgCombatExportPayload,
@@ -131,7 +139,9 @@ export type {
 
 export {
   bakeBoneTransformSpaceRange,
+  bakeIkFollowToClip,
   bakeSecondaryChainToClip,
+  collectSpringChainBoneNames,
   convertWorldSamplesToLocalDelta,
   DEFAULT_EARTH_GRAVITY_PX_S2,
   DEFAULT_MC_GRAVITY_PX_S2,
@@ -142,8 +152,11 @@ export {
   switchBoneTransformSpace
 } from './physics'
 export type {
+  BakeIkFollowOptions,
   BakeSpaceRangeOptions,
   BoneTransformSpace,
+  CollectSpringChainBonesOptions,
+  IkFollowChain,
   LocalPhysicsDeltaSample,
   ParabolicArcApexOptions,
   ParabolicArcSolution,

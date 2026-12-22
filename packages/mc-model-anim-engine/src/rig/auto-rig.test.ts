@@ -562,4 +562,97 @@ describe('normalizeRigMeta & validation', () => {
     expect(migrated.meta.boneRoles['rightItem']).toBe('weapon')
     expect(migrated.meta.massOverrides['rightElbow']).toBeUndefined()
   })
+
+  it('detects 3-segment flex limbs (Arm->Elbow->Forearm, Leg->Knee->Shin) and backfills legacy sidecar', () => {
+    const doc = makeFixtureDoc([
+      { name: 'root', origin: [0, 0, 0], withCube: false },
+      { name: 'waist', parent: 'root', origin: [0, 12, 0] },
+      { name: 'body', parent: 'waist', origin: [0, 12, 0], withCube: false },
+      { name: 'torsoMid', parent: 'body', origin: [0, 16, 0] },
+      { name: 'torsoUpper', parent: 'torsoMid', origin: [0, 20, 0] },
+      { name: 'head', parent: 'torsoUpper', origin: [0, 24, 0] },
+      { name: 'leftArm', parent: 'torsoUpper', origin: [-5, 22, 0] },
+      { name: 'leftElbow', parent: 'leftArm', origin: [-5, 17, 0] },
+      { name: 'leftForearm', parent: 'leftElbow', origin: [-5, 15, 0] },
+      { name: 'leftHand', parent: 'leftForearm', origin: [-5, 10, 0], withCube: false },
+      { name: 'rightArm', parent: 'torsoUpper', origin: [5, 22, 0] },
+      { name: 'rightElbow', parent: 'rightArm', origin: [5, 17, 0] },
+      { name: 'rightForearm', parent: 'rightElbow', origin: [5, 15, 0] },
+      { name: 'rightHand', parent: 'rightForearm', origin: [5, 10, 0], withCube: false },
+      { name: 'leftLeg', parent: 'root', origin: [-2, 12, 0] },
+      { name: 'leftKnee', parent: 'leftLeg', origin: [-2, 7, 0] },
+      { name: 'leftShin', parent: 'leftKnee', origin: [-2, 5, 0] },
+      { name: 'leftFoot', parent: 'leftShin', origin: [-2, 0, 0], withCube: false },
+      { name: 'rightLeg', parent: 'root', origin: [2, 12, 0] },
+      { name: 'rightKnee', parent: 'rightLeg', origin: [2, 7, 0] },
+      { name: 'rightShin', parent: 'rightKnee', origin: [2, 5, 0] },
+      { name: 'rightFoot', parent: 'rightShin', origin: [2, 0, 0], withCube: false }
+    ])
+
+    const meta = inferRigPhysicsMeta(doc)
+    expect(meta.boneRoles['body']).toBe('custom')
+    expect(meta.boneRoles['waist']).toBe('spine')
+    expect(meta.boneRoles['torsoMid']).toBe('spine')
+    expect(meta.boneRoles['torsoUpper']).toBe('chest')
+    expect(meta.spineChain).toEqual(['waist', 'torsoMid', 'torsoUpper'])
+    expect(meta.spineWeights).toEqual([0.3, 0.35, 0.35])
+    // 空挂载容器骨 body 自动预置进入默认 lockedBones（不锁 root / 四肢末端 / 过渡骨）
+    expect(meta.lockedBones).toEqual(['body'])
+
+    expect(meta.boneRoles['leftElbow']).toBe('custom')
+    expect(meta.boneRoles['rightKnee']).toBe('custom')
+    const leftArm = meta.ikChains.find((c) => c.id === 'left_arm')
+    const rightLeg = meta.ikChains.find((c) => c.id === 'right_leg')
+    expect(leftArm).toMatchObject({
+      bones: ['leftArm', 'leftForearm'],
+      effector: 'leftHand',
+      flexSplitBone: 'leftElbow',
+      flexSplitWeights: [0.45, 0.55]
+    })
+    expect(rightLeg).toMatchObject({
+      bones: ['rightLeg', 'rightShin'],
+      effector: 'rightFoot',
+      flexSplitBone: 'rightKnee',
+      flexSplitWeights: [0.45, 0.55]
+    })
+    expect(meta.jointLimits['leftElbow']).toEqual({
+      min: [0, 0, 0],
+      max: [120, 0, 0],
+      stiffness: 0.7
+    })
+    expect(meta.jointLimits['rightKnee']).toEqual({
+      min: [-120, 0, 0],
+      max: [0, 0, 0],
+      stiffness: 0.7
+    })
+
+    // 老 sidecar 迁移：空 body 误标 chest、torsoMid/torsoUpper 误标 custom、缺少 flexSplitBone 与 spineChain
+    const legacySidecar: RigPhysicsMeta = {
+      ...meta,
+      boneRoles: {
+        ...meta.boneRoles,
+        body: 'chest',
+        waist: 'pelvis',
+        torsoMid: 'custom',
+        torsoUpper: 'custom'
+      },
+      ikChains: meta.ikChains.map(({ flexSplitBone: _fb, flexSplitWeights: _fw, ...ch }) => ch),
+      spineChain: undefined,
+      spineWeights: undefined,
+      lockedBones: ['BODY', 'ghostBone']
+    }
+    const norm = normalizeRigMeta(doc, legacySidecar)
+    expect(norm.meta.boneRoles['body']).toBe('custom')
+    expect(norm.meta.boneRoles['waist']).toBe('spine')
+    expect(norm.meta.boneRoles['torsoMid']).toBe('spine')
+    expect(norm.meta.boneRoles['torsoUpper']).toBe('chest')
+    expect(norm.meta.spineChain).toEqual(['waist', 'torsoMid', 'torsoUpper'])
+    expect(norm.meta.spineWeights).toEqual([0.3, 0.35, 0.35])
+    expect(norm.meta.lockedBones).toEqual(['body'])
+    expect(norm.meta.ikChains.find((c) => c.id === 'left_arm')?.flexSplitBone).toBe('leftElbow')
+    expect(norm.meta.ikChains.find((c) => c.id === 'left_arm')?.flexSplitWeights).toEqual([
+      0.45, 0.55
+    ])
+    expect(norm.meta.ikChains.find((c) => c.id === 'right_leg')?.flexSplitBone).toBe('rightKnee')
+  })
 })
