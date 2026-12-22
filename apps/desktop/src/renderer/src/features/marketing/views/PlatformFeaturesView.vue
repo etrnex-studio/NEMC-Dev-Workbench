@@ -2,10 +2,11 @@
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { NAlert, NButton, NCard, NTab, NTabs } from 'naive-ui'
+import { NAlert, NBadge, NButton, NCard, NTab, NTabs } from 'naive-ui'
 import EmptyState from '../../../components/base/EmptyState.vue'
 import PageHeader from '../../../components/base/PageHeader.vue'
 import PageLayout from '../../../layouts/PageLayout.vue'
+import { useBadgesStore } from '../../../stores/badges.store'
 import { useSessionStore } from '../../../stores/session.store'
 import DiscountPanel from '../activities/DiscountPanel.vue'
 import ModuleActivityPanel from '../activities/ModuleActivityPanel.vue'
@@ -34,6 +35,7 @@ const tabLabel = (key: Tab): string =>
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
+const badges = useBadgesStore()
 const context = useLoader(() => marketingApi.context())
 
 /** 当前标签记录在查询参数中，便于从其他页面直接跳转。 */
@@ -69,7 +71,15 @@ watch(
           t('marketing.demoNotice')
         }}</NAlert>
         <NTabs :key="accountKey" v-model:value="tab" type="line">
-          <NTab v-for="key in TABS" :key="key" :name="key" :tab="tabLabel(key)" />
+          <NTab v-for="key in TABS" :key="key" :name="key">
+            <NBadge
+              :show="key === 'moduleActivity' && badges.badges.reviewActivity"
+              dot
+              :offset="[6, -2]"
+            >
+              {{ tabLabel(key) }}
+            </NBadge>
+          </NTab>
         </NTabs>
         <!-- 内容按需加载，切换时淡入；不用 NTabs 的 animated（它在内容加载前量高并裁剪） -->
         <Transition name="nw-page" mode="out-in">

@@ -163,12 +163,8 @@ function badgeTodos(b: CommunityBadges | null, t: Translate): HomeTodo[] {
     list.push({ key: 'activity', tone: 'info', text: t('home.todo.activity'), to })
   }
   if (b.creditPoint) {
-    list.push({
-      key: 'credit',
-      tone: 'info',
-      text: t('home.todo.credit'),
-      to: { name: 'developer' }
-    })
+    const to = { name: 'developer', query: { tab: 'credit' } }
+    list.push({ key: 'credit', tone: 'info', text: t('home.todo.credit'), to })
   }
   if (b.wishlistAnalysis) {
     const to = { name: 'analytics', query: { cat: 'pe', page: 'wishlist' } }

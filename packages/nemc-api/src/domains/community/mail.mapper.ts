@@ -1,3 +1,4 @@
+import { parseCreditNotice } from '../../mapping/red-spots'
 import {
   asArray,
   asRecord,
@@ -117,10 +118,8 @@ export function toMailDetail(data: unknown): MailDetail {
 
 export function toRedSpots(data: unknown): RedSpots {
   const d = asRecord(data)
-  const version = readString(d['CREDIT_POINT_CONFIG_VERSION'])
-  const viewed = readString(d['CREDIT_POINT_PAGE_VIEW'])
   return {
-    creditPoint: version !== '' && viewed !== '' && version !== viewed,
+    creditPoint: parseCreditNotice(d).unread,
     reviewActivity: readNumber(d['unread_pe_review_activity_count']) > 0,
     wishlistAnalysis: readNumber(d['WISHLIST_ANALYSIS_TAB']) === 1
   }

@@ -3,11 +3,9 @@ import {
   getContributionRank,
   getNewLevelSetting,
   getOwnLevel,
-  getRedSpotCnt,
-  getRuleBreak,
-  readSportRemove
+  getRuleBreak
 } from '../../endpoints/endpoints.gen'
-import { asRecord, readNumber } from '../../mapping/read'
+import { readNumber } from '../../mapping/read'
 import { demoAvatar, membersDemo } from './members.demo'
 
 const CLASS_NAMES = ['新手开发者', '进阶开发者', '资深开发者', '精英开发者', '传奇开发者']
@@ -151,7 +149,6 @@ function levelRoutes(): DemoRoute[] {
 }
 
 function creditRoutes(): DemoRoute[] {
-  const spots = { CREDIT_POINT_CONFIG_VERSION: 3, CREDIT_POINT_PAGE_VIEW: 2 }
   return [
     {
       method: 'GET',
@@ -160,18 +157,6 @@ function creditRoutes(): DemoRoute[] {
         const start = readNumber(query.get('start'))
         const span = readNumber(query.get('span'), 10)
         return { count: RULE_BREAKS.length, data: RULE_BREAKS.slice(start, start + span) }
-      }
-    },
-    { method: 'GET', path: getRedSpotCnt.path(), handle: () => ({ ...spots }) },
-    {
-      method: 'POST',
-      path: readSportRemove.path(),
-      handle: ({ body }) => {
-        spots.CREDIT_POINT_PAGE_VIEW = readNumber(
-          asRecord(body)['num'],
-          spots.CREDIT_POINT_PAGE_VIEW
-        )
-        return {}
       }
     }
   ]

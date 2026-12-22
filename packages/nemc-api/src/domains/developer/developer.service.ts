@@ -57,7 +57,7 @@ export interface DeveloperService {
   ruleBreaks(page: PageQuery): Promise<Result<Page<RuleBreak>>>
   creditNotice(): Promise<Result<CreditNotice>>
   /** 清除信用分红点：把已读版本设为当前配置版本。 */
-  markCreditViewed(version: number): Promise<Result<null>>
+  markCreditViewed(version: number | string): Promise<Result<null>>
   /** member_Config 读取失败时整体失败；细分权限开关读取失败时按关闭处理。 */
   memberConfig(): Promise<Result<MemberConfig>>
   /** 协作成员一次取 100 条（平台上限 50 人）。 */

@@ -219,15 +219,17 @@ function reviewActivities() {
 interface ReviewState {
   submitted: Map<string, Item[]>
   key: (p: Readonly<Record<string, string>>) => string
+  onReviewList?: () => void
 }
 
 function reviewReadRoutes(state: ReviewState): DemoRoute[] {
-  const { submitted, key } = state
+  const { submitted, key, onReviewList } = state
   return [
     {
       method: 'GET',
       path: getReviewActivity.path(),
       handle: ({ query }) => {
+        onReviewList?.()
         const list = reviewActivities()
         const start = Number(query.get('start') ?? 0)
         return {
@@ -298,13 +300,17 @@ function reviewWriteRoutes(state: ReviewState): DemoRoute[] {
   ]
 }
 
-function reviewRoutes(): DemoRoute[] {
+function reviewRoutes(onReviewList?: () => void): DemoRoute[] {
   const submitted = new Map<string, Item[]>()
   const key = (p: Readonly<Record<string, string>>) => `${p['id']}/${p['module']}`
-  const state = { submitted, key }
+  const state: ReviewState = { submitted, key, onReviewList }
   return [...reviewReadRoutes(state), ...reviewWriteRoutes(state)]
 }
 
-export function activitiesDemoRoutes(): DemoRoute[] {
-  return [...discountRoutes(), ...reviewRoutes()]
+export interface ActivitiesDemoOptions {
+  readonly onReviewList?: () => void
+}
+
+export function activitiesDemoRoutes(options: ActivitiesDemoOptions = {}): DemoRoute[] {
+  return [...discountRoutes(), ...reviewRoutes(options.onReviewList)]
 }

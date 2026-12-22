@@ -72,6 +72,12 @@ watch(
   { immediate: true }
 )
 watch(context.data, (c) => void (badge.value = c?.wishlistBadge ?? false))
+watch(
+  () => badges.badges.wishlistAnalysis,
+  (hasBadge) => {
+    if (hasBadge) badge.value = true
+  }
+)
 </script>
 
 <template>

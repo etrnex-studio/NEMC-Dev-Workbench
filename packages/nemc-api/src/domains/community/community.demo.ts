@@ -2,7 +2,6 @@
 import type { DemoRoute } from '../../demo/demo-router'
 import {
   getNewIssues,
-  getRedSpotCnt,
   getShowDataAnalysis,
   getSquareAnalysis,
   getSquareData,
@@ -123,16 +122,6 @@ function squareRoutes(): DemoRoute[] {
       path: getShowDataAnalysis.path(),
       handle: () => ({
         is_show: { square_show: true, data_aggregation_show: true, data_analysis_show: true }
-      })
-    },
-    {
-      method: 'GET',
-      path: getRedSpotCnt.path(),
-      handle: () => ({
-        CREDIT_POINT_CONFIG_VERSION: 3,
-        CREDIT_POINT_PAGE_VIEW: 2,
-        unread_pe_review_activity_count: 1,
-        WISHLIST_ANALYSIS_TAB: 1
       })
     },
     { method: 'GET', path: showNewIssues.path(), handle: () => ({ show_new_version: true }) },

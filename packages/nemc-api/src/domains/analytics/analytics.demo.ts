@@ -1,4 +1,4 @@
-import type { DemoRoute } from '../../demo/demo-router'
+import { pass, type DemoRoute } from '../../demo/demo-router'
 import {
   getAdvPlanList,
   getDay_summary,
@@ -124,6 +124,8 @@ function pickRoutes(): DemoRoute[] {
       method: 'GET',
       path: getTableList.path('pe'),
       handle: ({ query }) => {
+        if (query.has('pri_type[]')) return pass()
+        if (query.get('scene') !== 'data_analysis' && !query.has('item_name')) return pass()
         const found = search(DEMO_MODS, query.get('item_name'))
         const item = found.map((r, i) => ({
           item_id: r.id,

@@ -56,6 +56,7 @@ const subtitles = computed(() => {
 })
 
 let loadGen = 0
+let clearingCredit = false
 
 async function load(): Promise<void> {
   const current = ++loadGen
@@ -66,13 +67,26 @@ async function load(): Promise<void> {
   if (current === loadGen) creditUnread.value = data.value?.credit.unread ?? false
 }
 
+// 停留在本页期间定时轮询发现新的信用分红点时同步状态
+watch(
+  () => badges.badges.creditPoint,
+  (hasUnread) => {
+    if (hasUnread) creditUnread.value = true
+  }
+)
+
 /** 网页端进入页面就清除信用分红点；这里在用户打开信用分标签时才清除，失败时保留红点。 */
 watch([tab, creditUnread], async ([current, unread]) => {
-  if (current !== 'credit' || !unread) return
-  const result = await developerApi.readCredit()
-  if (isOk(result)) {
-    creditUnread.value = false
-    void badges.refresh()
+  if (current !== 'credit' || !unread || clearingCredit) return
+  clearingCredit = true
+  try {
+    const result = await developerApi.readCredit()
+    if (isOk(result)) {
+      creditUnread.value = false
+      void badges.refresh()
+    }
+  } finally {
+    clearingCredit = false
   }
 })
 

@@ -24,6 +24,49 @@ function value<T>(result: Result<T>): T {
 }
 
 describe('演示平台', () => {
+  it('三类红点清除后在全量演示平台同步归零，不再复读', async () => {
+    const c = client()
+    expect(value(await c.community.redSpots())).toEqual({
+      creditPoint: true,
+      reviewActivity: true,
+      wishlistAnalysis: true
+    })
+
+    const notice = value(await c.developer.creditNotice())
+    expect(notice).toEqual({ unread: true, version: 3 })
+    value(await c.developer.markCreditViewed(notice.version))
+    expect(value(await c.developer.creditNotice()).unread).toBe(false)
+    expect(value(await c.community.redSpots()).creditPoint).toBe(false)
+
+    value(await c.activities.reviewActivities({ start: 0, span: 10 }))
+    expect(value(await c.community.redSpots()).reviewActivity).toBe(false)
+
+    expect(value(await c.analytics.wishlistSpot())).toBe(true)
+    value(await c.analytics.clearWishlistSpot())
+    expect(value(await c.analytics.wishlistSpot())).toBe(false)
+    expect(value(await c.community.redSpots())).toEqual({
+      creditPoint: false,
+      reviewActivity: false,
+      wishlistAnalysis: false
+    })
+  })
+
+  it('全量演示平台下整合包与数据分析共享路径不被遮蔽', async () => {
+    const c = client()
+    const maps = value(
+      await c.resources.combo.peItems({ keyword: '', types: [1], start: 0, span: 10 })
+    )
+    expect(maps.items.length).toBeGreaterThan(0)
+    expect(maps.items.every((i) => i.typeId === 1)).toBe(true)
+    expect(
+      value(await c.resources.combo.coreModInfo('demo-pe-1')).images.map((i) => i.channelId)
+    ).toEqual([1])
+    const picked = value(
+      await c.analytics.pick('pe', { keyword: '星海', start: 0, span: 10, scene: false })
+    )
+    expect(picked.items.some((i) => i.name.includes('星海'))).toBe(true)
+  })
+
   it('身份与未覆盖的接口', async () => {
     const c = client()
     expect(value(await c.identity.me())).toMatchObject({

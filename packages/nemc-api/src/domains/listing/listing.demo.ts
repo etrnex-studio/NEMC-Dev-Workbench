@@ -77,8 +77,13 @@ function readRoutes(state: ListingDemoState): DemoRoute[] {
     {
       method: 'GET',
       path: getTableList.path(CATEGORY),
-      // 带 scene 的同路径请求是推广位等功能的内容搜索，交给对应领域
-      handle: ({ query }) => (query.has('scene') ? pass() : listRows(state, query))
+      // 推广位（scene）、整合包按类选品（pri_type[]）与数据分析选品（带 item_name 且无 pri_type）交给下游领域
+      handle: ({ query }) =>
+        query.has('scene') ||
+        query.has('pri_type[]') ||
+        (query.has('item_name') && !query.has('pri_type'))
+          ? pass()
+          : listRows(state, query)
     },
     {
       method: 'GET',

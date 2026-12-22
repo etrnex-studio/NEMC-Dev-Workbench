@@ -105,11 +105,15 @@ describe('排行榜与信用分', () => {
     expect(page.items[0]).toMatchObject({ date: '2026-11-01', levelName: 'B级违规' })
   })
 
-  it('红点：两个键都存在且不相等时为未读', () => {
-    const spot = (v?: number, p?: number) =>
+  it('红点：两个键都存在且不相等时为未读，兼容非纯数字与数字格式归一化', () => {
+    const spot = (v?: number | string, p?: number | string) =>
       toCreditNotice({ CREDIT_POINT_CONFIG_VERSION: v, CREDIT_POINT_PAGE_VIEW: p })
     expect(spot(3, 2)).toEqual({ unread: true, version: 3 })
     expect(spot(3, 3).unread).toBe(false)
+    expect(spot('3.0', 3)).toEqual({ unread: false, version: 3 })
+    expect(spot(' 3 ', '3')).toEqual({ unread: false, version: 3 })
+    expect(spot('1.0.2', '1.0.1')).toEqual({ unread: true, version: '1.0.2' })
+    expect(spot('1.0.2', '1.0.2')).toEqual({ unread: false, version: '1.0.2' })
     expect(spot(3).unread).toBe(false)
     expect(spot(undefined, 2).unread).toBe(false)
   })

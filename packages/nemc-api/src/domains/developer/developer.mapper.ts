@@ -1,3 +1,4 @@
+import { parseCreditNotice } from '../../mapping/red-spots'
 import { asArray, asRecord, readFlag, readNumber, readString, type Page } from '../../mapping/read'
 import type {
   ContributionRankRow,
@@ -125,9 +126,5 @@ export const toRuleBreakPage = (data: unknown): Page<RuleBreak> =>
   }))
 
 export function toCreditNotice(data: unknown): CreditNotice {
-  const spots = asRecord(data)
-  const version = readNumber(spots['CREDIT_POINT_CONFIG_VERSION'], Number.NaN)
-  const viewed = readNumber(spots['CREDIT_POINT_PAGE_VIEW'], Number.NaN)
-  const both = !Number.isNaN(version) && !Number.isNaN(viewed)
-  return { unread: both && version !== viewed, version: Number.isNaN(version) ? 0 : version }
+  return parseCreditNotice(data)
 }
