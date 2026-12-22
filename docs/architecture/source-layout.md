@@ -1,6 +1,6 @@
 # 工程目录编排与模块边界
 
-> 状态：生效 · 更新：2026-12-18
+> 状态：生效 · 更新：2026-12-22
 >
 > 配套规则见 [工程规范 §3–§7](../conventions/engineering.md#4-模块与边界)。进程模型与安全基线见 [架构总览](overview.md)。
 
@@ -182,7 +182,7 @@ main/
    │                           integrations/（TestingPluginsPort、McpPluginsPort 与 StudioEditorPluginsPort 适配层）
    ├─ agent-chat/              编辑器共用 ACP 对话：基于官方 SDK 管理每窗口热会话（按编辑域绑定 MCP 作用域并在切域时淘汰重建）、只读鉴权策略、消息脱敏、多窗历史互斥与定向流式推送
    ├─ studio-editor/           编辑器平台（[编辑器平台](studio-editor.md)）：windows/（多窗口合页分页与同项目约束）、sessions/（编辑会话、JSON UI 与草稿提案、检查点、源控件穿透、渲染进程双向 RPC 桥 `sessions/sessions.rpc.ts`，以及 `sessions.registry.ts` / `sessions.open.ts` / `sessions.draft.ts` / `sessions.node-preview.ts` / `sessions.agent.ts` / `sessions.source.ts` / `sessions.state.ts` / `sessions.records.ts` / `sessions.preview.ts` / `sessions.extras.ts`）、
-   │                           anim-ops/（会话列举/检视/FBIK/物理/时间轴/骨架与离线动作批量编辑用例 `anim-ops.sessions.ts` / `anim-ops.inspect.ts` / `anim-ops.ik.ts` / `anim-ops.pose.ts` / `anim-ops.physics.ts` / `anim-ops.physics-tracks.ts` / `anim-ops.timeline.ts` / `anim-ops.timeline-events.ts` / `anim-ops.rig.ts` / `anim-ops.rig-props.ts` / `anim-ops.service.ts`）、audio/（项目音频扫描与导入 `audio.ops.ts` / `audio.defs.ts`）、model-anim/（路由与校验 `model-anim.ipc.ts` / `model-anim.schema.ts` / `model-anim.agent-schema.ts`，预览载体、贴图侧车、内置虚拟人偶会话 `model-anim.virtual.ts` 与挂载动画编排 `model-anim.context.ts` / `model-anim.diff.ts` / `model-anim.draft.ts` / `model-anim.load.ts` / `model-anim.preview-rig.ts` / `model-anim.save.ts` / `model-anim.scene.ts`）、rig-meta/（骨架装配元数据、弯折导出与战斗帧 `rig-meta.store.ts` / `rig-meta.bend-export.ts` / `rig-meta.combat.ts`）、textures/（解码纹理缓存与像素读写 `textures.ops.ts` / `textures.bind.ts` / `textures.model.ts`）、
+   │                           anim-ops/（会话列举/检视/FBIK 单帧与批量重求解/物理与随动烘焙/时间轴/骨架配置用例 `anim-ops.sessions.ts` / `anim-ops.inspect.ts` / `anim-ops.ik.ts` / `anim-ops.pose.ts` / `anim-ops.pose-extract.ts` / `anim-ops.pose-commit.ts` / `anim-ops.pose-batch.ts` / `anim-ops.pose-batch-decimate.ts` / `anim-ops.physics.ts` / `anim-ops.physics-tracks.ts` / `anim-ops.timeline.ts` / `anim-ops.timeline-events.ts` / `anim-ops.rig.ts` / `anim-ops.rig-meta-patch.ts` / `anim-ops.rig-props.ts` / `anim-ops.service.ts`）、audio/（项目音频扫描与导入 `audio.ops.ts` / `audio.defs.ts`）、model-anim/（路由与扁平校验 `model-anim.ipc.ts` / `model-anim.schema.ts` / `model-anim.agent-schema.ts` / `model-anim.agent-subschemas.ts`，预览载体、贴图侧车、内置虚拟人偶会话 `model-anim.virtual.ts`、只读校验 `model-anim.validate.ts`、离屏渲染 RPC `model-anim.render-rpc.ts` 与挂载动画编排 `model-anim.context.ts` / `model-anim.diff.ts` / `model-anim.draft.ts` / `model-anim.load.ts` / `model-anim.preview-rig.ts` / `model-anim.save.ts` / `model-anim.scene.ts`）、rig-meta/（骨架装配元数据、弯折导出与战斗帧 `rig-meta.store.ts` / `rig-meta.bend-export.ts` / `rig-meta.combat.ts`）、textures/（解码纹理缓存与像素读写 `textures.ops.ts` / `textures.bind.ts` / `textures.model.ts`）、
    │                           mockup/（零脚本 HTML 视觉设计稿净化与控件合成）、assets/（资产扫描、符号链接逃逸校验、实体短名解析、字库贴图与异步 PNG 编码）
    └─ testing/                 开发测试（[开发测试](dev-testing.md)）：根目录为共用的端口、上下文、路径、ID、存档记录与运行控制（testing.control）；
                                saves/（存档与启动；worlds/ 为快照与写回项目世界）、logs/（实例登记表与日志）、inspect/（调试工具与性能分析）、
@@ -396,9 +396,9 @@ src/
 ├─ ir/           版本中立场景 IR（BoneGroup/Cube/Mesh/Armature/Locator/NullObject/TextureMesh/BoundingBox、DisplaySlot[9]、TextureResource、AnimationClip、AnimationController、RigPhysicsMeta 与快照 Diff）与空节点判定
 ├─ profile/      ModelFormatProfile（35+ 能力位）与 8 个预置格式档案（Bedrock 与 Java 槽位）
 ├─ animation/    动画求值与编辑内核（贝塞尔/欧拉角解缠/多层叠播/控制器运行时/骨骼匹配诊断与短名自动映射）
-├─ rig/          标准玩家参考模型程序化生成、Auto-Rig、运动学诊断（`kinematics-diagnostics.ts`）、双轨躯干/肢体弯折（`bend/`）、战斗站姿基准、侧车与姿态库校验（`meta/rig-pose-validate.ts`）与 5 态战斗帧导出格式化
-├─ ik/           解析 2-Bone IK、Swing-Twist 限位投影与零堆分配全身 FBIK（含上胸协同牵引 `FbikChestPullConstraint`）
-├─ physics/      与第三方物理库隔离的纯 TS 物理端口契约（`PhysicsWorldPort`）、抛物线弧顶逆向瞄准、姿态连续空间切换与次级弹簧链（不含 `@dimforge/rapier3d-compat`）
+├─ rig/          标准玩家参考模型程序化生成、Auto-Rig（含 `auto-rig-chains.ts` 3 段柔弯与多段脊柱识别）、内置武器预设与简易参考盒（`prop-presets.ts`）、运动学诊断（`kinematics-diagnostics.ts`）、双轨躯干/肢体弯折（`bend/`）、战斗站姿基准、侧车与姿态库校验（`meta/rig-pose-validate.ts`）与 5 态战斗帧导出格式化
+├─ ik/           解析 2-Bone IK、3 段柔弯解析求解（`fbik/fbik-flex-ik.ts`）、Swing-Twist 限位投影与零堆分配全身 FBIK（含锁定骨掩码、多段脊柱分配与上胸协同牵引 `FbikChestPullConstraint`）
+├─ physics/      与第三方物理库隔离的纯 TS 物理端口契约（`PhysicsWorldPort`）、抛物线弧顶逆向瞄准、姿态连续空间切换、区间四肢 IK 附着烘焙（`ik-follow-bake.ts` / `ik-follow-setup.ts`）与次级弹簧链（不含 `@dimforge/rapier3d-compat`）
 ├─ unbake/       密集物理采样轨道的连续欧拉解缠、保留碰撞反弹尖峰的 RDP 抽稀与 Clamped Bezier 切线拟合
 ├─ molang/       CSP 安全纯 TS 无 eval 词法/AST 解析与求值器（q.*/v.*/t.*/c.*/math.*、短路/多语句 return、invertMolang 与变量提取）
 ├─ math/         四元数/ZYX·XYZ 欧拉角/矩阵、前向运动学（`scene-fk.ts`）、Bezier/Catmull-Rom 曲线、Box UV/Per-Face UV 展开与旋转枢轴补偿
