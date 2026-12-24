@@ -63,65 +63,134 @@ function issueText(t: (key: string, v?: object) => string, state: EditorState, i
   return t('editor.save.incomplete', { section: t(`editor.sections.${section}`) })
 }
 
-/** 保存与提交审核：校验、折扣活动确认、未改动拦截、排队确认后重发。 */
+export type UnchangedDecision = 'proceed' | 'skip_save_submit' | 'block_no_change'
+
+/** 判断无改动时的处理：待提交审核 (init) 或当前页已保存组件点「提交审核」直接跳过保存并打开提审弹窗。 */
+export function decideUnchangedAction(input: {
+  readonly kind: 'save' | 'submit'
+  readonly variant: 'new' | 'legacy'
+  readonly existingItem: boolean
+  readonly status: string | null
+  readonly savedInSession: boolean
+  readonly unchanged: boolean
+}): UnchangedDecision {
+  if (!input.unchanged || !input.existingItem) return 'proceed'
+  if (input.kind === 'submit' && (input.status === 'init' || input.savedInSession)) {
+    return 'skip_save_submit'
+  }
+  return input.variant === 'new' ? 'block_no_change' : 'proceed'
+}
+
+type PrecheckResult =
+  | { readonly action: 'abort' }
+  | { readonly action: 'skip_save_submit'; readonly itemId: string }
+  | { readonly action: 'save'; readonly input: EditorFormInput; readonly serialized: string }
+
+interface SaveRunnerDeps {
+  readonly state: EditorState
+  readonly options: SaveOptions
+  readonly t: (key: string, v?: object) => string
+  readonly message: ReturnType<typeof useMessage>
+  readonly run: ReturnType<typeof useRequest>['run']
+  readonly confirm: ReturnType<typeof useConfirm>
+  readonly briefsStore: ReturnType<typeof useItemBriefsStore>
+}
+
+async function sendWithQueueConfirm(
+  deps: Pick<SaveRunnerDeps, 'state' | 'run' | 'confirm'>,
+  form: EditorFormInput,
+  checkApply: boolean | null
+): Promise<EditorSaveOutcome | undefined> {
+  const outcome = await deps.run(() =>
+    editorApi.save({ itemId: deps.state.itemId.value, form, checkApply })
+  )
+  if (!outcome?.needCheckApply) return outcome
+  const content = fillTemplate(deps.state.env.ctx.texts.queueTooLong, {
+    queue_length: outcome.queueLength
+  })
+  // 网页端确认后重发时 is_check_apply 仍为 true
+  return (await deps.confirm({ content })) ? sendWithQueueConfirm(deps, form, true) : undefined
+}
+
+async function runPrecheck(
+  deps: Pick<SaveRunnerDeps, 'state' | 'options' | 't' | 'message' | 'confirm'>,
+  input: { readonly kind: 'save' | 'submit'; readonly snapshot: string; readonly saved: boolean }
+): Promise<PrecheckResult> {
+  const { state, options, t, message, confirm } = deps
+  state.touched.value = true
+  const issue = firstIssue(state.issues.value, options.order.value)
+  if (issue) {
+    options.scrollTo(issue.section)
+    message.error(issueText(t, state, issue))
+    return { action: 'abort' }
+  }
+  const form = toFormInput(state.form, state.env, state.vis.value)
+  const serialized = JSON.stringify(form)
+  const decision = decideUnchangedAction({
+    kind: input.kind,
+    variant: state.env.variant,
+    existingItem: Boolean(state.itemId.value),
+    status: state.env.item?.status ?? null,
+    savedInSession: input.saved,
+    unchanged: serialized === input.snapshot
+  })
+  if (decision === 'skip_save_submit' && state.itemId.value) {
+    return { action: 'skip_save_submit', itemId: state.itemId.value }
+  }
+  if (decision === 'block_no_change') {
+    message.error(t('editor.save.noChange'))
+    return { action: 'abort' }
+  }
+  const reviewing = state.env.item?.discountActivityStatus === 'reviewing'
+  if (reviewing && !(await confirm({ content: t('editor.save.discountActivity') }))) {
+    return { action: 'abort' }
+  }
+  return { action: 'save', input: form, serialized }
+}
+
+async function finalizeOutcome(
+  deps: Pick<SaveRunnerDeps, 'state' | 'options' | 't' | 'message' | 'briefsStore'>,
+  info: {
+    readonly kind: 'save' | 'submit'
+    readonly created: boolean
+    readonly outcome: EditorSaveOutcome
+  }
+): Promise<void> {
+  const { state, options, t, message, briefsStore } = deps
+  if (info.created && info.outcome.itemId) await options.onCreated?.(info.outcome.itemId)
+  const savedId = (state.itemId.value = info.outcome.itemId || state.itemId.value)
+  if (savedId) briefsStore.invalidate([savedId])
+  if (info.kind === 'submit') return options.onSubmitted(info.outcome.itemId)
+  message.success(t('editor.save.saved'))
+  options.onSaved()
+}
+
+/** 保存与提交审核：校验、折扣活动确认、未改动处理、排队确认后重发。 */
 export function useEditorSave(state: EditorState, options: SaveOptions) {
   const { t } = useI18n()
   const message = useMessage()
   const { run } = useRequest()
   const confirm = useConfirm()
   const briefsStore = useItemBriefsStore()
+  const deps: SaveRunnerDeps = { state, options, t, message, run, confirm, briefsStore }
   const busy = ref<'save' | 'submit' | null>(null)
-  const json = (input: EditorFormInput) => JSON.stringify(input)
-  const snapshot = json(toFormInput(state.form, state.env, state.vis.value))
+  let snapshot = JSON.stringify(toFormInput(state.form, state.env, state.vis.value))
+  let savedInSession = false
   const guarded = legacyGuard(state)
-
-  async function precheck(): Promise<EditorFormInput | null> {
-    state.touched.value = true
-    const issue = firstIssue(state.issues.value, options.order.value)
-    if (issue) {
-      options.scrollTo(issue.section)
-      message.error(issueText(t, state, issue))
-      return null
-    }
-    const reviewing = state.env.item?.discountActivityStatus === 'reviewing'
-    if (reviewing && !(await confirm({ content: t('editor.save.discountActivity') }))) return null
-    const input = toFormInput(state.form, state.env, state.vis.value)
-    if (state.env.variant === 'new' && state.env.item && json(input) === snapshot) {
-      message.error(t('editor.save.noChange'))
-      return null
-    }
-    return input
-  }
-
-  async function send(
-    form: EditorFormInput,
-    checkApply: boolean | null
-  ): Promise<EditorSaveOutcome | undefined> {
-    const outcome = await run(() =>
-      editorApi.save({ itemId: state.itemId.value, form, checkApply })
-    )
-    if (!outcome?.needCheckApply) return outcome
-    const content = fillTemplate(state.env.ctx.texts.queueTooLong, {
-      queue_length: outcome.queueLength
-    })
-    // 网页端确认后重发时 is_check_apply 仍为 true
-    return (await confirm({ content })) ? send(form, true) : undefined
-  }
 
   async function perform(kind: 'save' | 'submit'): Promise<void> {
     if (busy.value || guarded()) return
     busy.value = kind
     try {
-      const input = await precheck()
+      const checked = await runPrecheck(deps, { kind, snapshot, saved: savedInSession })
+      if (checked.action === 'abort') return
+      if (checked.action === 'skip_save_submit') return options.onSubmitted(checked.itemId)
       const created = state.itemId.value === null
-      const outcome = input ? await send(input, kind === 'save' ? true : null) : undefined
+      const outcome = await sendWithQueueConfirm(deps, checked.input, kind === 'save' ? true : null)
       if (!outcome) return
-      if (created && outcome.itemId) await options.onCreated?.(outcome.itemId)
-      const savedId = (state.itemId.value = outcome.itemId || state.itemId.value)
-      if (savedId) briefsStore.invalidate([savedId])
-      if (kind === 'submit') return options.onSubmitted(outcome.itemId)
-      message.success(t('editor.save.saved'))
-      options.onSaved()
+      snapshot = checked.serialized
+      savedInSession = true
+      await finalizeOutcome(deps, { kind, created, outcome })
     } finally {
       busy.value = null
     }
