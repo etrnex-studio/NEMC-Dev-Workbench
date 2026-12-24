@@ -22,6 +22,7 @@ import type {
 } from '../../../../../shared/dto/marketing'
 import ImageField from '../../../components/domain/ImageField.vue'
 import RichEditor from '../../../components/domain/rich/RichEditor.vue'
+import { useRichImageDrop } from '../../../components/domain/rich/use-rich-image-drop'
 import { useRequest } from '../../../composables/use-request'
 import { formatDate } from '../../../lib/date-format'
 import { periodOf } from './calendar-rules'
@@ -46,6 +47,10 @@ const message = useMessage()
 const { run } = useRequest()
 const uploadRichImage = async () =>
   (await run(() => promotionApi.uploadRichImage()))?.previewUrl || undefined
+const uploadRichImageFile = useRichImageDrop(
+  async (input) =>
+    (await run(() => promotionApi.uploadRichImageData(input)))?.previewUrl || undefined
+)
 
 const auctionPosition = computed(() =>
   props.overview.positions.find((p) => p.id === props.target?.slot.auctionPositionId)
@@ -231,6 +236,7 @@ watch(
               compact
               :placeholder="t('marketing.promotion.form.inputPlaceholder')"
               :upload-image="uploadRichImage"
+              :upload-image-file="uploadRichImageFile"
             />
           </NFormItem>
           <NFormItem :label="t('marketing.promotion.form.feature')" required>
@@ -239,6 +245,7 @@ watch(
               compact
               :placeholder="t('marketing.promotion.form.inputPlaceholder')"
               :upload-image="uploadRichImage"
+              :upload-image-file="uploadRichImageFile"
             />
           </NFormItem>
           <NFormItem :label="t('marketing.promotion.form.update')" required>
@@ -247,6 +254,7 @@ watch(
               compact
               :placeholder="t('marketing.promotion.form.inputPlaceholder')"
               :upload-image="uploadRichImage"
+              :upload-image-file="uploadRichImageFile"
             />
           </NFormItem>
           <NFormItem :label="t('marketing.promotion.form.extra')">

@@ -360,7 +360,8 @@ const enUS: MessageSchema = {
     rotateRight: 'Rotate right',
     reset: 'Reset',
     badType: 'Only png, jpg and jpeg images are supported',
-    tooLarge: 'The image must not exceed {size} MB'
+    tooLarge: 'The image must not exceed {size} MB',
+    readFailed: 'Could not read the file; please try again'
   },
   errors: {
     unauthenticated: 'Your session has expired. Please sign in again.',

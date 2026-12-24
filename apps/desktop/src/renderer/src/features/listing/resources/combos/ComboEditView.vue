@@ -19,6 +19,7 @@ import type { ComboPeItem } from '../../../../../../shared/dto/resources'
 import AsyncReveal from '../../../../components/base/AsyncReveal.vue'
 import PageHeader from '../../../../components/base/PageHeader.vue'
 import RichEditor from '../../../../components/domain/rich/RichEditor.vue'
+import { useRichImageDrop } from '../../../../components/domain/rich/use-rich-image-drop'
 import { useRequest } from '../../../../composables/use-request'
 import PageLayout from '../../../../layouts/PageLayout.vue'
 import ApplyReviewDialog from '../../../../domains/listing/dialogs/ApplyReviewDialog.vue'
@@ -80,6 +81,10 @@ async function syncCore(): Promise<void> {
 
 const uploadRichImage = async () =>
   (await run(() => resourcesApi.uploadRichImage()))?.previewUrl || undefined
+const uploadRichImageFile = useRichImageDrop(
+  async (input) =>
+    (await run(() => resourcesApi.uploadRichImageData(input)))?.previewUrl || undefined
+)
 
 // 更新纪要输入时删除全部空白字符
 const setSummary = (value: string) => (form.updateSummary = value.replace(/\s/g, ''))
@@ -233,6 +238,7 @@ onMounted(() => void edit.context.load())
               v-model:html="form.infoHtml"
               :placeholder="t('resources.combo.info.placeholder')"
               :upload-image="uploadRichImage"
+              :upload-image-file="uploadRichImageFile"
             />
           </NCard>
           <NCard :title="t('resources.combo.summary.title')" size="small">

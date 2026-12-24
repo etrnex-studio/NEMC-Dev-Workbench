@@ -60,11 +60,18 @@ function register(): void {
 
 export type PasteNotice = 'image' | 'link'
 
+export interface RichRange {
+  readonly index: number
+  readonly length: number
+}
+
 interface Options {
   readonly toolset: RichToolset
   readonly placeholder?: string
   readonly readOnly?: boolean
   readonly onPasteDropped?: (notice: PasteNotice) => void
+  /** 拖入或粘贴图片文件时的处理；未提供时回退为提示用户经工具栏上传，绝不插入 base64。 */
+  readonly onImageFiles?: (range: RichRange, files: readonly File[]) => void
 }
 
 export interface RichQuill {
@@ -74,6 +81,9 @@ export interface RichQuill {
   /** 当前内容；空文档为空串。空行写成 <p><br></p>，与网页端一致。 */
   html(): string
 }
+
+// 传入非空且长度不少于默认值的类型列表并覆盖 handler，避免 Quill 内部 lodash.merge 保留默认的 base64 插入逻辑
+const UPLOADER_IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp']
 
 function guardPaste(quill: Quill, isLoading: () => boolean, notify: Options['onPasteDropped']) {
   const DeltaClass = Quill.import('delta') as typeof DeltaType
@@ -104,8 +114,17 @@ export function createRichQuill(el: HTMLElement, options: Options): RichQuill {
     formats: [...RICH_FORMATS[options.toolset]],
     placeholder: options.placeholder ?? '',
     readOnly: options.readOnly ?? false,
-    // 图片只能通过上传插入；拖入或粘贴的图片文件不处理
-    modules: { toolbar: false, uploader: { mimetypes: [] } }
+    modules: {
+      toolbar: false,
+      uploader: {
+        mimetypes: UPLOADER_IMAGE_MIMES,
+        handler(range: RichRange, files: File[]) {
+          if (options.readOnly || !quill.isEnabled()) return
+          if (options.onImageFiles) options.onImageFiles(range, files)
+          else options.onPasteDropped?.('image')
+        }
+      }
+    }
   })
   let loading = false
   guardPaste(quill, () => loading, options.onPasteDropped)

@@ -353,7 +353,8 @@ const zhCN = {
     rotateRight: '右转',
     reset: '重置',
     badType: '只支持 png、jpg、jpeg 图片',
-    tooLarge: '图片不能超过 {size}MB'
+    tooLarge: '图片不能超过 {size}MB',
+    readFailed: '无法读取文件，请重试'
   },
   errors: {
     unauthenticated: '登录已失效，请重新登录',

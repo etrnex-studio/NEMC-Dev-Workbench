@@ -6,6 +6,7 @@ import { NButton, NForm, NFormItem } from 'naive-ui'
 import type { ActivityCandidate, UploadRef } from '../../../../../shared/dto/marketing'
 import UploadSlot from '../../../components/domain/UploadSlot.vue'
 import RichEditor from '../../../components/domain/rich/RichEditor.vue'
+import { useRichImageDrop } from '../../../components/domain/rich/use-rich-image-drop'
 import { richEmpty } from '../../../components/domain/rich/rich-length'
 import { useRequest } from '../../../composables/use-request'
 import { activitiesApi } from './activities-api'
@@ -20,6 +21,10 @@ const { t } = useI18n()
 const { run } = useRequest()
 const uploadRichImage = async () =>
   (await run(() => activitiesApi.upload('image')))?.previewUrl || undefined
+const uploadRichImageFile = useRichImageDrop(
+  async (input) =>
+    (await run(() => activitiesApi.uploadRichImageData(input)))?.previewUrl || undefined
+)
 // 网页端固定 3 个图片位
 const IMAGE_SLOTS = 3
 
@@ -104,6 +109,7 @@ watch(
           compact
           :placeholder="t('marketing.moduleActivity.introPlaceholder')"
           :upload-image="uploadRichImage"
+          :upload-image-file="uploadRichImageFile"
         />
       </NFormItem>
       <NFormItem :label="t('marketing.moduleActivity.images')">

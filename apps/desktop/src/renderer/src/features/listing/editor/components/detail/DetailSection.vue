@@ -17,6 +17,8 @@ const error = computed(() => fieldError('info'))
 const carousel = computed(() => form.channels['1001']?.url ?? '')
 
 const uploadImage = async () => (await uploads.richImage())?.previewUrl || undefined
+const uploadImageFile = async (file: File) =>
+  (await uploads.richImageDrop(file))?.previewUrl || undefined
 </script>
 
 <template>
@@ -28,6 +30,7 @@ const uploadImage = async () => (await uploads.richImage())?.previewUrl || undef
       :invalid="Boolean(error)"
       :previewable="env.variant === 'new'"
       :upload-image="uploadImage"
+      :upload-image-file="uploadImageFile"
       @preview="previewing = true"
     />
     <FieldNote v-if="error" :text="error" tone="error" />

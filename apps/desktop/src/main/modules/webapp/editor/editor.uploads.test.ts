@@ -211,6 +211,36 @@ describe('图片包的宽高限制', () => {
     expect(await drop(harness({ size: null }), 42)).toMatchObject({ code: 'bad_image' })
     expect((await drop(harness({ size: null }), 43)).kind).toBe('ok')
   })
+
+  it('富文本拖入图片 (kind: rich) 校验文件头并登记上传地址，供保存时白名单放行', async () => {
+    const h = harness()
+    const uploads = createEditorUploads(h.ctx)
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])
+    const uploaded = await uploads.fileData({
+      kind: 'rich',
+      priType: null,
+      subType: null,
+      lobbySync: false,
+      bytes: png,
+      fileName: 'intro-shot.png'
+    })
+    expect(uploaded).toMatchObject({
+      kind: 'ok',
+      value: { fileName: 'intro-shot.png', previewUrl: 'https://x.163.com/intro-shot.png' }
+    })
+    expect(h.sent[0]).toMatchObject({ fileType: 'image', mime: 'image/png' })
+    expect((await uploads.current()).ownsUrl('https://x.163.com/intro-shot.png')).toBe(true)
+
+    const bad = await uploads.fileData({
+      kind: 'rich',
+      priType: null,
+      subType: null,
+      lobbySync: false,
+      bytes: new Uint8Array([0x52, 0x49, 0x46, 0x46]),
+      fileName: 'intro.webp'
+    })
+    expect(bad).toMatchObject({ code: 'image_type' })
+  })
 })
 
 describe('项目打包上传', () => {
