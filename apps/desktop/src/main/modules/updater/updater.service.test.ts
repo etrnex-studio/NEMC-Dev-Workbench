@@ -2,7 +2,17 @@ import { describe, expect, it, vi } from 'vitest'
 import { releaseChannelOf, type UpdateStatus } from '../../../shared/dto/updater'
 import type { AppUpdaterPort, FoundUpdate, UpdateCheckOptions } from '../../infra/app-updater'
 import type { Logger } from '../../infra/logger'
-import { createUpdaterService, STARTUP_CHECK_DELAY_MS, type UpdaterDeps } from './updater.service'
+import {
+  createPeriodicTask,
+  type PeriodicTaskFactory,
+  type PeriodicTimer
+} from '../../infra/periodic-task'
+import {
+  createUpdaterService,
+  PERIODIC_CHECK_INTERVAL_MS,
+  STARTUP_CHECK_DELAY_MS,
+  type UpdaterDeps
+} from './updater.service'
 
 /** 假的 electron-updater：检查结果与下载进度由测试指定。 */
 function fakePort(options: {
@@ -32,23 +42,52 @@ function setup(
   opts?: { autoCheck?: boolean; prerelease?: boolean }
 ) {
   const published: UpdateStatus[] = []
-  const tasks: { task: () => void; ms: number }[] = []
+  const timers: { task: () => void; ms: number; cleared: boolean }[] = []
   const warnings: string[] = []
+  let autoCheckEnabled = opts?.autoCheck ?? true
   const logger: Logger = {
     debug() {},
     info() {},
     warn: (_scope, message) => void warnings.push(message),
     error() {}
   }
+  const createPeriodic: PeriodicTaskFactory = (spec) =>
+    createPeriodicTask(spec, {
+      setTimer: (task, ms) => {
+        const entry = { task, ms, cleared: false, unref: () => undefined }
+        timers.push(entry)
+        return entry
+      },
+      clearTimer: (timer: PeriodicTimer) => {
+        ;(timer as { cleared: boolean }).cleared = true
+      }
+    })
   const service = createUpdaterService({
     backend,
-    autoCheck: async () => opts?.autoCheck ?? true,
+    autoCheck: async () => autoCheckEnabled,
     allowPrerelease: async () => opts?.prerelease ?? false,
     changed: (status) => void published.push(status),
-    schedule: (task, ms) => void tasks.push({ task, ms }),
+    createPeriodic,
     logger
   })
-  return { service, published, tasks, warnings }
+  const activeTimers = () => timers.filter((t) => !t.cleared)
+  const fireTimer = async () => {
+    const latest = activeTimers().at(-1)
+    if (!latest) throw new Error('no active timer')
+    latest.cleared = true
+    latest.task()
+    await Promise.resolve()
+    await Promise.resolve()
+  }
+  return {
+    service,
+    published,
+    tasks: timers,
+    activeTimers,
+    fireTimer,
+    setAutoCheck: (v: boolean) => void (autoCheckEnabled = v),
+    warnings
+  }
 }
 
 const FOUND: FoundUpdate = {
@@ -135,25 +174,135 @@ describe('检查更新', () => {
   })
 })
 
-describe('启动后的自动检查', () => {
-  it('按设置在启动后延时检查一次', async () => {
+describe('启动后与周期自动检查', () => {
+  it('启动后延时 10 秒检查，随后每 10 分钟静默检查；结果未变不重复广播且不闪烁 checking', async () => {
     const { port, calls } = fakePort({ found: FOUND })
-    const { service, tasks } = setup({ port })
+    const { service, published, activeTimers, fireTimer } = setup({ port })
     service.start()
-    expect(tasks.map((t) => t.ms)).toEqual([STARTUP_CHECK_DELAY_MS])
+    expect(activeTimers().map((t) => t.ms)).toEqual([STARTUP_CHECK_DELAY_MS])
     expect(calls.check).toBe(0)
-    tasks[0]?.task()
-    await vi.waitFor(() => expect(service.status().state).toBe('available'))
+
+    await fireTimer()
+    await vi.waitFor(() =>
+      expect(activeTimers().map((t) => t.ms)).toEqual([PERIODIC_CHECK_INTERVAL_MS])
+    )
+    expect(service.status().state).toBe('available')
+    expect(published.map((s) => s.state)).toEqual(['available'])
+
+    // 下一周期结果相同：不再重复推送事件，也不闪 checking
+    await fireTimer()
+    await vi.waitFor(() => expect(calls.check).toBe(2))
+    await vi.waitFor(() =>
+      expect(activeTimers().map((t) => t.ms)).toEqual([PERIODIC_CHECK_INTERVAL_MS])
+    )
+    expect(published.map((s) => s.state)).toEqual(['available'])
+
+    service.dispose()
+    expect(activeTimers()).toEqual([])
   })
 
-  it('关闭自动检查时不检查', async () => {
-    const { port, calls } = fakePort({ found: FOUND })
-    const { service, tasks } = setup({ port }, { autoCheck: false })
+  it('后台检查遇到异常时不覆盖已有 available 状态并自动退避，手动检查成功后重置间隔', async () => {
+    let failNext = false
+    const port: AppUpdaterPort = {
+      async check() {
+        if (failNext) throw new Error('HttpError: 503')
+        return FOUND
+      },
+      async download() {},
+      install: () => undefined
+    }
+    const { service, published, activeTimers, fireTimer, warnings } = setup({ port })
     service.start()
-    tasks[0]?.task()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await fireTimer()
+    await vi.waitFor(() =>
+      expect(activeTimers().map((t) => t.ms)).toEqual([PERIODIC_CHECK_INTERVAL_MS])
+    )
+    expect(service.status().state).toBe('available')
+
+    failNext = true
+    await fireTimer()
+    await vi.waitFor(() => expect(warnings.length).toBe(1))
+    await vi.waitFor(() =>
+      expect(activeTimers().map((t) => t.ms)).toEqual([PERIODIC_CHECK_INTERVAL_MS])
+    )
+    expect(service.status().state).toBe('available')
+    expect(published.map((s) => s.state)).toEqual(['available'])
+
+    // 连续第二次失败指数退避为 20 分钟
+    await fireTimer()
+    await vi.waitFor(() => expect(warnings.length).toBe(2))
+    await vi.waitFor(() =>
+      expect(activeTimers().map((t) => t.ms)).toEqual([PERIODIC_CHECK_INTERVAL_MS * 2])
+    )
+
+    // 手动检查成功后重置退避回到 10 分钟
+    failNext = false
+    await service.check()
+    expect(activeTimers().map((t) => t.ms)).toEqual([PERIODIC_CHECK_INTERVAL_MS])
+    service.dispose()
+  })
+
+  it('关闭自动检查时跳过请求但保持排期，重新开启后下周期恢复检查', async () => {
+    const { port, calls } = fakePort({ found: FOUND })
+    const { service, activeTimers, fireTimer, setAutoCheck } = setup({ port }, { autoCheck: false })
+    service.start()
+    await fireTimer()
+    await vi.waitFor(() =>
+      expect(activeTimers().map((t) => t.ms)).toEqual([PERIODIC_CHECK_INTERVAL_MS])
+    )
     expect(calls.check).toBe(0)
     expect(service.status()).toEqual({ state: 'idle' })
+
+    setAutoCheck(true)
+    await fireTimer()
+    await vi.waitFor(() => expect(service.status().state).toBe('available'))
+    expect(calls.check).toBe(1)
+    service.dispose()
+  })
+
+  it('静默周期检查在途时开始下载不会被回包覆盖，手动检查汇入在途静默检查失败会发布 error', async () => {
+    let resolveSecond!: (v: FoundUpdate | null) => void
+    let checkCount = 0
+    const port: AppUpdaterPort = {
+      async check() {
+        checkCount += 1
+        if (checkCount === 1) return FOUND
+        return new Promise<FoundUpdate | null>((r) => (resolveSecond = r))
+      },
+      async download() {},
+      install: () => undefined
+    }
+    const { service, activeTimers, fireTimer } = setup({ port })
+    service.start()
+    await fireTimer()
+    await vi.waitFor(() => expect(service.status().state).toBe('available'))
+    await vi.waitFor(() => expect(activeTimers()).toHaveLength(1))
+
+    // 触发第二次静默检查（挂起在途），期间用户点击下载完成 -> 回包不得把 downloaded 覆盖回 not-available
+    void fireTimer()
+    await vi.waitFor(() => expect(checkCount).toBe(2))
+    await service.download()
+    expect(service.status().state).toBe('downloaded')
+    resolveSecond(null)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(service.status().state).toBe('downloaded')
+    service.dispose()
+
+    // 手动检查汇入在途静默检查且失败 -> 晋升为交互式检查并发布 error
+    let rejectInflight!: (e: Error) => void
+    const failingPort: AppUpdaterPort = {
+      check: () => new Promise<FoundUpdate | null>((_res, rej) => (rejectInflight = rej)),
+      async download() {},
+      install: () => undefined
+    }
+    const s2 = setup({ port: failingPort })
+    s2.service.start()
+    void s2.fireTimer()
+    await vi.waitFor(() => expect(typeof rejectInflight).toBe('function'))
+    const manual = s2.service.check()
+    rejectInflight(new Error('network error'))
+    expect(await manual).toEqual({ state: 'error', code: 'update_check_failed' })
+    s2.service.dispose()
   })
 })
 

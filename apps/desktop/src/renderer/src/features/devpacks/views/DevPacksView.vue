@@ -4,6 +4,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NCard, NSpin, NTab, NTabs } from 'naive-ui'
 import { CloudDownload, RefreshCw } from 'lucide-vue-next'
+import { compareVersions } from '@workbench/shared'
 import type { DevPacksOverview } from '../../../../../shared/dto/devpacks'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
@@ -38,7 +39,13 @@ const supported = computed(() => overview.value?.supported ?? true)
 const ordered = computed(() => overview.value?.versions ?? [])
 const activeDownload = computed(() => packs.activeDownload.value)
 const notices = computed(() =>
-  overview.value ? devpackNotices(overview.value, activeDownload.value) : []
+  overview.value
+    ? devpackNotices(
+        overview.value,
+        activeDownload.value,
+        settingsStore.settings?.devpacks.betaCheck ?? true
+      )
+    : []
 )
 
 function localKpi(rows: DevPacksOverview['versions']): HeroKpi {
@@ -56,17 +63,19 @@ function localKpi(rows: DevPacksOverview['versions']): HeroKpi {
 }
 
 function officialKpi(rows: DevPacksOverview['versions'], latest: string | null): HeroKpi {
-  const hasOfficial = Boolean(latest && rows.some((v) => v.version === latest && v.status === 'ok'))
+  const upToDate = Boolean(
+    latest && rows.some((v) => v.status === 'ok' && compareVersions(v.version, latest) >= 0)
+  )
   return {
     key: 'channels',
     title: t('devpacks.hero.kpi.officialTitle'),
     value: latest ?? '—',
     sub: !latest
       ? t('devpacks.hero.kpi.officialCheck')
-      : hasOfficial
+      : upToDate
         ? t('devpacks.hero.kpi.officialLatest')
         : t('devpacks.hero.kpi.officialUpdate'),
-    color: !latest ? 'var(--nw-text-3)' : hasOfficial ? 'var(--nw-success)' : 'var(--nw-warning)'
+    color: !latest ? 'var(--nw-text-3)' : upToDate ? 'var(--nw-success)' : 'var(--nw-warning)'
   }
 }
 
@@ -188,7 +197,7 @@ onMounted(() => void packs.rescan())
             :notices="notices"
             :busy="packs.loading.value"
             :downloading="packs.isDownloading.value"
-            @download="(ver) => packs.download(ver, 'stable')"
+            @download="(ver, track) => packs.download(ver, track)"
           />
 
           <NTabs v-model:value="activeTab" type="line" class="devpacks__tabs">

@@ -54,14 +54,15 @@
 ## 4. 默认版本、自动检查、更新提示与侧栏提示
 
 - **默认版本**：全局默认版本始终自动选择版本号最新的 `status === 'ok'` 版本（按四段数字版本 `shared/devpacks-version.ts` 降序比较，同版本优先 `workbench` 来源）；不提供全局手动固定默认版本。需要针对特定测试存档使用其他版本时，可在[开发测试](dev-testing.md)中按存档单独指定。
-- **侧栏提示（`DevPackHint`）**：按优先级判定：
+- **侧栏提示（`DevPackHint`）**：按分轨道规则（`shared/devpacks-updates.ts`）与优先级判定，严格按轨道比较版本号，避免高版本测试版向低版本正式版倒退提示：
   - `none`：本机没有任何开发包（侧栏显示“未安装”）；
   - `attention`：本机有版本但没有任何 `status === 'ok'` 的完整版本（侧栏显示“需处理”）；
-  - `update`：存在官方推荐正式版（`officialLatest`）且本机尚未完整安装该版本（侧栏显示 `Update!`）。
-- **启动自动检查更新**：受 `settings.devpacks.autoCheck`（默认 `true`）控制。`bootstrap-local.ts` 在 `start()` 阶段通过 `startAutoCheck()` 调度一次 8 秒延迟检查（仅 Windows，`setTimeout(..., 8_000).unref()`），静默拉取公开渠道元数据；请求成功时刷新概览并广播 `devpacks:changed`，失败仅记日志并保留本地缓存。
+  - `update`：存在高于本机正式版（或本机无完整版本）的官方推荐正式版（`officialLatest`）尚未完整安装（侧栏显示 `Update!`）；
+  - `beta`：开启 `settings.devpacks.betaCheck`（默认 `true`）且存在高于正式版与本机所有完整版本的官方推荐测试版尚未完整安装（侧栏显示 `Beta!`）。
+- **自动与周期检查更新**：受 `settings.devpacks.autoCheck`（默认 `true`）控制。`bootstrap-local.ts` 在 `start()` 阶段通过 `startAutoCheck()` 启动由 `infra/periodic-task.ts` 驱动的串行周期调度（仅 Windows，`.unref()` 定时器）：启动 8 秒后首检，之后每 10 分钟在后台静默检查公开渠道元数据；离线、系统休眠、正在下载或正在执行完整性校验时跳过当次检查，请求命中 `304 Not Modified` 且渠道未变化时不唤醒 Worker 重扫磁盘、不广播 `devpacks:changed`（且磁盘 `fetchedAt` 最多每小时落盘一次），连续失败按指数退避、命中 HTTP `403/429` 限流时不回退请求同主机 `latest.json` 并直接退避至 60 分钟，手动点击“检查更新”成功后重置冷却周期；退出前在 `dispose()` 中清理定时器。
 - **全局更新弹窗与后台下载完成通知**：由 `layouts/use-devpack-update-notice.ts` 挂载在 `AppShell` 中统一调度，并与应用更新通知（`layouts/use-update-notice.ts`）共用按钮渲染辅助 `layouts/notice-actions.ts`：
-  - **自动与手动触发**：当存在尚未完整安装的 `officialLatest`、当前未处于活动下载阶段且用户不在开发包页时，自动弹出 `layouts/DevPackUpdateDialog.vue`（`AppDialog size="md"`），展示版本变更对比（当前默认版本 → 官方推荐正式版，或首次安装引导）、正式版轨道标签、预估体积、工作台下载目录与本地复用说明；弹窗内直接支持“立即下载”（内联 `NProgress` 进度条、阶段、文件数、复用数、字节进度与下载速率）、“后台下载”、完成后“前往开发包 / 立即启动”；
-  - **跳过版本持久化**：点击“跳过此版本”将版本号写入 `localStorage`（键 `nw.devpack-update-skipped`，由 `stores/devpacks.store.ts` 维护），自动检查不再对该版本重复弹窗；手动点击“检查更新”时设置 `manualCheck` 绕过已跳过记录；
+  - **自动与手动触发**：当存在尚未完整安装的待更新正式版或测试版 (Beta)、当前未处于活动下载阶段且用户不在开发包页时，自动弹出 `layouts/DevPackUpdateDialog.vue`（`AppDialog size="md"`），支持在正式版与测试版间切换，测试版醒目展示大字提醒，展示版本变更对比（不向低于本机的正式版倒退提示）、轨道标签、预估体积、工作台下载目录与本地复用说明；弹窗内直接支持“立即下载”（内联 `NProgress` 进度条、阶段、文件数、复用数、字节进度与下载速率，下载期间锁定当前目标不因列表变更而消失）、“后台下载”、完成后“前往开发包 / 立即启动”；
+  - **跳过版本持久化**：点击“跳过此版本”按轨道写入 `localStorage`（正式版键 `nw.devpack-update-skipped`、测试版键 `nw.devpack-beta-update-skipped`，由 `stores/devpacks.store.ts` 维护），自动检查不再对该版本重复弹窗；手动点击“检查更新”返回后设置 `manualCheck` 绕过已跳过记录；
   - **防叠层协调**：若应用更新日志弹窗（`UpdateChangelogDialog`）当前打开（`updater.changelogOpen === true`），开发包更新弹窗自动延后至其关闭后再决定是否弹出，避免双弹窗叠加；
   - **后台下载完成通知**：当下载从活动阶段进入 `done` 且弹窗已关闭、用户不在开发包页时，在主窗口右下角展示 `useNotification` 通知，提供“前往开发包”与“立即启动”。
 
@@ -74,7 +75,7 @@
 - **页头**：标题与渠道管理说明；右侧操作（Windows 下显示）为次要按钮“检查更新”“重新扫描”，主按钮焦点留给下方 `DevPackHero`。
 - **顶部摘要卡（`DevPackHero.vue`）**：左侧为精简两行焦点区——有默认版本时首行展示 `StatusDot` 状态点、状态文案、来源标签与 `--nw-gold`“最新”标签，次行同行展示大号版本号（悬停查看路径）与主按钮“启动开发包”；尚无默认或空态时展示引导标题、工作台下载目录（`MarqueeText` + “更改位置…”）与唯一主按钮“一键下载最新版”（或无渠道数据时的“检查官方版本”）。右侧为 3 列等宽对齐、可点击切换页签的实时状态计数（`本机版本` / `官方最新` / `工作台占用或保留策略`）。
 - **下载进度面板（`DevPackDownloadPanel.vue`）**：位于摘要卡下方，活动阶段（`manifest` / `preflight` / `copying` / `downloading` / `verifying`）展示版本号、轨道标签、阶段文案、`NProgress` 进度条、文件进度、已复用文件数、字节进度、下载速率与目标路径，支持“取消”；到达终态（`done` / `cancelled` / `error`）后以可关闭的 `NAlert` 保留摘要，提供快速“启动”/“打开目录”（完成）、断点续传说明（取消）或本地化错误原因与“重试”（失败）。
-- **官方更新提示条（`DevPackNotices.vue`）**：存在尚未完整安装的 `officialLatest` 且当前未处于活动下载阶段时，在页顶展示 `official` 警告提示条并提供一键下载到工作台目录的按钮。
+- **官方更新提示条（`DevPackNotices.vue`）**：存在尚未完整安装的待更新正式版或测试版（受 `betaCheck` 控制）且当前未处于活动下载阶段时，在页顶展示正式版警告提示条与测试版 (Beta) 大字提醒横幅，提供一键下载到工作台目录的按钮。
 - **三页签工作区（`NTabs type="line"`）**：分为 `本机版本`、`官方版本渠道` 与 `存储与启动设置`（已安装本地版本时默认停留在 `本机版本`，尚未安装时默认打开 `官方版本渠道`），配合 `nw-fade` 切换：
   - **本机版本（`DevPackRow.vue` + 内联 `DevPackVerifyPanel.vue`）**：放在带描边圆角的嵌入式列表容器中，行间以细分隔线隔开，按版本号降序排列（同版本 `workbench` 在前）；默认行以浅主色底与左侧 3px 主色竖条标出，异常行带左侧 3px 错误色竖条。每行从左到右为版本号（主号醒目、补丁号淡化；缺文件或校验失败标红）、固定顺序标签（来源 `工作台下载`/`MC Studio` → 最高优先级问题标签“缺失”/“校验未通过”/“无清单” → 运行中/下载中状态 → 默认 → 金色 `--nw-gold`“最新”）、占用空间（阶段 1 显示缓存值或“统计中…”）、“启动”按钮与 `⋯` 菜单（打开目录、完整性校验、分隔线、删除版本）。“删除版本”仅对非运行中、非校验中、非下载中的 `workbench` 版本可用（禁用时悬停提示原因）；删除需二次确认，删除默认版本后将自动切换为剩余最新的完整版本。空态时提供“一键下载最新版”（已知 `officialLatest` 时）、“官方版本渠道”与“重新扫描”按钮。
   - **官方版本渠道（`DevPackChannelsCard.vue`）**：独立页签内的 `NCard`，顶部工具栏左侧为 `正式版 (stable)` / `测试版 (beta)` 分段切换，右侧展示“离线缓存”标签（`stale === true` 时）、上次检查相对时间与 `HelpTip`；上方为当前轨道推荐版本横幅（`stable` 使用 `--nw-gold-soft` 渐变，`beta` 使用 `--nw-info-soft` 渐变，含预估体积与主下载/修复动作）；下方嵌入式列表展示每轨前 10 个版本、版本号、渠道标签（金色 `--nw-gold`“最新正式版”、“上一正式版”、蓝色“官方推荐”（测试版推荐指针，悬停 `NTooltip` 说明渠道指针与列表更高版本号构建实体的区别）、“暂不可用”；推荐行带左侧 3px `--nw-gold` / `--nw-info` 竖条高亮）、预估体积与操作/状态（“下载中 X%”、“已安装”、“补全修复”或“下载”；对 `mcstudio` 的残缺版本提示将下载完整副本至工作台目录而不改动只读源）。
@@ -87,7 +88,7 @@
 
 ### 5.3 设置页联动
 
-- **设置 › 开发套件 › 开发包（`DevPacksCard.vue`）**：配置“启动后自动检查更新”（`autoCheck`，默认开启）、“下载后自动清理旧版本”（`autoCleanup`，默认关闭）、“保留版本数量”（`keepCount`，整数 `1–20`，默认 `3`），以及开发包下载目录的展示，提供“检查更新”“更改位置…”“恢复默认”“打开目录”与前往开发包页入口。
+- **设置 › 开发套件 › 开发包（`DevPacksCard.vue`）**：配置“自动检查更新”（`autoCheck`，默认开启）、“提醒测试版 (Beta) 更新”（`betaCheck`，默认开启）、“下载后自动清理旧版本”（`autoCleanup`，默认关闭）、“保留版本数量”（`keepCount`，整数 `1–20`，默认 `3`），以及开发包下载目录的展示，提供“检查更新”“更改位置…”“恢复默认”“打开目录”与前往开发包页入口。
 - **设置 › 关于 › 软件更新（`UpdateCard.vue`）**：底部提供前往设置 › 开发套件管理 ModPC 开发包更新与清理设置的快捷跳转。
 
 ## 6. 渠道元数据、下载管线与安全护栏
@@ -127,11 +128,11 @@
 
 ## 7. 模块与接口
 
-- **共享纯逻辑**：`shared/devpacks-manifest.ts`（`scanPatchManifest`、`scanMd5ObjectEntries`、`normalizeManifestRelParts`、`normalizeManifestDirParts`、`isAllowedDevpackCdnUrl`）、`shared/devpacks-version.ts`（`isVersionName`、`majorMinorOf`、`newestFirst`）、`shared/dto/devpacks.ts` 与 `shared/dto/settings.ts`（`DevPackSettings`、`devpackDownloadDir`）。
+- **共享纯逻辑**：`shared/devpacks-manifest.ts`（`scanPatchManifest`、`scanMd5ObjectEntries`、`normalizeManifestRelParts`、`normalizeManifestDirParts`、`isAllowedDevpackCdnUrl`）、`shared/devpacks-version.ts`（`isVersionName`、`majorMinorOf`、`newestFirst`）、`shared/devpacks-updates.ts`（分轨道更新判定与防倒退比较）、`shared/dto/devpacks.ts` 与 `shared/dto/settings.ts`（`DevPackSettings`、`devpackDownloadDir`）。
 - **基础设施适配器**：`main/infra/mcstudio-locator.ts`（带会话缓存与并发去重）、`main/infra/devpacks-cdn.ts`（GitHub 渠道拉取、CDN 白名单校验与流式 MD5 下载）、`main/infra/devpacks-worker-host.ts`（托管 `out/main/devpacks-worker.js`）。
 - **工作线程**：`main/workers/devpacks-worker.ts` 与 `main/workers/devpacks-worker-core.ts`。
 - **业务模块 `main/modules/devpacks`**：
-  - `devpacks.channels.ts`（通道解析、`ETag` 缓存与 `latest.json` 降级）、`devpacks.download.ts`（下载管线）、`devpacks.paths.ts`（目标校验、原子写清单、复用源排序）、`devpacks.progress.ts`（速率统计与节流推送）、`devpacks.cleanup.ts`（五重护栏清理与下载目录校验）；
+  - `devpacks.channels.ts` / `devpacks.channels-parse.ts`（通道解析、`ETag` 缓存、304 节流写盘、限流保护与 `latest.json` 降级）、`devpacks.download.ts`（下载管线）、`devpacks.paths.ts`（目标校验、原子写清单、复用源排序）、`devpacks.progress.ts`（速率统计与节流推送）、`devpacks.cleanup.ts`（五重护栏清理与下载目录校验）；
   - `devpacks.scan.ts`、`devpacks.size.ts`、`devpacks.verify.ts`、`devpacks.overview.ts`、`devpacks.default.ts`、`devpacks.launch.ts`、`devpacks.service.ts`、`devpacks.ipc.ts`；
   - 对开发测试提供只读消费端口：`command(path, leading)`、`current()`。
 - **IPC 通道（`shared/ipc/areas/devpacks.ts`，16 个调用 + 4 个事件）**：

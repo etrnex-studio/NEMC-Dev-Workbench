@@ -3,7 +3,7 @@
 export interface SideNavFlyoutItem {
   readonly label: string
   readonly meta?: string | null
-  readonly tone?: 'default' | 'primary' | 'warning' | 'error'
+  readonly tone?: 'default' | 'primary' | 'info' | 'warning' | 'error'
   readonly x: number
   readonly y: number
 }
@@ -62,6 +62,11 @@ defineProps<{ item: SideNavFlyoutItem | null }>()
 .flyout__meta.is-primary {
   background: var(--nw-primary-soft);
   color: var(--nw-primary-hover);
+}
+
+.flyout__meta.is-info {
+  background: var(--nw-info-soft);
+  color: var(--nw-info);
 }
 
 .flyout__meta.is-warning {

@@ -8,14 +8,22 @@ export default {
     next: 'Next (Enter)',
     close: 'Close (Esc)'
   },
-  sections: { mcguide: 'Guides', mcdocs: 'API docs', mconline: 'Courses' },
+  sources: { newdev: 'New docs', legacy: 'Legacy archive' },
+  sections: {
+    'new-guide': 'Guides',
+    'new-mcguide': 'Official docs',
+    'new-api': 'API reference',
+    mcguide: 'Guides',
+    mcdocs: 'API docs',
+    mconline: 'Courses'
+  },
   filter: 'Filter by title',
   searchIn: 'Search in "{section}"',
   search: 'Search',
   fullText: {
     option: 'Search full text: {keyword}',
     title: 'Full-text search: "{keyword}"',
-    help: "Searches the page text through the official site's search. Case-insensitive; the keyword is matched as a whole, spaces included. Click a snippet to open the page and jump to that match with Find in page",
+    help: 'Searches page text in the active docs source (case-insensitive): new docs use word-tokenized search, while the legacy archive matches the whole phrase. Click a snippet to open and locate it',
     summary: '{section} · Pages: {count}',
     count: 'Matches: {n}',
     official: 'View on the official site',

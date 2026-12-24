@@ -1,11 +1,11 @@
 /** 官网文档站的地址与站点数据：三部分是三个 VuePress 构建，共用 /dev/mcmanual/mc-dev/ 前缀（docs/internal/platform/dev-docs-site.md）。 */
-import type { DocsSection } from '../../../shared/dto/devdocs'
+import type { LegacyDocsSection } from '../../../shared/dto/devdocs'
 import { parseLiteral } from './devdocs.literal'
 
 const DOCS_ORIGIN = 'https://mc.163.com'
 export const DOCS_ROOT = `${DOCS_ORIGIN}/dev/mcmanual/mc-dev`
 
-export const sectionUrl = (section: DocsSection): string => `${DOCS_ROOT}/${section}/`
+export const sectionUrl = (section: LegacyDocsSection): string => `${DOCS_ROOT}/${section}/`
 /** 站内路径（以 /{section}/ 开头，已编码）→ 页面地址。 */
 export const pageUrl = (path: string): string => `${DOCS_ROOT}${path}`
 

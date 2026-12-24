@@ -8,14 +8,20 @@ import type { PublicFetch } from '../../infra/public-fetch'
 import { createDocsCache } from './devdocs.cache'
 import { createDocFavorites, type FavoritesFile } from './devdocs.favorites'
 import { devDocsRoutes } from './devdocs.ipc'
+import { NEWDEV_ASSETS_PREFIX, NEWDEV_DOCS_ROOT } from './devdocs.newdev-site'
 import { SEARCH_API } from './devdocs.search'
 import { createDevDocsService } from './devdocs.service'
 import { DOCS_ROOT } from './devdocs.site'
 
 export { emptyFavorites, favoritesFileSchema } from './devdocs.favorites'
 
-/** 公开请求只放行的地址前缀：文档站与它的搜索接口。 */
-export const DEVDOCS_FETCH_PREFIXES = [`${DOCS_ROOT}/`, `${SEARCH_API}?`] as const
+/** 公开请求只放行的地址前缀：旧版文档站、新版文档站（及其 CDN 静态资源）与搜索接口。 */
+export const DEVDOCS_FETCH_PREFIXES = [
+  `${DOCS_ROOT}/`,
+  `${NEWDEV_DOCS_ROOT}/`,
+  NEWDEV_ASSETS_PREFIX,
+  `${SEARCH_API}?`
+] as const
 
 export function createDevDocsModule(deps: {
   fetch: PublicFetch
@@ -29,5 +35,5 @@ export function createDevDocsModule(deps: {
     logger: deps.logger,
     favorites: createDocFavorites(deps.favorites)
   })
-  return { routes: devDocsRoutes(service) }
+  return { routes: devDocsRoutes(service), dispose: () => service.dispose?.() }
 }

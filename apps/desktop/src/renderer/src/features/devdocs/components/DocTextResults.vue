@@ -104,8 +104,8 @@ function pieces(hit: DocTextHit): { text: string; mark: boolean }[] {
         </button>
         <span v-if="result.trail.length" class="hit__trail">{{ result.trail.join(' › ') }}</span>
         <button
-          v-for="hit in result.hits"
-          :key="hit.occurrence"
+          v-for="(hit, idx) in result.hits"
+          :key="`${hit.occurrence}:${idx}`"
           type="button"
           class="hit__snippet"
           :class="{ 'is-heading': hit.heading }"

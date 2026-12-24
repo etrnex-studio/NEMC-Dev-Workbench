@@ -29,10 +29,11 @@ export const appSettingsSchema = z.object({
   devpacks: z
     .object({
       autoCheck: z.boolean().default(true),
+      betaCheck: z.boolean().default(true),
       autoCleanup: z.boolean().default(false),
       keepCount: z.number().int().min(1).max(20).default(3)
     })
-    .default({ autoCheck: true, autoCleanup: false, keepCount: 3 })
+    .default({ autoCheck: true, betaCheck: true, autoCleanup: false, keepCount: 3 })
 })
 
 // 界面只能改语言、主题、文本选择模式与更新/开发包选项；git 与开发包下载路径只能经系统对话框选择
@@ -51,6 +52,7 @@ export const appSettingsPatchSchema = z
     devpacks: z
       .object({
         autoCheck: z.boolean().optional(),
+        betaCheck: z.boolean().optional(),
         autoCleanup: z.boolean().optional(),
         keepCount: z.number().int().min(1).max(20).optional()
       })

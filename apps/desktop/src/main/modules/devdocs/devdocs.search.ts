@@ -7,7 +7,8 @@ import type {
   DocTextHit,
   DocTextResult,
   DocTextSearchView,
-  DocTreeNode
+  DocTreeNode,
+  LegacyDocsSection
 } from '../../../shared/dto/devdocs'
 import { htmlToText } from '../../infra/html-text'
 import type { PublicFetch } from '../../infra/public-fetch'
@@ -17,8 +18,8 @@ export const SEARCH_API = 'https://s2.game.163.com/e324f50669ae0295/search'
 const SEARCH_PAGE = 'https://mc.163.com/dev/search.html'
 
 /** 接口的 type：0 为全部；searchType 0 为全文、1 为只搜标题。 */
-const SECTION_TYPE: Record<DocsSection, string> = { mcdocs: '1', mcguide: '2', mconline: '3' }
-const ALL_SECTIONS = Object.keys(SECTION_TYPE) as DocsSection[]
+const SECTION_TYPE: Record<LegacyDocsSection, string> = { mcdocs: '1', mcguide: '2', mconline: '3' }
+const ALL_SECTIONS = Object.keys(SECTION_TYPE) as LegacyDocsSection[]
 
 const MAX_RESULTS = 100
 const HITS_PER_PAGE = 3
@@ -28,13 +29,13 @@ const SNIPPET_LENGTH = 120
 const CACHE_TTL = 5 * 60_000
 const CACHE_SIZE = 20
 
-export function searchUrl(keyword: string, section: DocsSection | null): string {
+export function searchUrl(keyword: string, section: LegacyDocsSection | null): string {
   const type = section ? SECTION_TYPE[section] : '0'
   return `${SEARCH_API}?${new URLSearchParams({ key: keyword, type, searchType: '0' }).toString()}`
 }
 
 /** 官网的搜索结果页；它按 decodeURIComponent 读取参数，空格不能写成 +。 */
-export function searchPageUrl(keyword: string, section: DocsSection | null): string {
+export function searchPageUrl(keyword: string, section: LegacyDocsSection | null): string {
   const type = section ? SECTION_TYPE[section] : '0'
   return `${SEARCH_PAGE}?pageType=${type}&query=${encodeURIComponent(keyword)}`
 }
@@ -115,7 +116,8 @@ const decodeSafe = (text: string): string => {
 }
 
 /** 站内路径（编码与否都可以）→ 查找用的键。 */
-const pathKey = (path: string): string => decodeSafe(path.replace(/[?#].*$/, '')).toLowerCase()
+export const pathKey = (path: string): string =>
+  decodeSafe(path.replace(/[?#].*$/, '')).toLowerCase()
 
 /** 把一部分的目录登记进查找表：键为站内路径，值带上它在目录树中的上级分组。 */
 export function indexCatalog(catalog: DocCatalogView, into: Map<string, PageRef>): void {
@@ -175,13 +177,13 @@ export function groupHits(
 
 interface TextSearchDeps {
   readonly fetch: PublicFetch
-  readonly catalog: (section: DocsSection) => Promise<Result<DocCatalogView>>
+  readonly catalog: (section: LegacyDocsSection) => Promise<Result<DocCatalogView>>
   readonly now?: () => number
 }
 
 type TextSearch = (
   keyword: string,
-  section: DocsSection | null
+  section: LegacyDocsSection | null
 ) => Promise<Result<DocTextSearchView>>
 
 async function requestHits(fetch: PublicFetch, url: string): Promise<RawHit[]> {

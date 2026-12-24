@@ -11,6 +11,11 @@ import type {
 } from '../../../shared/dto/devpacks'
 import type { DevPacksWorkerHost } from '../../infra/devpacks-worker-host'
 import { createMemoryStore } from '../../infra/json-store'
+import {
+  createPeriodicTask,
+  type PeriodicTaskFactory,
+  type PeriodicTimer
+} from '../../infra/periodic-task'
 import { runDirSizes, runScanVersions } from '../../workers/devpacks-worker'
 import { runPrepareDownload, runVerifyMd5 } from '../../workers/devpacks-worker-core'
 import type { DevPacksChannelsCache } from './devpacks.channels'
@@ -18,7 +23,12 @@ import type { RunningDevPackRef } from './devpacks.cleanup'
 import { parseLaunchArgs } from './devpacks.launch'
 import { EXECUTABLE, parseManifest } from './devpacks.manifest'
 import { emptyScanCache, type DevPacksScanCacheFile } from './devpacks.scan'
-import { createDevPacksService, type DevPacksDeps } from './devpacks.service'
+import {
+  AUTO_CHECK_DELAY_MS,
+  AUTO_CHECK_INTERVAL_MS,
+  createDevPacksService,
+  type DevPacksDeps
+} from './devpacks.service'
 import { newestFirst } from './devpacks.version'
 
 const md5 = (text: string): string => createHash('md5').update(text).digest('hex')
@@ -98,6 +108,7 @@ function setup(
     devpackLaunchArgs: '',
     devpacks: {
       autoCheck: true,
+      betaCheck: true,
       autoCleanup: options.autoCleanup ?? false,
       keepCount: options.keepCount ?? 3
     }
@@ -108,8 +119,20 @@ function setup(
   const sizesEvents: Record<string, number>[] = []
   const changedEvents: DevPacksOverview[] = []
   const opened: string[] = []
+  const timers: { task: () => void; ms: number; cleared: boolean }[] = []
   const chooseDownloadDir = vi.fn(async () => options.chooseDownload ?? ok(join(root, 'custom-dl')))
   const workerHost = options.workerHost ?? createInProcessWorkerHost()
+  const createPeriodic: PeriodicTaskFactory = (spec) =>
+    createPeriodicTask(spec, {
+      setTimer: (task, ms) => {
+        const entry = { task, ms, cleared: false, unref: () => undefined }
+        timers.push(entry)
+        return entry
+      },
+      clearTimer: (timer: PeriodicTimer) => {
+        ;(timer as { cleared: boolean }).cleared = true
+      }
+    })
   const cdn: DevPacksDeps['cdn'] = {
     fetchChannels: vi.fn(async () => fail('unknown', 'offline', { code: 'network' })),
     fetchLatest: vi.fn(async () => fail('unknown', 'offline', { code: 'network' })),
@@ -156,7 +179,17 @@ function setup(
     storageRootDir: async () => join(root, 'storage'),
     userDataDir: join(root, 'userData'),
     runningDevpacks: () => options.running ?? [],
+    createPeriodic,
     logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }
+  }
+  const activeTimers = () => timers.filter((t) => !t.cleared)
+  const fireTimer = async () => {
+    const latest = activeTimers().at(-1)
+    if (!latest) throw new Error('no active timer')
+    latest.cleared = true
+    latest.task()
+    await Promise.resolve()
+    await Promise.resolve()
   }
   return {
     service: createDevPacksService(deps),
@@ -167,7 +200,10 @@ function setup(
     changedEvents,
     opened,
     chooseDownloadDir,
-    launched
+    launched,
+    activeTimers,
+    fireTimer,
+    cdn
   }
 }
 
@@ -585,5 +621,106 @@ describe('非 Windows 与启动参数', () => {
     await service.overview()
     expect(await service.launch(latest)).toEqual(ok(null))
     expect(launched).toHaveLength(1)
+  })
+})
+
+describe('周期自动检查更新', () => {
+  it('启动 8 秒后首检、每 10 分钟续检；304 无变化不唤醒 Worker 重扫也不广播，发现新版本才刷新推送', async () => {
+    await makeVersion(join(root, 'storage', 'devpacks', '3.9.0.1'))
+    const workerHost = createInProcessWorkerHost()
+    const scanSpy = vi.spyOn(workerHost, 'scanVersions')
+    const v1Json = JSON.stringify({
+      schema_version: 1,
+      updated_at: '2026-12-24T00:00:00Z',
+      tracks: {
+        stable: {
+          recommended_version: '3.10.0.1',
+          versions: [
+            {
+              version: '3.10.0.1',
+              track: 'stable',
+              md5: 'a'.repeat(32),
+              size: 100,
+              patch_url: 'https://g79.gdl.netease.com/3.10.0.1/patch.json',
+              available: true
+            }
+          ]
+        }
+      }
+    })
+    const v2Json = v1Json.replaceAll('3.10.0.1', '3.10.0.2')
+    const fetchChannels = vi
+      .fn()
+      .mockResolvedValueOnce(ok({ status: 200 as const, text: v1Json, etag: '"e1"' }))
+      .mockResolvedValueOnce(ok({ status: 304 as const, etag: '"e1"' }))
+      .mockResolvedValueOnce(ok({ status: 200 as const, text: v2Json, etag: '"e2"' }))
+
+    const { service, changedEvents, activeTimers, fireTimer } = setup({
+      workerHost,
+      cdn: { fetchChannels }
+    })
+
+    service.startAutoCheck()
+    expect(activeTimers().map((t) => t.ms)).toEqual([AUTO_CHECK_DELAY_MS])
+
+    // 首次检查（200）：拉到 3.10.0.1 -> 扫描并广播
+    await fireTimer()
+    await vi.waitFor(() => expect(changedEvents).toHaveLength(1))
+    expect(changedEvents[0]?.officialLatest).toBe('3.10.0.1')
+    expect(scanSpy).toHaveBeenCalledTimes(1)
+    expect(activeTimers().map((t) => t.ms)).toEqual([AUTO_CHECK_INTERVAL_MS])
+
+    // 第二次检查（304 无变化）：跳过 Worker 扫描与广播，零磁盘/IPC 消耗
+    await fireTimer()
+    await vi.waitFor(() => expect(fetchChannels).toHaveBeenCalledTimes(2))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(scanSpy).toHaveBeenCalledTimes(1)
+    expect(changedEvents).toHaveLength(1)
+    expect(activeTimers().map((t) => t.ms)).toEqual([AUTO_CHECK_INTERVAL_MS])
+
+    // 第三次检查（200 发现 3.10.0.2）：立即扫描并广播新版本
+    await fireTimer()
+    await vi.waitFor(() => expect(changedEvents).toHaveLength(2))
+    expect(changedEvents[1]?.officialLatest).toBe('3.10.0.2')
+    expect(scanSpy).toHaveBeenCalledTimes(2)
+
+    service.dispose()
+    expect(activeTimers()).toEqual([])
+  })
+
+  it('本机安装 0 个开发包时，稳态 304 周期检查不会反复唤醒 Worker 扫描或广播', async () => {
+    const workerHost = createInProcessWorkerHost()
+    const scanSpy = vi.spyOn(workerHost, 'scanVersions')
+    const fetchChannels = vi.fn().mockResolvedValue(ok({ status: 304 as const, etag: '"e1"' }))
+    const { service, changedEvents, fireTimer } = setup({
+      workerHost,
+      channels: sampleChannels('3.10.0.1'),
+      cdn: { fetchChannels }
+    })
+    // 完成一次初始扫描（本机 0 个版本）
+    await service.overview()
+    expect(scanSpy).toHaveBeenCalledTimes(1)
+
+    service.startAutoCheck()
+    await fireTimer()
+    await vi.waitFor(() => expect(fetchChannels).toHaveBeenCalledTimes(1))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(scanSpy).toHaveBeenCalledTimes(1)
+    expect(changedEvents).toHaveLength(0)
+    service.dispose()
+  })
+
+  it('通道限流时直接退避至 60 分钟，下载进行中跳过后台轮询', async () => {
+    const fetchChannels = vi
+      .fn()
+      .mockResolvedValue(
+        fail('unknown', '通道清单请求失败：HTTP 429', { code: 'devpack_channels_unavailable' })
+      )
+    const { service, activeTimers, fireTimer } = setup({ cdn: { fetchChannels } })
+    service.startAutoCheck()
+    await fireTimer()
+    await vi.waitFor(() => expect(fetchChannels).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(activeTimers().map((t) => t.ms)).toEqual([60 * 60 * 1000]))
+    service.dispose()
   })
 })

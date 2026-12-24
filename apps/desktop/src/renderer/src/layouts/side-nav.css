@@ -319,6 +319,12 @@
   background: var(--nw-primary-soft);
 }
 
+.nav__hint.is-beta {
+  color: var(--nw-info);
+  background: var(--nw-info-soft);
+  font-weight: 600;
+}
+
 .nav__hint.is-attention {
   color: var(--nw-warning);
   background: var(--nw-warning-soft);

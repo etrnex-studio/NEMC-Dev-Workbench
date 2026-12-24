@@ -4,6 +4,7 @@ import type {
   Locale,
   UpdateSettings
 } from '../../../shared/dto/settings'
+import { releaseChannelOf } from '../../../shared/dto/updater'
 import type { JsonStore } from '../../infra/json-store'
 
 type SettingsUpdate = Omit<Partial<AppSettings>, 'updates' | 'devpacks'> & {
@@ -23,9 +24,10 @@ export interface SettingsDeps {
   changed?: (settings: AppSettings) => void
 }
 
-/** 首次启动的默认设置：系统语言为中文时用中文，否则用英文。 */
-export function defaultSettings(systemLocale: string): AppSettings {
+/** 首次启动的默认设置：系统语言为中文时用中文，否则用英文；安装测试版时默认开启接收测试版更新。 */
+export function defaultSettings(systemLocale: string, appVersion?: string): AppSettings {
   const locale: Locale = systemLocale.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US'
+  const prerelease = appVersion ? releaseChannelOf(appVersion) !== 'stable' : false
   return {
     locale,
     theme: 'dark',
@@ -39,8 +41,8 @@ export function defaultSettings(systemLocale: string): AppSettings {
     pythonPath: null,
     storageRoot: null,
     projectStorage: {},
-    updates: { autoCheck: true, prerelease: false },
-    devpacks: { autoCheck: true, autoCleanup: false, keepCount: 3 }
+    updates: { autoCheck: true, prerelease },
+    devpacks: { autoCheck: true, betaCheck: true, autoCleanup: false, keepCount: 3 }
   }
 }
 

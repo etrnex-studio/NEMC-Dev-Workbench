@@ -1,10 +1,11 @@
 <script setup lang="ts">
-/** 开发包更新弹窗：展示官方推荐正式版变更、预估体积与复用提示，支持直接下载、后台下载、跳过与完成后立即启动。 */
+/** 开发包更新弹窗：按轨道展示正式版或测试版 (Beta) 变更、预估体积与复用提示；测试版展示大字提醒并支持一键下载。 */
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NButton, NProgress, NTag } from 'naive-ui'
-import { ArrowRight, Download, Package, Play } from 'lucide-vue-next'
+import { ArrowRight, Download, FlaskConical, Package, Play } from 'lucide-vue-next'
+import type { DevPackTrack } from '../../../shared/dto/devpacks'
 import AppDialog from '../components/base/AppDialog.vue'
 import { formatBytes } from '../components/base/format-bytes'
 import MarqueeText from '../components/base/MarqueeText.vue'
@@ -18,20 +19,29 @@ const { run, failureText } = useRequest()
 const starting = ref(false)
 const launching = ref(false)
 
-const officialLatest = computed(() => store.overview?.officialLatest ?? null)
-const currentDefault = computed(() => store.overview?.defaultVersion?.version ?? null)
+const pendingList = computed(() => store.pendingUpdates)
+const activeUpdate = computed(() => {
+  if (store.promptTarget) return store.promptTarget
+  const list = pendingList.value
+  return list.find((u) => u.track === store.promptTrack) ?? list[0] ?? null
+})
+const targetTrack = computed<DevPackTrack>(() => activeUpdate.value?.track ?? 'stable')
+const targetVersion = computed(() => activeUpdate.value?.version ?? null)
+const fromVersion = computed(() => activeUpdate.value?.fromVersion ?? null)
+const isBeta = computed(() => targetTrack.value === 'beta')
 const hasLocalVersions = computed(() => (store.overview?.versions.length ?? 0) > 0)
 const downloadDirPath = computed(() => store.overview?.downloadDir.path ?? '')
 
 const remoteMeta = computed(() => {
-  const version = officialLatest.value
+  const version = targetVersion.value
   if (!version) return null
-  return store.overview?.channels?.tracks.stable.versions.find((v) => v.version === version) ?? null
+  const track = store.overview?.channels?.tracks[targetTrack.value]
+  return track?.versions.find((v) => v.version === version) ?? null
 })
 
 const downloadForTarget = computed(() => {
   const dl = store.activeDownload
-  const version = officialLatest.value
+  const version = targetVersion.value
   return dl && version && dl.version === version ? dl : null
 })
 
@@ -77,7 +87,7 @@ const errorText = computed(() => {
 })
 
 const installedTarget = computed(() => {
-  const version = officialLatest.value
+  const version = targetVersion.value
   if (!version) return null
   const versions = store.overview?.versions ?? []
   const norm = downloadForTarget.value?.targetDir.toLowerCase()
@@ -92,27 +102,30 @@ const canLaunch = computed(
   () => installedTarget.value !== null && installedTarget.value.status === 'ok'
 )
 
-const dialogTitle = computed(() =>
-  hasLocalVersions.value
+const dialogTitle = computed(() => {
+  if (isBeta.value) return t('devpacks.updateDialog.betaTitle')
+  return hasLocalVersions.value
     ? t('devpacks.updateDialog.title')
     : t('devpacks.updateDialog.installTitle')
-)
+})
 
 const subtitleText = computed(() => {
-  if (currentDefault.value && currentDefault.value !== officialLatest.value) {
-    return t('devpacks.updateDialog.upgradeDesc')
-  }
-  return hasLocalVersions.value
-    ? t('devpacks.updateDialog.readyDesc')
-    : t('devpacks.updateDialog.installDesc')
+  const item = activeUpdate.value
+  if (!item) return ''
+  if (item.track === 'beta') return t('devpacks.updateDialog.betaDesc')
+  if (!hasLocalVersions.value) return t('devpacks.updateDialog.installDesc')
+  if (!item.willBecomeDefault) return t('devpacks.updateDialog.keepHigherDefaultDesc')
+  return item.fromVersion
+    ? t('devpacks.updateDialog.upgradeDesc')
+    : t('devpacks.updateDialog.readyDesc')
 })
 
 async function startDownload(): Promise<void> {
-  const version = officialLatest.value
-  if (!version) return
+  const item = activeUpdate.value
+  if (!item) return
   starting.value = true
   try {
-    await run(() => store.startDownload(version, 'stable'))
+    await run(() => store.startDownload(item.version, item.track))
   } finally {
     starting.value = false
   }
@@ -139,37 +152,57 @@ function goToDevpacks(): void {
 }
 
 function skip(): void {
-  if (officialLatest.value) store.skipUpdateVersion(officialLatest.value)
+  const item = activeUpdate.value
+  if (item) store.skipUpdateVersion(item.version, item.track)
 }
 </script>
 
 <template>
   <AppDialog
-    :show="store.updatePromptOpen && officialLatest !== null"
+    :show="store.updatePromptOpen && targetVersion !== null"
     :title="dialogTitle"
     size="md"
     :auto-focus="false"
     @close="store.closeUpdatePrompt()"
   >
-    <div v-if="officialLatest" class="prompt">
-      <div class="hero">
+    <div v-if="targetVersion && activeUpdate" class="prompt">
+      <div v-if="pendingList.length > 1 && !downloading && !downloadDone" class="track-switch">
+        <NButton
+          v-for="item in pendingList"
+          :key="item.track"
+          size="tiny"
+          :type="
+            item.track === targetTrack ? (item.track === 'beta' ? 'info' : 'primary') : 'default'
+          "
+          :secondary="item.track !== targetTrack"
+          @click="store.setPromptTrack(item.track)"
+        >
+          {{ `${t(`devpacks.channels.tracks.${item.track}`)} ${item.version}` }}
+        </NButton>
+      </div>
+
+      <div class="hero" :class="{ 'hero--beta': isBeta }">
         <div class="hero__top">
           <div class="hero__badges">
-            <Package :size="15" class="hero__icon" />
-            <NTag size="small" :bordered="false" type="success">
-              {{ t('devpacks.channels.tracks.stable') }}
+            <FlaskConical v-if="isBeta" :size="16" class="hero__icon hero__icon--beta" />
+            <Package v-else :size="15" class="hero__icon" />
+            <NTag size="small" :bordered="false" :type="isBeta ? 'info' : 'success'">
+              {{ t(`devpacks.channels.tracks.${targetTrack}`) }}
             </NTag>
           </div>
           <span v-if="remoteMeta" class="hero__size">
             {{ t('devpacks.updateDialog.estimatedSize', { size: formatBytes(remoteMeta.size) }) }}
           </span>
         </div>
+        <div v-if="isBeta" class="hero__beta-headline">
+          {{ t('devpacks.updateDialog.betaHeadline', { version: targetVersion }) }}
+        </div>
         <div class="hero__versions">
-          <template v-if="currentDefault && currentDefault !== officialLatest">
-            <span class="ver ver--current">{{ currentDefault }}</span>
+          <template v-if="fromVersion && fromVersion !== targetVersion">
+            <span class="ver ver--current">{{ fromVersion }}</span>
             <ArrowRight :size="14" class="hero__arrow" />
           </template>
-          <span class="ver ver--target">{{ officialLatest }}</span>
+          <span class="ver ver--target" :class="{ 'ver--beta': isBeta }">{{ targetVersion }}</span>
         </div>
         <p class="hero__subtitle">{{ subtitleText }}</p>
       </div>
@@ -225,7 +258,7 @@ function skip(): void {
     <template #action>
       <div class="footer">
         <NButton
-          v-if="!downloading && !downloadDone && officialLatest"
+          v-if="!downloading && !downloadDone && targetVersion"
           quaternary
           size="small"
           @click="skip"
@@ -257,7 +290,7 @@ function skip(): void {
             </NButton>
             <NButton
               v-if="!downloading"
-              type="primary"
+              :type="isBeta ? 'info' : 'primary'"
               :loading="starting"
               :disabled="store.isDownloading"
               @click="void startDownload()"
@@ -272,163 +305,4 @@ function skip(): void {
   </AppDialog>
 </template>
 
-<style scoped>
-.prompt {
-  display: grid;
-  gap: var(--nw-sp-3);
-  min-width: 0;
-}
-
-.hero {
-  display: grid;
-  gap: var(--nw-sp-2);
-  padding: var(--nw-sp-3) var(--nw-sp-4);
-  border: 1px solid var(--nw-border);
-  border-left: 3px solid var(--nw-primary);
-  border-radius: var(--nw-radius-md);
-  background: var(--nw-bg-panel);
-  min-width: 0;
-}
-
-.hero__top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--nw-sp-2);
-}
-
-.hero__badges {
-  display: flex;
-  align-items: center;
-  gap: var(--nw-sp-2);
-}
-
-.hero__icon {
-  color: var(--nw-primary);
-}
-
-.hero__size {
-  color: var(--nw-text-3);
-  font-family: var(--nw-mono);
-  font-size: var(--nw-fs-xs);
-}
-
-.hero__versions {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--nw-sp-2);
-  min-width: 0;
-}
-
-.ver {
-  font-family: var(--nw-mono);
-}
-
-.ver--current {
-  color: var(--nw-text-3);
-  font-size: var(--nw-fs-sm);
-}
-
-.hero__arrow {
-  align-self: center;
-  color: var(--nw-text-3);
-}
-
-.ver--target {
-  color: var(--nw-text);
-  font-size: var(--nw-fs-lg);
-  font-weight: 700;
-}
-
-.hero__subtitle {
-  margin: 0;
-  color: var(--nw-text-2);
-  font-size: var(--nw-fs-sm);
-}
-
-.meta {
-  display: grid;
-  gap: var(--nw-sp-2);
-  min-width: 0;
-}
-
-.meta__row {
-  display: flex;
-  align-items: center;
-  gap: var(--nw-sp-2);
-  min-width: 0;
-  padding: var(--nw-sp-2) var(--nw-sp-3);
-  border: 1px solid var(--nw-border);
-  border-radius: var(--nw-radius-sm);
-  background: var(--nw-bg-panel);
-  font-size: var(--nw-fs-xs);
-}
-
-.meta__label {
-  flex: none;
-  color: var(--nw-text-3);
-}
-
-.meta__path {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-family: var(--nw-mono);
-  color: var(--nw-text-2);
-}
-
-.meta__hint {
-  margin: 0;
-  color: var(--nw-text-2);
-  font-size: var(--nw-fs-xs);
-  line-height: 1.5;
-}
-
-.status-bar {
-  display: grid;
-  gap: var(--nw-sp-2);
-}
-
-.status-bar__row {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--nw-sp-2);
-  color: var(--nw-text-2);
-  font-size: var(--nw-fs-xs);
-}
-
-.status-bar__metrics {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--nw-sp-3);
-  color: var(--nw-text-3);
-  font-family: var(--nw-mono);
-  font-size: var(--nw-fs-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.status-bar__reused {
-  color: var(--nw-success);
-}
-
-.mono {
-  font-family: var(--nw-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--nw-sp-2);
-}
-
-.footer__right {
-  display: flex;
-  align-items: center;
-  gap: var(--nw-sp-2);
-  margin-left: auto;
-}
-</style>
+<style scoped src="./devpack-update-dialog.css"></style>

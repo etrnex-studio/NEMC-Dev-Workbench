@@ -239,28 +239,28 @@ const DEEP_PAGES: readonly PageSpec[] = [
     keywords: ['about', 'version', 'update', 'license', '关于', '版本', '更新', '许可']
   },
   {
-    id: 'page:devdocs-mcguide',
-    titleKey: 'devdocs.sections.mcguide',
+    id: 'page:devdocs-new-guide',
+    titleKey: 'devdocs.sections.new-guide',
     groupKey: 'nav.devdocs',
     icon: BookOpen,
-    to: { name: 'devdocs', params: { section: 'mcguide' } },
-    keywords: ['mcguide', 'guide', '开发指南', '文档']
+    to: { name: 'devdocs', params: { section: 'new-guide' } },
+    keywords: ['new-guide', 'mcguide', 'guide', '开发指南', '文档']
   },
   {
-    id: 'page:devdocs-mcdocs',
-    titleKey: 'devdocs.sections.mcdocs',
+    id: 'page:devdocs-new-mcguide',
+    titleKey: 'devdocs.sections.new-mcguide',
     groupKey: 'nav.devdocs',
     icon: BookOpen,
-    to: { name: 'devdocs', params: { section: 'mcdocs' } },
-    keywords: ['mcdocs', 'api', 'modapi', '接口', 'API 文档']
+    to: { name: 'devdocs', params: { section: 'new-mcguide' } },
+    keywords: ['new-mcguide', 'mcguide', 'official', '官方文档', '开发文档']
   },
   {
-    id: 'page:devdocs-mconline',
-    titleKey: 'devdocs.sections.mconline',
+    id: 'page:devdocs-new-api',
+    titleKey: 'devdocs.sections.new-api',
     groupKey: 'nav.devdocs',
     icon: BookOpen,
-    to: { name: 'devdocs', params: { section: 'mconline' } },
-    keywords: ['mconline', 'tutorial', 'course', '教学课程', '教程']
+    to: { name: 'devdocs', params: { section: 'new-api' } },
+    keywords: ['new-api', 'mcdocs', 'api', 'modapi', '接口', 'API 参考', 'API 文档']
   },
   {
     id: 'page:marketing-discount',

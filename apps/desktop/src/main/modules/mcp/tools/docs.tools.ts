@@ -1,19 +1,23 @@
 /** 开发文档：在线读取网易我的世界开发者官网（mc.163.com）的目录与正文，按标题检索或经官网接口全文检索。 */
 import { z } from 'zod'
 import { isOk, mapOk, ok } from '@workbench/shared'
-import type { DocCatalogView, DocPageEntry, DocsSection } from '../../../../shared/dto/devdocs'
+import {
+  DOCS_ALL_SECTIONS,
+  DOCS_NEW_SECTIONS,
+  type DocCatalogView,
+  type DocPageEntry,
+  type DocsSection
+} from '../../../../shared/dto/devdocs'
 import { defineTool } from './define'
-
-const SECTIONS = ['mcguide', 'mcdocs', 'mconline'] as const
 
 /** 何时用这组工具：已有离线文档索引时优先用它，这里给最新的官网原文。 */
 const WHEN =
   '在线读取官网，较慢。如果已连接 mcdk-assistant，接口与教程的检索优先用它的 minecraft_docs；需要官网最新的原文、更完整的上下文或它没有收录的内容时再用这里。'
 
 const section = z
-  .enum(SECTIONS)
+  .enum(DOCS_ALL_SECTIONS)
   .describe(
-    'mcguide 开发指南（教程与概念）、mcdocs API 文档（ModAPI 接口、事件、枚举）、mconline 教学课程'
+    '新版文档：new-guide（新版开发指南）、new-mcguide（新版官方文档）、new-api（新版 API 参考，含 ModAPI 3.10、ModAPI-Beta 3.11、Apollo、PresetAPI、ShaderSDK）；旧版归档：mcguide、mcdocs、mconline'
   )
 
 interface Hit {
@@ -56,12 +60,12 @@ export const docsSearch = defineTool({
   description: `按关键词检索网易我的世界开发者官网文档的页面标题与小标题（例如接口名 GetEngineCompFactory、事件名、概念），返回 section 与 path，再用 docs_read 读正文。只出现在正文里的内容用 docs_search_text。${WHEN}`,
   input: {
     query: z.string().trim().min(1).max(100).describe('关键词，多个词用空格分开（每个词都要命中）'),
-    section: section.optional().describe('只在这一部分里找；省略时三部分都找'),
+    section: section.optional().describe('只在这一部分里找；省略时默认搜新版文档三部分'),
     limit: z.number().int().min(1).max(50).default(15)
   },
   async run(args, { call }) {
     const terms = args.query.toLowerCase().split(/\s+/).filter(Boolean)
-    const sections = args.section ? [args.section] : SECTIONS
+    const sections = args.section ? [args.section] : DOCS_NEW_SECTIONS
     const catalogs = await Promise.all(
       sections.map(async (name) => ({
         name,
@@ -89,10 +93,10 @@ export const docsSearchText = defineTool({
   group: 'docs',
   risk: 'read',
   title: '全文检索开发文档',
-  description: `经官网文档站自带的搜索接口在正文中查找关键词（例如参数名、配置键、报错文字、只在示例代码里出现的写法），返回命中的页面（section、path、标题、目录位置、命中次数）与带关键词的片段，再用 docs_read 读全文。关键词不区分大小写、按整体匹配（空格也算在内，不拆词）。只查标题时 docs_search 更快。${WHEN}`,
+  description: `在官网开发文档正文中查找关键词（例如参数名、配置键、报错文字、示例代码片段），返回命中的页面（section、path、标题、目录位置、命中次数）与片段，再用 docs_read 读全文。新版文档（默认）按词元检索且不区分大小写，旧版归档经旧站接口按整体子串匹配。只查标题时 docs_search 更快。${WHEN}`,
   input: {
-    keyword: z.string().trim().min(1).max(64).describe('要在正文中查找的关键词，按整体匹配'),
-    section: section.optional().describe('只在这一部分里找；省略时三部分都找'),
+    keyword: z.string().trim().min(1).max(64).describe('要在正文中查找的关键词'),
+    section: section.optional().describe('只在这一部分里找；省略时默认搜新版文档全站'),
     limit: z.number().int().min(1).max(50).default(10)
   },
   run: async (args, { call }) =>

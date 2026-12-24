@@ -58,7 +58,13 @@ describe('开发包更新提示', () => {
   it('官方推荐正式版尚未完整安装时提示下载，已完整安装时为空', () => {
     const versions = [version('3.10.0.1')]
     expect(devpackNotices(overview({ versions, officialLatest: '3.11.0.2' }))).toEqual([
-      { kind: 'official', version: '3.11.0.2' }
+      {
+        kind: 'official',
+        track: 'stable',
+        version: '3.11.0.2',
+        fromVersion: '3.10.0.1',
+        willBecomeDefault: true
+      }
     ])
     expect(devpackNotices(overview({ versions, officialLatest: '3.10.0.1' }))).toEqual([])
   })
@@ -66,7 +72,13 @@ describe('开发包更新提示', () => {
   it('官方推荐正式版在本地不完整时仍提示下载补全', () => {
     const versions = [version('3.11.0.2', { status: 'incomplete', missing: 2 })]
     expect(devpackNotices(overview({ versions, officialLatest: '3.11.0.2' }))).toEqual([
-      { kind: 'official', version: '3.11.0.2' }
+      {
+        kind: 'official',
+        track: 'stable',
+        version: '3.11.0.2',
+        fromVersion: null,
+        willBecomeDefault: true
+      }
     ])
   })
 
@@ -75,7 +87,13 @@ describe('开发包更新提示', () => {
     const base = overview({ versions, officialLatest: '3.11.0.2' })
     expect(devpackNotices(base, downloadProgress({ stage: 'downloading' }))).toEqual([])
     expect(devpackNotices(base, downloadProgress({ stage: 'cancelled' }))).toEqual([
-      { kind: 'official', version: '3.11.0.2' }
+      {
+        kind: 'official',
+        track: 'stable',
+        version: '3.11.0.2',
+        fromVersion: '3.10.0.1',
+        willBecomeDefault: true
+      }
     ])
   })
 })

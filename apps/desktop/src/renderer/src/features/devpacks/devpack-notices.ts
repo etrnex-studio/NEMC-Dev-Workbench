@@ -1,33 +1,36 @@
-/** 开发包页顶部的更新提示：官方推荐正式版尚未完整安装且未在下载中时提示一键下载（docs/architecture/devpacks.md §6）。 */
-import type { DevPackDownloadProgress, DevPacksOverview } from '../../../../shared/dto/devpacks'
-import { isDownloadStageActive } from '../../stores/devpacks.store'
+/** 开发包页顶部的更新提示：按轨道列出尚未完整安装且未在下载中的正式版与测试版更新。 */
+import { resolveDevPackPendingUpdates } from '../../../../shared/devpacks-updates'
+import type {
+  DevPackDownloadProgress,
+  DevPacksOverview,
+  DevPackTrack
+} from '../../../../shared/dto/devpacks'
 
-export type DevPackNotice =
-  /** 官方推荐正式版尚未完整安装，可在工作台直接下载。 */
-  { readonly kind: 'official'; readonly version: string }
-
-function isWorkbenchDownloading(
-  progress: DevPackDownloadProgress | null | undefined,
-  version: string
-): boolean {
-  return Boolean(progress && progress.version === version && isDownloadStageActive(progress.stage))
-}
-
-function shouldShowOfficial(
-  overview: DevPacksOverview,
-  activeDownload?: DevPackDownloadProgress | null
-): string | null {
-  const { officialLatest, versions } = overview
-  if (!officialLatest) return null
-  if (versions.some((v) => v.version === officialLatest && v.status === 'ok')) return null
-  if (isWorkbenchDownloading(activeDownload ?? overview.activeDownload, officialLatest)) return null
-  return officialLatest
+export interface DevPackNotice {
+  readonly kind: 'official' | 'beta'
+  readonly track: DevPackTrack
+  readonly version: string
+  readonly fromVersion: string | null
+  readonly willBecomeDefault: boolean
 }
 
 export function devpackNotices(
   overview: DevPacksOverview,
-  activeDownload?: DevPackDownloadProgress | null
+  activeDownload?: DevPackDownloadProgress | null,
+  betaCheck = true
 ): DevPackNotice[] {
-  const missingOfficial = shouldShowOfficial(overview, activeDownload)
-  return missingOfficial ? [{ kind: 'official', version: missingOfficial }] : []
+  const pending = resolveDevPackPendingUpdates({
+    versions: overview.versions,
+    officialLatest: overview.officialLatest,
+    channels: overview.channels,
+    activeDownload: activeDownload ?? overview.activeDownload,
+    betaCheck
+  })
+  return pending.map((item) => ({
+    kind: item.track === 'beta' ? 'beta' : 'official',
+    track: item.track,
+    version: item.version,
+    fromVersion: item.fromVersion,
+    willBecomeDefault: item.willBecomeDefault
+  }))
 }

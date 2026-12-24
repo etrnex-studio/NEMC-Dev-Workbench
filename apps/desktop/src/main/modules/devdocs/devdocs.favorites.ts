@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import type { DocFavorite, DocPageEntry, DocsSection } from '../../../shared/dto/devdocs'
+import {
+  DOCS_ALL_SECTIONS,
+  type DocFavorite,
+  type DocPageEntry,
+  type DocsSection
+} from '../../../shared/dto/devdocs'
 import type { JsonStore } from '../../infra/json-store'
 
 // 收藏数量有上限，超过时去掉最早收藏的
@@ -12,7 +17,7 @@ export const favoritesFileSchema = z
       .array(
         z
           .object({
-            section: z.enum(['mcguide', 'mcdocs', 'mconline']),
+            section: z.enum(DOCS_ALL_SECTIONS),
             path: z.string().startsWith('/').max(1000),
             title: z.string().max(200),
             addedAt: z.number().int()

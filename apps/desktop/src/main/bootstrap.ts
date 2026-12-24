@@ -3,7 +3,7 @@
  * 这是主进程中唯一知道“谁依赖谁”的地方；模块之间不互相导入（docs/architecture/source-layout.md §3.2）。
  */
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, net, powerMonitor } from 'electron'
 import { createAgentChat } from './bootstrap-agent-chat'
 import { createStudioEditor } from './bootstrap-editor'
 import { createVcsModules, createLocalModules } from './bootstrap-local'
@@ -16,6 +16,7 @@ import { createJsonStore } from './infra/json-store'
 import { loadLicenseReport } from './infra/license-report'
 import { createLogger, type Logger } from './infra/logger'
 import { resolvePaths, type AppPaths } from './infra/paths'
+import { createPeriodicRuntime, type PeriodicTaskFactory } from './infra/periodic-task'
 import { createPublicFetch } from './infra/public-fetch'
 import { createSecretStore } from './infra/secret-store'
 import { createVsCodeLauncher } from './infra/vscode-launcher'
@@ -84,7 +85,7 @@ function createSettings(paths: AppPaths, logger: Logger, publish: Publish) {
     store: createJsonStore({
       file: paths.settingsFile,
       schema: appSettingsSchema,
-      defaults: () => defaultSettings(app.getLocale()),
+      defaults: () => defaultSettings(app.getLocale(), app.getVersion()),
       logger
     }),
     changed: (next) => {
@@ -97,7 +98,7 @@ function createSettings(paths: AppPaths, logger: Logger, publish: Publish) {
 /** 开发文档：只读官网公开页面与搜索接口（不带 Cookie 的分区），收藏保存在 userData。 */
 const createDevDocs = (paths: AppPaths, logger: Logger) =>
   createDevDocsModule({
-    fetch: createPublicFetch(DEVDOCS_FETCH_PREFIXES),
+    fetch: createPublicFetch(DEVDOCS_FETCH_PREFIXES, { maxBytes: 16 * 1024 * 1024 }),
     cacheDir: paths.docsCacheDir,
     favorites: createJsonStore({
       file: paths.docsFavoritesFile,
@@ -108,16 +109,21 @@ const createDevDocs = (paths: AppPaths, logger: Logger) =>
     logger
   })
 
-/** 应用内更新：只在 Windows 的安装版中可用；启动后按设置检查一次，状态推送给各窗口。 */
-function createUpdater(settings: SettingsService, logger: Logger, publish: Publish) {
+/** 应用内更新：只在 Windows 的安装版中可用；启动后与运行期间定期检查，状态推送给各窗口。 */
+function createUpdater(input: {
+  readonly settings: SettingsService
+  readonly logger: Logger
+  readonly publish: Publish
+  readonly createPeriodic: PeriodicTaskFactory
+}) {
   const unsupported = updaterUnsupported()
   return createUpdaterModule({
-    backend: unsupported ? { unsupported } : { port: createAppUpdater(logger) },
-    autoCheck: async () => (await settings.get()).updates.autoCheck,
-    allowPrerelease: async () => (await settings.get()).updates.prerelease,
-    changed: (status) => publish('updater:changed', status),
-    schedule: (task, ms) => void setTimeout(task, ms),
-    logger
+    backend: unsupported ? { unsupported } : { port: createAppUpdater(input.logger) },
+    autoCheck: async () => (await input.settings.get()).updates.autoCheck,
+    allowPrerelease: async () => (await input.settings.get()).updates.prerelease,
+    changed: (status) => input.publish('updater:changed', status),
+    createPeriodic: input.createPeriodic,
+    logger: input.logger
   })
 }
 
@@ -135,24 +141,6 @@ const createApp = (decideQuit: (action: QuitAction) => Promise<void>) =>
     decideQuit
   })
 
-function createBootstrapEditor(input: {
-  readonly entry: RendererEntry
-  readonly local: ReturnType<typeof createLocalModules>
-  readonly locale: () => Promise<string>
-  readonly onWindowClosed: (windowId: string) => void
-  readonly logger: Logger
-}) {
-  return createStudioEditor({
-    entry: input.entry,
-    projects: input.local.projects,
-    currentDevPackPath: async () => (await input.local.devpacks.current())?.path ?? null,
-    locale: input.locale,
-    pluginSlots: () => input.local.editorPlugins.listEditorSlots(),
-    onWindowClosed: input.onWindowClosed,
-    logger: input.logger
-  })
-}
-
 function createChatPublisher(
   studioEditor: ReturnType<typeof createStudioEditor>,
   publish: Publish
@@ -167,24 +155,26 @@ function createChatPublisher(
   }
 }
 
-interface CoreRoutesInput {
+interface SharedCore {
   readonly paths: AppPaths
   readonly logger: Logger
-  readonly decideQuit: BootstrapUi['decideQuit']
+  readonly publish: Publish
   readonly settings: ReturnType<typeof createSettings>
   readonly vcs: ReturnType<typeof createVcsModules>
-  readonly local: ReturnType<typeof createLocalModules>
-  readonly studioEditor: ReturnType<typeof createStudioEditor>
   readonly session: ReturnType<typeof createSession>
   readonly marketing: ReturnType<typeof createPlatformModules>['marketing']
   readonly webapp: ReturnType<typeof createPlatformModules>['webapp']
-  readonly updater: ReturnType<typeof createUpdater>
 }
 
-interface BootstrapMcpInput extends CoreRoutesInput {
+interface BootstrapMcpInput extends SharedCore {
+  readonly decideQuit: BootstrapUi['decideQuit']
   readonly focusMain: () => void
-  readonly publish: Publish
   readonly secrets: ReturnType<typeof createSecretStore>
+  readonly local: ReturnType<typeof createLocalModules>
+  readonly studioEditor: ReturnType<typeof createStudioEditor>
+  readonly devdocs: ReturnType<typeof createDevDocs>
+  readonly updater: ReturnType<typeof createUpdater>
+  readonly disposePeriodic: () => void
   readonly bindEditorClosed: (handler: (windowId: string) => void) => void
 }
 
@@ -230,6 +220,9 @@ function createBootstrapMcpAndAgent(input: BootstrapMcpInput) {
         input.local.start()
       ]),
     stop: async () => {
+      input.updater.service.dispose()
+      input.devdocs.dispose()
+      input.disposePeriodic()
       agentChat.dispose()
       input.studioEditor.dispose()
       await Promise.allSettled([input.local.stop(), mcp.stop()])
@@ -237,7 +230,7 @@ function createBootstrapMcpAndAgent(input: BootstrapMcpInput) {
   }
 }
 
-function collectCoreRoutes(input: CoreRoutesInput): AnyRoute[] {
+function collectCoreRoutes(input: BootstrapMcpInput): AnyRoute[] {
   return [
     createApp(input.decideQuit),
     input.settings,
@@ -245,7 +238,7 @@ function collectCoreRoutes(input: CoreRoutesInput): AnyRoute[] {
     input.vcs.github,
     ...input.local.list,
     input.studioEditor,
-    createDevDocs(input.paths, input.logger),
+    input.devdocs,
     input.session,
     input.marketing,
     input.webapp,
@@ -258,20 +251,15 @@ interface McpHooks {
   readonly permissions: () => Readonly<Record<string, 'allow' | 'ask' | 'deny'>>
 }
 
+interface LocalEditorInput extends SharedCore {
+  readonly entry: RendererEntry
+  readonly dialogs: FileDialogs
+  readonly createPeriodic: PeriodicTaskFactory
+  readonly windows: () => BrowserWindow[]
+}
+
 function createLocalAndEditor(
-  input: {
-    readonly paths: AppPaths
-    readonly logger: Logger
-    readonly entry: RendererEntry
-    readonly settings: ReturnType<typeof createSettings>
-    readonly dialogs: FileDialogs
-    readonly vcs: ReturnType<typeof createVcsModules>
-    readonly session: ReturnType<typeof createSession>
-    readonly marketing: ReturnType<typeof createPlatformModules>['marketing']
-    readonly webapp: ReturnType<typeof createPlatformModules>['webapp']
-    readonly publish: Publish
-    readonly windows: () => BrowserWindow[]
-  },
+  input: LocalEditorInput,
   mcpHooks: ReturnType<typeof lateBound<McpHooks>>
 ) {
   const locale = async () => (await input.settings.service.get()).locale
@@ -289,6 +277,7 @@ function createLocalAndEditor(
     vcs: input.vcs,
     identity: input.session.activeIdentity,
     publish: input.publish,
+    createPeriodic: input.createPeriodic,
     platform: input.webapp.projectPlatform,
     platformApi: {
       invoke: (channel, payload) => platformCall(channel as never, payload as never)
@@ -298,10 +287,12 @@ function createLocalAndEditor(
     onPluginsChanged: () => (mcpHooks.get().refresh(), void editorRefresh.get()())
   })
   const editorClosed = lateBound<(windowId: string) => void>('编辑器窗口关闭回调')
-  const studioEditor = createBootstrapEditor({
+  const studioEditor = createStudioEditor({
     entry: input.entry,
-    local,
+    projects: local.projects,
+    currentDevPackPath: async () => (await local.devpacks.current())?.path ?? null,
     locale,
+    pluginSlots: () => local.editorPlugins.listEditorSlots(),
     onWindowClosed: (windowId) => editorClosed.get()(windowId),
     logger: input.logger
   })
@@ -324,28 +315,32 @@ function createModules(paths: AppPaths, logger: Logger, ui: BootstrapUi) {
   const { marketing, webapp } = createPlatformModules(session, { dialogs, logger, projects })
   const secrets = createSecretStore({ file: paths.secretsFile, logger })
   const vcs = createVcsModules(paths, logger, { settings: settings.service, dialogs, secrets })
+  const periodic = createPeriodicRuntime({ isOnline: () => net.isOnline(), powerMonitor })
+  const core: SharedCore = { paths, logger, publish, settings, vcs, session, marketing, webapp }
   const mcpHooks = lateBound<McpHooks>('MCP 工具桥接')
   const { local, studioEditor, bindEditorClosed } = createLocalAndEditor(
-    { paths, logger, entry, settings, dialogs, vcs, session, marketing, webapp, publish, windows },
+    { ...core, entry, dialogs, createPeriodic: periodic.create, windows },
     mcpHooks
   )
   projects.set(local.projects)
-  const assembled = createBootstrapMcpAndAgent({
-    paths,
+  const devdocs = createDevDocs(paths, logger)
+  const updater = createUpdater({
+    settings: settings.service,
     logger,
+    publish,
+    createPeriodic: periodic.create
+  })
+  const assembled = createBootstrapMcpAndAgent({
+    ...core,
     decideQuit: ui.decideQuit,
     focusMain: ui.focusMain,
-    publish,
     secrets,
-    settings,
-    vcs,
     local,
     studioEditor,
+    devdocs,
     bindEditorClosed,
-    session,
-    marketing,
-    webapp,
-    updater: createUpdater(settings.service, logger, publish)
+    updater,
+    disposePeriodic: periodic.dispose
   })
   mcpHooks.set({ refresh: assembled.refreshMcpTools, permissions: assembled.mcpPermissions })
   return assembled

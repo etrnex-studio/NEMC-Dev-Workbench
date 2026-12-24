@@ -2,24 +2,30 @@ import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useNotification } from 'naive-ui'
+import {
+  resolveDevPackPendingUpdates,
+  type DevPackPendingUpdate
+} from '../../../shared/devpacks-updates'
 import type { DevPackDownloadProgress, DevPacksOverview } from '../../../shared/dto/devpacks'
 import { useRequest } from '../composables/use-request'
 import { isDownloadStageActive, useDevPacksStore } from '../stores/devpacks.store'
 import { useUpdaterStore } from '../stores/updater.store'
 import { showActionNotice } from './notice-actions'
 
-/** 返回当前待提示下载的官方推荐正式版；本机已完整安装或正在下载时返回 null。 */
+/** 返回当前待提示下载的官方推荐正式版；本机已完整安装、高于推荐版或正在下载时返回 null。 */
 export function pendingOfficialUpdate(
   overview: DevPacksOverview | null,
   activeDownload: DevPackDownloadProgress | null
 ): string | null {
   if (!overview || !overview.supported) return null
-  const latest = overview.officialLatest
-  if (!latest) return null
-  if (overview.versions.some((v) => v.version === latest && v.status === 'ok')) return null
-  const dl = activeDownload ?? overview.activeDownload
-  if (dl && isDownloadStageActive(dl.stage)) return null
-  return latest
+  const pending = resolveDevPackPendingUpdates({
+    versions: overview.versions,
+    officialLatest: overview.officialLatest,
+    channels: overview.channels,
+    activeDownload: activeDownload ?? overview.activeDownload,
+    betaCheck: false
+  })
+  return pending.find((u) => u.track === 'stable')?.version ?? null
 }
 
 function resolveLaunchPath(
@@ -69,8 +75,24 @@ function announceDownloaded(deps: DoneNoticeDeps, progress: DevPackDownloadProgr
   })
 }
 
+const promptKey = (item: DevPackPendingUpdate): string => `${item.track}:${item.version}`
+
+function pickCandidate(
+  store: ReturnType<typeof useDevPacksStore>,
+  autoPrompted: ReadonlySet<string>,
+  manual: boolean
+): DevPackPendingUpdate | null {
+  for (const item of store.pendingUpdates) {
+    if (manual) return item
+    if (!store.isVersionSkipped(item.track, item.version) && !autoPrompted.has(promptKey(item))) {
+      return item
+    }
+  }
+  return null
+}
+
 /**
- * 全局的开发包更新提示：检测到新的官方推荐正式版时在主界面弹出更新窗口
+ * 全局的开发包更新提示：按轨道检测新的正式版与测试版，在主界面弹出更新窗口
  * （已跳过的版本在自动检查时不重复弹出，且不与应用更新日志弹窗叠层）；
  * 后台下载完成后，若弹窗已关闭且用户不在开发包页，则在右下角通知。
  */
@@ -82,33 +104,33 @@ export function useDevPackUpdateNotice(): void {
   const router = useRouter()
   const { t } = useI18n()
   const { run } = useRequest()
-  let autoPrompted: string | null = null
-  let deferred: { version: string; manual: boolean } | null = null
+  const autoPrompted = new Set<string>()
+  let deferred: { item: DevPackPendingUpdate; manual: boolean } | null = null
 
   const onDevPacksPage = (): boolean => route.name === 'devpacks'
   const doneDeps: DoneNoticeDeps = { store, notification, router, t, run, onDevPacksPage }
 
-  function tryOpenPrompt(version: string, manual: boolean): void {
-    if (onDevPacksPage()) return
-    if (!manual && (store.skippedVersion === version || autoPrompted === version)) return
+  function tryOpenPrompt(item: DevPackPendingUpdate, manual: boolean): void {
+    if (onDevPacksPage() || store.updatePromptOpen) return
+    const key = promptKey(item)
+    if (!manual && (store.isVersionSkipped(item.track, item.version) || autoPrompted.has(key))) {
+      return
+    }
     if (updater.changelogOpen) {
-      deferred = { version, manual }
+      deferred = { item, manual }
       return
     }
     deferred = null
-    if (!manual) autoPrompted = version
-    store.openUpdatePrompt()
+    if (!manual) autoPrompted.add(key)
+    store.openUpdatePrompt(item)
   }
 
   watch(
-    () => store.overview,
-    () => {
-      const target = pendingOfficialUpdate(store.overview, store.activeDownload)
-      if (!target) {
-        deferred = null
-        return
-      }
-      tryOpenPrompt(target, store.manualCheck)
+    () => [store.pendingUpdates, store.manualCheck] as const,
+    ([, manual]) => {
+      const target = pickCandidate(store, autoPrompted, manual)
+      if (!target) return void (deferred = null)
+      tryOpenPrompt(target, manual)
     },
     { immediate: true }
   )
@@ -119,8 +141,10 @@ export function useDevPackUpdateNotice(): void {
       if (open || !deferred) return
       const pending = deferred
       deferred = null
-      const current = pendingOfficialUpdate(store.overview, store.activeDownload)
-      if (current === pending.version) tryOpenPrompt(pending.version, pending.manual)
+      const stillPending = store.pendingUpdates.find(
+        (u) => u.track === pending.item.track && u.version === pending.item.version
+      )
+      if (stillPending) tryOpenPrompt(stillPending, pending.manual)
     }
   )
 

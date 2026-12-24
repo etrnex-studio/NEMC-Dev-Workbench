@@ -26,7 +26,7 @@ describe('palette-pages', () => {
     const ids = items.map((item) => item.id)
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids).toContain('page:settings-tools')
-    expect(ids).toContain('page:devdocs-mcdocs')
+    expect(ids).toContain('page:devdocs-new-api')
 
     const tools = items.find((item) => item.id === 'page:settings-tools')
     tools?.run()

@@ -61,6 +61,7 @@ shared/
 ├─ editor-package.ts   编辑页资源包槽位的规则（次类别配置的查找与回退、格式列表、宽高限制），主进程上传校验与界面共用
 ├─ devpacks-manifest.ts  开发包 `patch.json` 流式扫描器、相对路径安全校验与官方 CDN URL 白名单校验，主进程与工作线程共用
 ├─ devpacks-version.ts   开发包数字版本号识别、主次系列提取与降序比较，主进程与工作线程共用
+├─ devpacks-updates.ts   开发包分轨道（正式版 / 测试版）更新判定与防倒退比较，主进程与渲染进程共用
 └─ test-save.ts        测试存档的纯规则：默认世界设置、再次启动的参数、名称是否重复，界面与 MCP 工具共用
 ```
 
@@ -98,6 +99,7 @@ main/
 ├─ late-bound.ts           组合根里两个互相需要的模块（项目 ↔ 网页端）：先交出引用，创建完再填上
 ├─ infra/                  外部系统适配器，不含业务规则
 │  ├─ paths.ts                 userData 下的路径
+│  ├─ periodic-task.ts         串行周期任务调度器（unref、离线/休眠跳过、失败与限流退避、手动冷却），供应用与开发包更新检查共用
 │  ├─ json-store.ts            原子写入的 JSON 持久化；同一文件的写入与读改写排队；内存实现供测试
 │  ├─ logger.ts                分级日志，统一脱敏，按天写入 userData/logs
 │  ├─ fs-probe.ts              路径是否存在、是否目录、是否文件
@@ -155,14 +157,14 @@ main/
 └─ modules/                业务模块，一个领域一个目录
    ├─ app/                     应用信息、许可清单、打开外链
    ├─ settings/                应用设置
-   ├─ updater/                 应用内更新：状态、检查（启动后按设置检查一次）、下载与重启安装；electron-updater 经端口注入，
+   ├─ updater/                 应用内更新：状态、启动与每 10 分钟静默周期检查（`infra/periodic-task.ts`）、下载与重启安装；electron-updater 经端口注入，
    │                           状态经 updater:changed 推送；检查与下载的失败只是 error 状态（[发布流程 §5](../dev/release.md#5-平台)）
    ├─ session/                 平台登录、多账号、会话状态；gate.service 为平台读写门槛，按日志分类生成并注入网页端与营销
    ├─ marketing/               平台功能页：推广位、周末秒杀、批量赠送、活动；门槛由 session 注入
    ├─ webapp/                  网页端其余功能：子目录与 IPC 区一一对应（shell、listing、editor、resources/{combo,lobby,persona}、
    │                           analytics、income、community、developer、incentive）；根目录放 webapp.context（依赖与端口）、
    │                           webapp.schema（平台 ID 校验）、webapp.approve 与两个供项目模块使用的下载器
-   ├─ devdocs/                 开发文档：读取官网公开文档的目录与正文（转成 Markdown），全文搜索（官网接口），缓存与收藏
+   ├─ devdocs/                 开发文档：双文档源（新版 VitePress `mc.163.com/newdev/docs/` 与旧版归档 `mc.163.com/dev/`）目录、正文（转成 Markdown）、懒加载全文搜索、逐页缓存与收藏
    ├─ git/ · github/           系统 Git 的检测与调用（ADR-0015）；GitHub 授权与远程仓库（ADR-0016）
    ├─ library/                 资源库：位置、清单、分类目录（§10）
    ├─ storage/                 存储根目录（默认资源库）的位置、占用、迁移与清理；测试数据经 testing 的端口统计

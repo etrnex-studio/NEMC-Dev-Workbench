@@ -1,7 +1,11 @@
 /** 命令面板的异步数据加载：本地项目与 MCP 按需加载并缓存，文档目录并行加载，平台组件搜索带防抖与代次防错序。 */
 import { onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 import { isOk } from '@workbench/shared'
-import type { DocCatalogView, DocsSection } from '../../../../shared/dto/devdocs'
+import {
+  DOCS_NEW_SECTIONS,
+  type DocCatalogView,
+  type DocsSection
+} from '../../../../shared/dto/devdocs'
 import type { ListingRowView } from '../../../../shared/dto/listing'
 import type { McpOverview } from '../../../../shared/dto/mcp'
 import type { ProjectCard } from '../../../../shared/dto/projects'
@@ -9,7 +13,7 @@ import { useSessionStore } from '../../stores/session.store'
 import { paletteApi } from './palette-api'
 import type { PalettePrefix } from './palette-types'
 
-const DOC_SECTIONS: readonly DocsSection[] = ['mcguide', 'mcdocs', 'mconline']
+const DOC_SECTIONS: readonly DocsSection[] = DOCS_NEW_SECTIONS
 const REMOTE_DEBOUNCE_MS = 300
 
 function useDevDocsCatalogs() {

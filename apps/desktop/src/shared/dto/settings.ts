@@ -8,7 +8,7 @@ export type Locale = (typeof LOCALES)[number]
 export const UI_TEXT_SELECTION_MODES = ['desktop', 'free'] as const
 export type UiTextSelectionMode = (typeof UI_TEXT_SELECTION_MODES)[number]
 
-/** 应用内更新设置；autoCheck 为启动后自动检查，prerelease 为是否接收测试版（默认关闭）。 */
+/** 应用内更新设置；autoCheck 为启动及周期自动检查，prerelease 为是否接收测试版（测试版安装时默认开启，正式版默认关闭）。 */
 export interface UpdateSettings {
   autoCheck: boolean
   prerelease: boolean
@@ -16,8 +16,10 @@ export interface UpdateSettings {
 
 /** 开发包自动更新与清理设置。 */
 export interface DevPackSettings {
-  /** 启动后是否自动检查开发包更新（默认 true）。 */
+  /** 启动后及运行期间是否定期自动检查开发包更新（默认 true）。 */
   autoCheck: boolean
+  /** 是否提醒测试版 (Beta) 开发包更新（默认 true）。 */
+  betaCheck: boolean
   /** 下载完成后是否自动清理旧版本（仅作用于工作台下载目录，默认 false）。 */
   autoCleanup: boolean
   /** 自动清理时至少保留的最新完整版本数量（1–20，默认 3）。 */

@@ -15,6 +15,7 @@ import { launchDetached } from './infra/launch-detached'
 import { currentLogFile, type Logger } from './infra/logger'
 import { createMcStudioLocator, type McStudioLocator } from './infra/mcstudio-locator'
 import type { AppPaths } from './infra/paths'
+import type { PeriodicTaskFactory } from './infra/periodic-task'
 import { runProcess, runStreaming } from './infra/process-runner'
 import type { SecretStore } from './infra/secret-store'
 import { openPath, trashPath } from './infra/shell-paths'
@@ -91,6 +92,7 @@ interface LocalPorts {
   readonly vcs: ReturnType<typeof createVcsModules>
   readonly identity: () => Promise<{ platformKey: string; name: string } | null>
   readonly publish: Publish
+  readonly createPeriodic: PeriodicTaskFactory
   readonly platform: ProjectsDeps['platform']
   readonly platformApi?: PluginsPlatformPort
   readonly chooseSave: ProjectsDeps['chooseSave']
@@ -177,6 +179,7 @@ function createDevPacks(
     },
     userDataDir: p.paths.userDataDir,
     runningDevpacks: p.runningDevpacks,
+    createPeriodic: p.createPeriodic,
     logger
   })
 }

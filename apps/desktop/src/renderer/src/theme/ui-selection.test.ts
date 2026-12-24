@@ -37,7 +37,7 @@ const sampleSettings: AppSettings = {
   storageRoot: null,
   projectStorage: {},
   updates: { autoCheck: true, prerelease: false },
-  devpacks: { autoCheck: true, autoCleanup: false, keepCount: 3 }
+  devpacks: { autoCheck: true, betaCheck: true, autoCleanup: false, keepCount: 3 }
 }
 
 describe('applyUiTextSelection 与 useSettingsStore 同步', () => {

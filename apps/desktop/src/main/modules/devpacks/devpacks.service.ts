@@ -7,6 +7,7 @@ import type {
   DevPacksOverview,
   DevPackVerifyResult
 } from '../../../shared/dto/devpacks'
+import type { PeriodicOutcome } from '../../infra/periodic-task'
 import { createChannelsManager } from './devpacks.channels'
 import {
   deleteWorkbenchVersion,
@@ -30,8 +31,12 @@ import { createVerifier } from './devpacks.verify'
 
 export type { DevPacksDeps, DevPacksService } from './devpacks.types'
 
-const AUTO_CHECK_DELAY_MS = 8_000
+export const AUTO_CHECK_DELAY_MS = 8_000
+/** 运行期间每隔 10 分钟在后台静默检查一次官方开发包渠道。 */
+export const AUTO_CHECK_INTERVAL_MS = 10 * 60 * 1000
 type Ctx = DevPacksCtx
+
+const isRateLimitText = (text: string): boolean => /\b(?:403|429)\b|rate limit/i.test(text)
 
 const unknownPath = () => fail('invalid', '路径不在最近一次扫描结果中', { code: 'unknown_path' })
 const downloadRunning = () => fail('invalid', '已有开发包正在下载中', { code: 'download_running' })
@@ -163,22 +168,36 @@ async function verifyVersion(ctx: Ctx, path: string): Promise<Result<DevPackVeri
   return res
 }
 
+async function applyAutoCheckRefresh(
+  ctx: Ctx,
+  res: Awaited<ReturnType<Ctx['channels']['refreshWithMeta']>>
+): Promise<PeriodicOutcome> {
+  if (!isOk(res)) return isRateLimitText(res.message) ? 'rate_limited' : 'error'
+  const { view, changed, rateLimited } = res.value
+  // 稳态 304 未变化且已完成过初始扫描时，不再唤醒 Worker 重扫磁盘或广播 devpacks:changed
+  if (changed || (!view.stale && ctx.appliedGen === 0)) await refreshAndPublish(ctx)
+  if (rateLimited) return 'rate_limited'
+  return view.stale ? 'error' : 'ok'
+}
+
+async function runAutoCheckTick(ctx: Ctx): Promise<PeriodicOutcome> {
+  // 下载或完整性校验进行中跳过后台渠道轮询，避免争抢网络与 Worker 资源
+  if (ctx.disposed || ctx.downloader.isRunning() || ctx.verifier.activePath() !== null) {
+    return 'skip'
+  }
+  try {
+    if (!(await ctx.deps.settings.get()).devpacks.autoCheck) return 'skip'
+    const res = await ctx.channels.refreshWithMeta()
+    return ctx.disposed ? 'skip' : await applyAutoCheckRefresh(ctx, res)
+  } catch (e) {
+    ctx.deps.logger.warn('devpacks', `自动检查更新失败：${String(e)}`)
+    return 'error'
+  }
+}
+
 function scheduleAutoCheck(ctx: Ctx): void {
-  if (ctx.disposed || ctx.autoCheckTimer) return
-  ctx.autoCheckTimer = setTimeout(() => {
-    ctx.autoCheckTimer = null
-    if (ctx.disposed) return
-    void (async () => {
-      if (
-        (await ctx.deps.settings.get()).devpacks.autoCheck &&
-        isOk(await ctx.channels.refresh()) &&
-        !ctx.disposed
-      ) {
-        await refreshAndPublish(ctx)
-      }
-    })().catch((e: unknown) => ctx.deps.logger.warn('devpacks', `自动检查更新失败：${String(e)}`))
-  }, AUTO_CHECK_DELAY_MS)
-  ctx.autoCheckTimer.unref?.()
+  if (ctx.disposed) return
+  ctx.autoCheckTask?.start()
 }
 
 async function computeSizes(ctx: Ctx): Promise<Record<string, number>> {
@@ -205,8 +224,8 @@ async function previewCleanup(ctx: Ctx): Promise<Result<DevPackCleanupPreview>> 
 
 function disposeContext(ctx: Ctx): void {
   ctx.disposed = true
-  if (ctx.autoCheckTimer) clearTimeout(ctx.autoCheckTimer)
-  ctx.autoCheckTimer = null
+  ctx.autoCheckTask?.dispose()
+  ctx.autoCheckTask = null
   ctx.downloader.cancel()
   ctx.verifier.cancel()
   ctx.sizer.cancel()
@@ -288,12 +307,17 @@ function createModuleContext(deps: DevPacksDeps): Ctx {
     inflightOverview: null,
     scanGen: 0,
     appliedGen: 0,
-    autoCheckTimer: null,
+    autoCheckTask: null,
     disposed: false
   }
   const downloader = buildDownloader(ctx)
   checkDownloading = (p) => downloader.isDownloading(p)
-  return Object.assign(ctx, { downloader })
+  const autoCheckTask = deps.createPeriodic({
+    initialDelayMs: AUTO_CHECK_DELAY_MS,
+    intervalMs: AUTO_CHECK_INTERVAL_MS,
+    run: () => runAutoCheckTick(ctx)
+  })
+  return Object.assign(ctx, { downloader, autoCheckTask })
 }
 
 export function createDevPacksService(deps: DevPacksDeps): DevPacksService {
@@ -302,8 +326,10 @@ export function createDevPacksService(deps: DevPacksDeps): DevPacksService {
   return {
     overview: () => overview(ctx),
     checkUpdates: async () => {
-      const res = await ctx.channels.refresh()
-      return isOk(res) ? refreshAndPublish(ctx) : res
+      const res = await ctx.channels.refreshWithMeta()
+      if (!isOk(res)) return res
+      if (!res.value.view.stale && !res.value.rateLimited) ctx.autoCheckTask?.noteActivity()
+      return refreshAndPublish(ctx)
     },
     download: (input) => ctx.downloader.start(input),
     cancelDownload: () => ctx.downloader.cancel(),

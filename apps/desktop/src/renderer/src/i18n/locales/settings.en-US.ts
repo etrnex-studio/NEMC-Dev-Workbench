@@ -123,7 +123,10 @@ export default {
     goToPage: 'Go to Dev packs',
     autoCheck: 'Check for updates automatically',
     autoCheckHint:
-      'Silently checks official dev pack channels after startup, prompts when a new version is found, and shows a badge in the sidebar and Dev packs page.',
+      'Silently checks official dev pack channels after startup and every 10 minutes while running, prompts when a new version is found, and shows a badge in the sidebar and Dev packs page.',
+    betaCheck: 'Notify on Beta updates',
+    betaCheckHint:
+      'Prompt and highlight in the sidebar and Dev packs page when a newer official Beta dev pack is released.',
     autoCleanup: 'Clean old versions after download',
     autoCleanupHint:
       'Only cleans old versions in the workbench download folder; the default and running versions are always kept.',
@@ -283,7 +286,8 @@ export default {
     current: 'Current version',
     latest: 'New version',
     autoCheck: 'Check automatically',
-    autoCheckHint: 'Checks once about 10 seconds after startup. When off, check manually here.',
+    autoCheckHint:
+      'Checks about 10 seconds after startup and silently every 10 minutes while running. When off, check manually here.',
     prerelease: 'Receive pre-releases',
     prereleaseHint:
       'Include Alpha, Beta, RC and other pre-release builds. When off, only stable releases are checked.',
