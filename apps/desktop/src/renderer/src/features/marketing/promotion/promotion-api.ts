@@ -7,6 +7,7 @@ import type {
   PromotionMode,
   PromotionPlatform
 } from '../../../../../shared/dto/marketing'
+import { NO_CATEGORY } from '../../../../../shared/editor-package'
 import { invoke } from '../../../ipc/invoke'
 
 /** 推广位相关的 IPC 调用；组件只通过这里访问主进程。 */
@@ -19,6 +20,8 @@ export const promotionApi = {
     invoke('promotion:upload-image', image),
   /** 富文本插图：经系统对话框选择后上传（与活动报名同一个上传通道），返回可预览的地址。 */
   uploadRichImage: () => invoke('review-activity:upload', { kind: 'image' }),
+  uploadRichImageData: (input: { bytes: Uint8Array; fileName: string }) =>
+    invoke('editor:upload-file-data', { kind: 'rich', ...NO_CATEGORY, ...input }),
   submit: (input: PromotionApplicationInput, confirmRepeat: boolean) =>
     invoke('promotion:submit', { input, confirmRepeat }),
   update: (id: string, input: PromotionApplicationInput) =>

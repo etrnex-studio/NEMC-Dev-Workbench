@@ -1,22 +1,30 @@
 <script setup lang="ts">
 /**
  * 富文本编辑器：Quill 编辑区加网页端同款工具栏，默认跟随界面主题配色，可按需切至白底预览。
- * 图片只能通过 uploadImage 上传后插入；字数与网页端一致 (Quill 长度减 1)，没有上限时只显示字数。
+ * 图片通过工具栏选择、拖入或粘贴自动上传后插入；字数与网页端一致 (Quill 长度减 1)，没有上限时只显示字数。
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, useMessage } from 'naive-ui'
 import { RICH_PAPER } from '../../../theme/tokens'
 import RichToolbar from './RichToolbar.vue'
-import { createRichQuill, type PasteNotice, type RichQuill, type RichToolset } from './rich-quill'
+import {
+  createRichQuill,
+  type PasteNotice,
+  type RichQuill,
+  type RichRange,
+  type RichToolset
+} from './rich-quill'
 
 const props = withDefaults(
   defineProps<{
     html: string
     limit?: number
     placeholder: string
-    /** 上传一张图片，成功时返回地址。 */
+    /** 通过对话框上传一张图片，成功时返回地址。 */
     uploadImage: () => Promise<string | undefined>
+    /** 拖入或粘贴图片文件时直接上传，成功时返回平台 CDN 地址。 */
+    uploadImageFile?: (file: File) => Promise<string | undefined>
     toolset?: RichToolset
     imageLimit?: number
     invalid?: boolean
@@ -26,6 +34,7 @@ const props = withDefaults(
   }>(),
   {
     limit: undefined,
+    uploadImageFile: undefined,
     toolset: 'full',
     imageLimit: undefined,
     invalid: false,
@@ -42,8 +51,10 @@ const length = ref(0)
 const images = ref(0)
 const formats = ref<Record<string, unknown>>({})
 const uploading = ref(false)
+const dragging = ref(false)
 const paperMode = ref(false)
 let emitted: string | null = null
+let loadSeq = 0
 
 const canImage = computed(() => props.imageLimit === undefined || images.value < props.imageLimit)
 const imageHint = computed(() => t('rich.imageLimit', { limit: props.imageLimit ?? 0 }))
@@ -81,7 +92,8 @@ onMounted(() => {
   const r = createRichQuill(host.value, {
     toolset: props.toolset,
     placeholder: props.placeholder,
-    onPasteDropped: (notice: PasteNotice) => message.warning(t(`rich.pasteDropped.${notice}`))
+    onPasteDropped: (notice: PasteNotice) => message.warning(t(`rich.pasteDropped.${notice}`)),
+    onImageFiles: (range, files) => void insertImageFiles(range, files)
   })
   r.load(props.html)
   r.quill.on('text-change', () => {
@@ -105,6 +117,7 @@ watch(
     const r = rich.value
     if (!r || html === emitted) return
     emitted = html
+    loadSeq += 1
     r.load(html)
     measure(r)
   }
@@ -138,12 +151,69 @@ async function insertImage(): Promise<void> {
     uploading.value = false
   }
 }
+
+async function uploadDroppedBatch(
+  batch: readonly File[],
+  startIndex: number,
+  upload: (file: File) => Promise<string | undefined>
+): Promise<void> {
+  const seq = loadSeq
+  let cursor = startIndex
+  for (const file of batch) {
+    if (!rich.value || seq !== loadSeq) break
+    const url = await upload(file)
+    const quill = rich.value?.quill
+    if (!quill || seq !== loadSeq) break
+    if (!url) continue
+    const at = Math.min(cursor, Math.max(quill.getLength() - 1, 0))
+    quill.insertEmbed(at, 'image', url, 'user')
+    cursor = at + 1
+    quill.setSelection(cursor, 0, 'silent')
+  }
+}
+
+async function insertImageFiles(range: RichRange, files: readonly File[]): Promise<void> {
+  dragging.value = false
+  if (!props.uploadImageFile) {
+    message.warning(t('rich.pasteDropped.image'))
+    return
+  }
+  if (uploading.value || files.length === 0) return
+  const remaining =
+    props.imageLimit === undefined ? files.length : Math.max(0, props.imageLimit - images.value)
+  if (remaining <= 0) {
+    message.warning(imageHint.value)
+    return
+  }
+  if (files.length > remaining) message.warning(imageHint.value)
+  uploading.value = true
+  try {
+    await uploadDroppedBatch(files.slice(0, remaining), range.index, props.uploadImageFile)
+  } finally {
+    uploading.value = false
+  }
+}
+
+function onDragOver(e: DragEvent): void {
+  if (props.uploadImageFile && e.dataTransfer?.types.includes('Files')) dragging.value = true
+}
+
+function onDragLeave(e: DragEvent): void {
+  if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) {
+    dragging.value = false
+  }
+}
 </script>
 
 <template>
   <div
     class="rich"
-    :class="{ 'is-invalid': invalid, 'is-compact': compact, 'is-paper': paperMode }"
+    :class="{
+      'is-invalid': invalid,
+      'is-compact': compact,
+      'is-paper': paperMode,
+      'is-dragging': dragging
+    }"
     :style="paper"
   >
     <RichToolbar
@@ -167,7 +237,13 @@ async function insertImage(): Promise<void> {
         </span>
       </div>
     </RichToolbar>
-    <div ref="host" class="rich__paper nw-rich-content" />
+    <div
+      ref="host"
+      class="rich__paper nw-rich-content"
+      @dragover="onDragOver"
+      @dragleave="onDragLeave"
+      @drop="dragging = false"
+    />
   </div>
 </template>
 
@@ -188,6 +264,10 @@ async function insertImage(): Promise<void> {
 
 .rich.is-invalid {
   border-color: var(--nw-error);
+}
+
+.rich.is-dragging {
+  border-color: var(--nw-primary);
 }
 
 .rich__meta {

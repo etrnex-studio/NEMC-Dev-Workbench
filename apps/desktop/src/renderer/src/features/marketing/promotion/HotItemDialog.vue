@@ -10,6 +10,7 @@ import type {
   PromotionOverview
 } from '../../../../../shared/dto/marketing'
 import RichEditor from '../../../components/domain/rich/RichEditor.vue'
+import { useRichImageDrop } from '../../../components/domain/rich/use-rich-image-drop'
 import { richEmpty } from '../../../components/domain/rich/rich-length'
 import { useRequest } from '../../../composables/use-request'
 import { formatDate } from '../../../lib/date-format'
@@ -30,6 +31,10 @@ const message = useMessage()
 const { run } = useRequest()
 const uploadRichImage = async () =>
   (await run(() => promotionApi.uploadRichImage()))?.previewUrl || undefined
+const uploadRichImageFile = useRichImageDrop(
+  async (input) =>
+    (await run(() => promotionApi.uploadRichImageData(input)))?.previewUrl || undefined
+)
 
 const form = reactive({
   kind: null as HotItemInput['kind'] | null,
@@ -224,6 +229,7 @@ watch(
           compact
           :placeholder="t('marketing.promotion.form.inputPlaceholder')"
           :upload-image="uploadRichImage"
+          :upload-image-file="uploadRichImageFile"
         />
         <RichEditor
           v-else
@@ -231,6 +237,7 @@ watch(
           compact
           :placeholder="t('marketing.promotion.hotItem.updatePlaceholder')"
           :upload-image="uploadRichImage"
+          :upload-image-file="uploadRichImageFile"
         />
       </NFormItem>
       <NFormItem :label="t('marketing.promotion.form.extra')">

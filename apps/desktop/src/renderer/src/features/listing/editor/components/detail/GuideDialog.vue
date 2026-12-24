@@ -48,6 +48,8 @@ const dirty = computed(
 )
 
 const uploadImage = async () => (await uploads.richImage())?.previewUrl || undefined
+const uploadImageFile = async (file: File) =>
+  (await uploads.richImageDrop(file))?.previewUrl || undefined
 
 async function close(): Promise<void> {
   if (props.target?.isNew && (title.value || !richEmpty(html.value))) {
@@ -95,6 +97,7 @@ function submit(): void {
         :limit="GUIDE_LIMIT"
         :image-limit="GUIDE_IMAGE_LIMIT"
         :upload-image="uploadImage"
+        :upload-image-file="uploadImageFile"
         :placeholder="t('editor.guide.contentPlaceholder')"
       />
     </div>

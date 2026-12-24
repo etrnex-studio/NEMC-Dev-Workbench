@@ -11,6 +11,7 @@ import type { ResourceImageSlot } from '../../../../../../shared/dto/resources'
 import AsyncReveal from '../../../../components/base/AsyncReveal.vue'
 import PageHeader from '../../../../components/base/PageHeader.vue'
 import RichEditor from '../../../../components/domain/rich/RichEditor.vue'
+import { useRichImageDrop } from '../../../../components/domain/rich/use-rich-image-drop'
 import RichView from '../../../../components/domain/rich/RichView.vue'
 import ImageField from '../../../../components/domain/ImageField.vue'
 import PlaceholderButton from '../../../../components/domain/PlaceholderButton.vue'
@@ -29,6 +30,10 @@ const router = useRouter()
 const { run } = useRequest()
 const uploadRichImage = async () =>
   (await run(() => resourcesApi.uploadRichImage()))?.previewUrl || undefined
+const uploadRichImageFile = useRichImageDrop(
+  async (input) =>
+    (await run(() => resourcesApi.uploadRichImageData(input)))?.previewUrl || undefined
+)
 const id = () => String(route.params['id'] ?? 'new')
 const f = usePersonaForm(id)
 const { form, locked, images, selectedParts, context, parts, loading, saving, slots, isNew } = f
@@ -182,6 +187,7 @@ void f.load()
               v-model:html="form.descriptionHtml"
               :placeholder="t('resources.persona.edit.infoPlaceholder')"
               :upload-image="uploadRichImage"
+              :upload-image-file="uploadRichImageFile"
             />
           </NCard>
         </div>

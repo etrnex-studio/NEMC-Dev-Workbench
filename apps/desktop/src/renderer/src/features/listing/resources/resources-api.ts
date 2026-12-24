@@ -26,6 +26,8 @@ export const resourcesApi = {
     invoke('resources:upload-video-data', { bytes, fileName }),
   /** 富文本插图：与编辑页共用上传通道，返回可预览的地址。 */
   uploadRichImage: () => invoke('editor:upload-file', { kind: 'rich', ...NO_CATEGORY }),
+  uploadRichImageData: (input: { bytes: Uint8Array; fileName: string }) =>
+    invoke('editor:upload-file-data', { kind: 'rich', ...NO_CATEGORY, ...input }),
   openExternal: (url: string) => invoke('app:open-external', { url })
 }
 

@@ -7,6 +7,7 @@ import type {
   VideoUploadResult
 } from '../../../../../../shared/dto/editor'
 import { NO_CATEGORY } from '../../../../../../shared/editor-package'
+import { richDropFileName } from '../../../../components/domain/rich/use-rich-image-drop'
 import { useRequest } from '../../../../composables/use-request'
 import { editorApi } from '../editor-api'
 import type { MediaState } from '../model/form'
@@ -77,37 +78,57 @@ export function useUploads() {
     Object.assign(target, toMedia(result.upload))
   }
 
-  const read = async (file: File, limitMb: number): Promise<Uint8Array | null> => {
-    if (file.size <= limitMb * 1024 * 1024) return new Uint8Array(await file.arrayBuffer())
-    message.error(t('imageField.dropTooLarge', { size: limitMb }))
-    return null
-  }
+  const read = createDropReader(t, message)
   const drops = dropUploads({ track, run, read, applyVideo })
   return { busy, cropped, proof, richImage, pack, achievement, video, ...drops }
+}
+
+function createDropReader(
+  t: ReturnType<typeof useI18n>['t'],
+  message: ReturnType<typeof useMessage>
+) {
+  return async (file: File, limitMb: number, exactLimit = false): Promise<Uint8Array | null> => {
+    if (file.size > limitMb * 1024 * 1024) {
+      message.error(
+        t(exactLimit ? 'imageField.tooLarge' : 'imageField.dropTooLarge', { size: limitMb })
+      )
+      return null
+    }
+    try {
+      return new Uint8Array(await file.arrayBuffer())
+    } catch {
+      message.error(t('imageField.readFailed'))
+      return null
+    }
+  }
 }
 
 interface DropDeps {
   track: <T>(key: string, call: () => Promise<T>) => Promise<T>
   run: ReturnType<typeof useRequest>['run']
-  /** 读出拖入的文件；超过上限时提示并返回 null。 */
-  read: (file: File, limitMb: number) => Promise<Uint8Array | null>
+  /** 读出拖入的文件；超过上限或读取失败时提示并返回 null。 */
+  read: (file: File, limitMb: number, exactLimit?: boolean) => Promise<Uint8Array | null>
   applyVideo: (target: MediaState, result: VideoUploadResult) => void
 }
 
 /** 拖入框内的文件：读出字节后交给主进程，校验与对话框选择相同。 */
 function dropUploads({ track, run, read, applyVideo }: DropDeps) {
   const fileData =
-    (kind: 'proof' | 'package', file: File, category: PackageCategory = NO_CATEGORY) =>
+    (kind: 'proof' | 'rich' | 'package', file: File, category: PackageCategory = NO_CATEGORY) =>
     async () => {
-      const bytes = await read(file, kind === 'package' ? DROP_LIMITS.package : DROP_LIMITS.image)
+      const isImage = kind !== 'package'
+      const bytes = await read(file, isImage ? DROP_LIMITS.image : DROP_LIMITS.package, isImage)
       if (!bytes) return undefined
-      return run(() => editorApi.uploadFileData({ kind, ...category, bytes, fileName: file.name }))
+      const fileName = kind === 'rich' ? richDropFileName(file) : file.name
+      return run(() => editorApi.uploadFileData({ kind, ...category, bytes, fileName }))
     }
 
   async function proofDrop(target: MediaState, file: File): Promise<void> {
     const upload = await track('proof', fileData('proof', file))
     if (upload) Object.assign(target, toMedia(upload))
   }
+
+  const richImageDrop = (file: File) => track('rich', fileData('rich', file))
 
   const packDrop = (file: File, category: PackageCategory) =>
     track('pack', fileData('package', file, category))
@@ -122,5 +143,5 @@ function dropUploads({ track, run, read, applyVideo }: DropDeps) {
     if (result) applyVideo(target, result)
   }
 
-  return { proofDrop, packDrop, videoDrop }
+  return { proofDrop, richImageDrop, packDrop, videoDrop }
 }
