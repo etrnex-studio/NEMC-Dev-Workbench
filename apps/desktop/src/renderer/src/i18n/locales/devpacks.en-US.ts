@@ -204,14 +204,8 @@ export default {
     noExe: 'Executable missing'
   },
   notices: {
-    official: {
-      title: 'New stable version available',
-      desc: 'This recommended stable version is not installed yet. Download it directly to the workbench download folder.'
-    },
-    beta: {
-      title: 'New beta version available',
-      desc: 'A newer official Beta dev pack is available for early API testing alongside your stable builds.'
-    }
+    official: { title: 'New stable version available' },
+    beta: { title: 'New beta version available' }
   },
   verify: {
     running: 'Verifying {version}',

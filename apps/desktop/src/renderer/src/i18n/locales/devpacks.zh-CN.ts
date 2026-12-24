@@ -197,14 +197,8 @@ export default {
     noExe: '缺少可执行文件'
   },
   notices: {
-    official: {
-      title: '发现新正式版',
-      desc: '本机还没有这个官方推荐正式版，可直接下载到工作台下载目录。'
-    },
-    beta: {
-      title: '发现新测试版',
-      desc: '官方测试版 (Beta) 已更新，可提前适配新版接口与特性，与正式版互不覆盖。'
-    }
+    official: { title: '发现新正式版' },
+    beta: { title: '发现新测试版' }
   },
   verify: {
     running: '正在校验 {version}',
