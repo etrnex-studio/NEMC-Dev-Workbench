@@ -1,6 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, nextTick, ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 import { isOk, type Result } from '@workbench/shared'
+import {
+  isDevPackDownloadActive,
+  resolveDevPackPendingUpdates,
+  type DevPackPendingUpdate
+} from '../../../shared/devpacks-updates'
 import type {
   DevPackCleanupPreview,
   DevPackCleanupResult,
@@ -16,22 +21,15 @@ import { readStorageText, writeStorageText } from '../lib/web-storage'
 import { useSettingsStore } from './settings.store'
 
 const SKIPPED_KEY = 'nw.devpack-update-skipped'
-
-const ACTIVE_STAGES: ReadonlySet<DevPackDownloadStage> = new Set([
-  'manifest',
-  'preflight',
-  'copying',
-  'downloading',
-  'verifying'
-])
+const SKIPPED_BETA_KEY = 'nw.devpack-beta-update-skipped'
 
 export const isDownloadStageActive = (stage: DevPackDownloadStage): boolean =>
-  ACTIVE_STAGES.has(stage)
+  isDevPackDownloadActive(stage)
 
 function settingsKeyOf(settings: AppSettings | null): string | null {
   if (!settings) return null
   const { devpackDownloadDir, devpacks } = settings
-  return `${devpackDownloadDir ?? ''}|${devpacks.autoCheck}|${devpacks.autoCleanup}|${devpacks.keepCount}`
+  return `${devpackDownloadDir ?? ''}|${devpacks.autoCheck}|${devpacks.betaCheck}|${devpacks.autoCleanup}|${devpacks.keepCount}`
 }
 
 function seedSizeMap(
@@ -54,7 +52,10 @@ interface StoreRefs {
   cleanupPreview: ShallowRef<DevPackCleanupPreview | null>
   isDownloading: Ref<boolean>
   skippedVersion: Ref<string | null>
+  skippedBetaVersion: Ref<string | null>
   updatePromptOpen: Ref<boolean>
+  promptTrack: Ref<DevPackTrack>
+  promptTarget: ShallowRef<DevPackPendingUpdate | null>
   manualCheck: Ref<boolean>
 }
 
@@ -124,23 +125,55 @@ function createStoreCore(refs: StoreRefs, getSettings: () => AppSettings | null)
   return { ensureSubscribed, applyOverview, refresh, refreshCleanupPreview }
 }
 
-function createPromptActions(refs: StoreRefs) {
+function createPromptActions(refs: StoreRefs, getPending: () => readonly DevPackPendingUpdate[]) {
+  const resolveTarget = (track?: DevPackTrack): DevPackPendingUpdate | null => {
+    const list = getPending()
+    return (track ? list.find((u) => u.track === track) : null) ?? list[0] ?? null
+  }
   return {
-    openUpdatePrompt(): void {
+    openUpdatePrompt(target?: DevPackTrack | DevPackPendingUpdate): void {
+      const picked = target && typeof target === 'object' ? target : resolveTarget(target)
+      if (picked) {
+        refs.promptTrack.value = picked.track
+        refs.promptTarget.value = picked
+      } else if (typeof target === 'string') {
+        refs.promptTrack.value = target
+      }
       refs.updatePromptOpen.value = true
     },
     closeUpdatePrompt(): void {
       refs.updatePromptOpen.value = false
+      refs.promptTarget.value = null
     },
-    skipUpdateVersion(version: string): void {
-      refs.skippedVersion.value = version
-      writeStorageText(SKIPPED_KEY, version)
+    setPromptTrack(track: DevPackTrack): void {
+      refs.promptTrack.value = track
+      const matched = getPending().find((u) => u.track === track)
+      if (matched) refs.promptTarget.value = matched
+    },
+    isVersionSkipped(track: DevPackTrack, version: string): boolean {
+      return track === 'beta'
+        ? refs.skippedBetaVersion.value === version
+        : refs.skippedVersion.value === version
+    },
+    skipUpdateVersion(version: string, track: DevPackTrack = 'stable'): void {
+      if (track === 'beta') {
+        refs.skippedBetaVersion.value = version
+        writeStorageText(SKIPPED_BETA_KEY, version)
+      } else {
+        refs.skippedVersion.value = version
+        writeStorageText(SKIPPED_KEY, version)
+      }
       refs.updatePromptOpen.value = false
+      refs.promptTarget.value = null
     }
   }
 }
 
-function createStoreActions(refs: StoreRefs, core: ReturnType<typeof createStoreCore>) {
+function createStoreActions(
+  refs: StoreRefs,
+  core: ReturnType<typeof createStoreCore>,
+  getPending: () => readonly DevPackPendingUpdate[]
+) {
   const apply = async (call: Promise<Result<DevPacksOverview>>) => {
     core.ensureSubscribed()
     const result = await call
@@ -155,13 +188,16 @@ function createStoreActions(refs: StoreRefs, core: ReturnType<typeof createStore
     async checkUpdates(): Promise<Result<DevPacksOverview>> {
       core.ensureSubscribed()
       refs.checkingUpdates.value = true
-      refs.manualCheck.value = true
       try {
-        return await apply(invoke('devpacks:check-updates', null))
+        const res = await apply(invoke('devpacks:check-updates', null))
+        if (isOk(res)) {
+          refs.manualCheck.value = true
+          await nextTick()
+          refs.manualCheck.value = false
+        }
+        return res
       } finally {
         refs.checkingUpdates.value = false
-        await nextTick()
-        refs.manualCheck.value = false
       }
     },
     async startDownload(
@@ -181,7 +217,7 @@ function createStoreActions(refs: StoreRefs, core: ReturnType<typeof createStore
     resetDownloadDir: () => apply(invoke('devpacks:reset-download-dir', null)),
     openDownloadDir: () => invoke('devpacks:open-download-dir', null),
     launchVersion: (path: string) => invoke('devpacks:launch', { path }),
-    ...createPromptActions(refs),
+    ...createPromptActions(refs, getPending),
     async runCleanup(): Promise<Result<DevPackCleanupResult>> {
       core.ensureSubscribed()
       const result = await invoke('devpacks:cleanup', null)
@@ -201,13 +237,27 @@ export const useDevPacksStore = defineStore('devpacks', () => {
   const checkingUpdates = ref(false)
   const cleanupPreview = shallowRef<DevPackCleanupPreview | null>(null)
   const skippedVersion = ref<string | null>(readStorageText(SKIPPED_KEY))
+  const skippedBetaVersion = ref<string | null>(readStorageText(SKIPPED_BETA_KEY))
   const updatePromptOpen = ref(false)
+  const promptTrack = ref<DevPackTrack>('stable')
+  const promptTarget = shallowRef<DevPackPendingUpdate | null>(null)
   const manualCheck = ref(false)
 
   const hint = computed(() => overview.value?.hint ?? null)
   const isDownloading = computed(
     () => activeDownload.value !== null && isDownloadStageActive(activeDownload.value.stage)
   )
+  const pendingUpdates = computed<readonly DevPackPendingUpdate[]>(() => {
+    const ov = overview.value
+    if (!ov || !ov.supported) return []
+    return resolveDevPackPendingUpdates({
+      versions: ov.versions,
+      officialLatest: ov.officialLatest,
+      channels: ov.channels,
+      activeDownload: activeDownload.value ?? ov.activeDownload,
+      betaCheck: settingsStore.settings?.devpacks.betaCheck ?? true
+    })
+  })
 
   const refs: StoreRefs = {
     overview,
@@ -217,15 +267,19 @@ export const useDevPacksStore = defineStore('devpacks', () => {
     cleanupPreview,
     isDownloading,
     skippedVersion,
+    skippedBetaVersion,
     updatePromptOpen,
+    promptTrack,
+    promptTarget,
     manualCheck
   }
   const core = createStoreCore(refs, () => settingsStore.settings)
-  const actions = createStoreActions(refs, core)
+  const actions = createStoreActions(refs, core, () => pendingUpdates.value)
 
   return {
     ...refs,
     hint,
+    pendingUpdates,
     ensureSubscribed: core.ensureSubscribed,
     refresh: core.refresh,
     refreshCleanupPreview: core.refreshCleanupPreview,

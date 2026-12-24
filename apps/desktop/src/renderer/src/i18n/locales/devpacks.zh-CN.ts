@@ -2,7 +2,7 @@
 export default {
   intro:
     '开发包是测试用的开发版游戏客户端；支持从官方渠道直接下载与修复，也可只读兼容 MC Studio 已有版本。',
-  hint: { none: '未安装', update: 'Update!', attention: '需处理' },
+  hint: { none: '未安装', update: 'Update!', beta: 'Beta!', attention: '需处理' },
   tabs: {
     local: '本机版本 ({n})',
     channels: '官方版本渠道',
@@ -138,9 +138,15 @@ export default {
   },
   updateDialog: {
     title: '发现新版本开发包',
+    betaTitle: '发现新版测试版开发包 (Beta)',
+    betaHeadline: '官方已推出新测试版 {version}，可提前适配新版本接口与引擎特性',
     installTitle: '安装官方开发包',
     estimatedSize: '预计解包 {size}',
     upgradeDesc: '官方已发布新的推荐正式版，下载完成后将自动设为默认版本。',
+    keepHigherDefaultDesc:
+      '官方已发布新的推荐正式版；下载后将保留本机更高版本为默认，可在开发包页或开发测试中随时切换。',
+    betaDesc:
+      '这是官方推荐的测试版 (Beta) 开发包，可与正式版并存，下载完成后可在开发包页或开发测试中切换使用。',
     installDesc: '尚未检测到本机开发包，可直接下载官方推荐正式版到工作台目录。',
     readyDesc: '可下载该官方推荐正式版到工作台目录。',
     reuseHint: '下载时会自动复用本机已有开发包中的相同文件，只下载差异部分。',
@@ -192,8 +198,12 @@ export default {
   },
   notices: {
     official: {
-      title: '有新版本 {version}',
+      title: '发现新正式版',
       desc: '本机还没有这个官方推荐正式版，可直接下载到工作台下载目录。'
+    },
+    beta: {
+      title: '发现新测试版',
+      desc: '官方测试版 (Beta) 已更新，可提前适配新版接口与特性，与正式版互不覆盖。'
     }
   },
   verify: {

@@ -7,8 +7,9 @@ import type { SideNavFlyoutItem } from './SideNavFlyout.vue'
 
 export type FlyoutContent = Omit<SideNavFlyoutItem, 'x' | 'y'>
 
-const HINT_TONES: Readonly<Record<string, 'primary' | 'warning'>> = {
+const HINT_TONES: Readonly<Record<string, 'primary' | 'info' | 'warning'>> = {
   update: 'primary',
+  beta: 'info',
   attention: 'warning'
 }
 
@@ -24,7 +25,7 @@ export function useSideNavFlyout(collapsed: Ref<boolean>) {
     analytics: badgeStore.badges.wishlistAnalysis
   }))
 
-  const hintTone = (name: string): 'default' | 'primary' | 'warning' =>
+  const hintTone = (name: string): 'default' | 'primary' | 'info' | 'warning' =>
     HINT_TONES[hints.value[name] ?? ''] ?? 'default'
 
   function showFlyout(event: MouseEvent | FocusEvent, content: FlyoutContent): void {

@@ -44,7 +44,12 @@ export async function buildDevPacksOverview(input: OverviewInput): Promise<{
   ])
   const officialLatest = channels?.tracks.stable.recommendedVersion ?? null
   const running = deps.runningDevpacks()
-  const { defaultVersion, hint } = chooseDefault({ versions, officialLatest })
+  const { defaultVersion, hint } = chooseDefault({
+    versions,
+    officialLatest,
+    channels,
+    betaCheck: settings.devpacks.betaCheck
+  })
   const scanned: DevPackVersion[] = versions.map((v) => ({
     ...v,
     isDefault: defaultVersion !== null && same(v.path, defaultVersion.path),

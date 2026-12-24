@@ -23,6 +23,7 @@ const devpackSettings = computed(
   () =>
     settingsStore.settings?.devpacks ?? {
       autoCheck: true,
+      betaCheck: true,
       autoCleanup: false,
       keepCount: 3
     }
@@ -35,6 +36,10 @@ const dirDisabled = computed(() => busy.value || devpacksStore.isDownloading || 
 
 function updateAutoCheck(value: boolean): void {
   void settingsStore.update({ devpacks: { autoCheck: value } })
+}
+
+function updateBetaCheck(value: boolean): void {
+  void settingsStore.update({ devpacks: { betaCheck: value } })
 }
 
 function updateAutoCleanup(value: boolean): void {
@@ -102,6 +107,16 @@ onMounted(() => {
             @update:value="updateAutoCheck"
           />
           <HelpTip :text="t('settings.devpacks.autoCheckHint')" />
+        </InfoRow>
+
+        <InfoRow :label="t('settings.devpacks.betaCheck')">
+          <NSwitch
+            size="small"
+            :value="devpackSettings.betaCheck"
+            :disabled="!supported"
+            @update:value="updateBetaCheck"
+          />
+          <HelpTip :text="t('settings.devpacks.betaCheckHint')" />
         </InfoRow>
 
         <InfoRow :label="t('settings.devpacks.autoCleanup')">

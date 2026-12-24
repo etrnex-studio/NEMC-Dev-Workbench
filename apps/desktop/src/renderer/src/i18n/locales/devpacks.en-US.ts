@@ -2,7 +2,7 @@
 export default {
   intro:
     'Dev packs are development game clients for testing; download and repair them directly from official channels, with read-only compatibility for existing MC Studio versions.',
-  hint: { none: 'Not installed', update: 'Update!', attention: 'Check' },
+  hint: { none: 'Not installed', update: 'Update!', beta: 'Beta!', attention: 'Check' },
   tabs: {
     local: 'Installed ({n})',
     channels: 'Official channels',
@@ -140,10 +140,17 @@ export default {
   },
   updateDialog: {
     title: 'New dev pack available',
+    betaTitle: 'New Beta dev pack available',
+    betaHeadline:
+      'Official Beta {version} is out for early testing of upcoming APIs and engine changes',
     installTitle: 'Install official dev pack',
     estimatedSize: '~{size} unpacked',
     upgradeDesc:
       'A newer recommended stable dev pack is available. Once downloaded, it becomes the default automatically.',
+    keepHigherDefaultDesc:
+      'A newer recommended stable dev pack is available. Your higher local version remains the default; switch anytime in Dev packs or Dev test.',
+    betaDesc:
+      'This is the recommended Beta dev pack. It coexists alongside stable builds and can be selected in Dev packs or Dev test.',
     installDesc:
       'No local dev packs found yet. Download the recommended stable version directly into the workbench folder.',
     readyDesc: 'Download this recommended stable version to the workbench folder.',
@@ -198,8 +205,12 @@ export default {
   },
   notices: {
     official: {
-      title: 'New version {version} available',
+      title: 'New stable version available',
       desc: 'This recommended stable version is not installed yet. Download it directly to the workbench download folder.'
+    },
+    beta: {
+      title: 'New beta version available',
+      desc: 'A newer official Beta dev pack is available for early API testing alongside your stable builds.'
     }
   },
   verify: {

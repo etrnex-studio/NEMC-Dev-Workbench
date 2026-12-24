@@ -110,8 +110,8 @@ export interface DevPackCleanupResult {
   readonly skipped: readonly { readonly version: string; readonly reason: string }[]
 }
 
-/** 侧栏提示：none 未安装；attention 没有可用的完整版本；update 官方推荐正式版本尚未在本机完整安装。 */
-export type DevPackHint = 'none' | 'update' | 'attention'
+/** 侧栏提示：none 未安装；attention 没有可用的完整版本；update 正式版可更新；beta 测试版可更新。 */
+export type DevPackHint = 'none' | 'update' | 'beta' | 'attention'
 
 export interface DevPacksOverview {
   /** 开发包是 Windows 程序；其他系统为 false，其余字段为空。 */

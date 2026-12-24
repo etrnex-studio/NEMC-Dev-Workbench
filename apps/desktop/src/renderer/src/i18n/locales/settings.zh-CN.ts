@@ -106,8 +106,11 @@ export default {
     title: '开发包',
     help: '仅作用于工作台下载的开发包；MC Studio 目录始终保持只读。',
     goToPage: '前往开发包页',
-    autoCheck: '启动后自动检查更新',
-    autoCheckHint: '启动后静默检查官方开发包渠道，发现新版本会弹窗提示并在侧栏和开发包页标记。',
+    autoCheck: '自动检查更新',
+    autoCheckHint:
+      '启动后与运行期间每 10 分钟静默检查官方开发包渠道，发现新版本会弹窗提示并在侧栏和开发包页标记。',
+    betaCheck: '提醒测试版 (Beta) 更新',
+    betaCheckHint: '发现更新的官方测试版开发包时弹窗并在侧栏与开发包页大字提醒。',
     autoCleanup: '下载后自动清理旧版本',
     autoCleanupHint: '仅清理工作台下载目录中的旧版本；默认版本与运行中的版本始终保留。',
     keepCount: '保留版本数量',
@@ -251,7 +254,7 @@ export default {
     current: '当前版本',
     latest: '新版本',
     autoCheck: '自动检查',
-    autoCheckHint: '启动约 10 秒后检查一次。关闭后只在这里手动检查。',
+    autoCheckHint: '启动约 10 秒后检查一次，之后每 10 分钟在后台静默检查。关闭后只在这里手动检查。',
     prerelease: '接收测试版',
     prereleaseHint: '开启后可收到 Alpha、Beta、RC 等预发布版本；关闭时只检查正式稳定版。',
     channels: {
