@@ -11,23 +11,26 @@ import {
 } from '../../../shared/dto/updater'
 import type { AppUpdaterPort, FoundUpdate } from '../../infra/app-updater'
 import type { Logger } from '../../infra/logger'
+import type { PeriodicOutcome, PeriodicTask, PeriodicTaskFactory } from '../../infra/periodic-task'
 import { formatReleaseNotes } from './updater.notes'
 
 /** 启动后等一会儿再检查，不和启动时的其他请求抢网络。 */
 export const STARTUP_CHECK_DELAY_MS = 10_000
+/** 运行期间每隔 10 分钟在后台静默检查一次应用更新。 */
+export const PERIODIC_CHECK_INTERVAL_MS = 10 * 60 * 1000
 
 export interface UpdaterDeps {
   /** 可用时为 electron-updater 的适配；不可用（开发模式或不是 Windows）时为原因。 */
   readonly backend:
     { readonly port: AppUpdaterPort } | { readonly unsupported: UpdateUnsupportedReason }
-  /** 设置中是否在启动后自动检查。 */
+  /** 设置中是否自动检查更新。 */
   readonly autoCheck: () => Promise<boolean>
   /** 设置中是否接收测试版（预发布版本）。 */
   readonly allowPrerelease: () => Promise<boolean>
   /** 状态变化后调用：组合根推送给各窗口。 */
   readonly changed: (status: UpdateStatus) => void
-  /** 延后执行；组合根为 setTimeout。 */
-  readonly schedule: (task: () => void, ms: number) => void
+  /** 周期调度工厂：由组合根注入（附带离线/休眠保护与失败退避）。 */
+  readonly createPeriodic: PeriodicTaskFactory
   readonly logger: Logger
 }
 
@@ -37,8 +40,15 @@ export interface UpdaterService {
   check(): Promise<UpdateStatus>
   download(): Promise<Result<UpdateStatus>>
   install(): Result<null>
-  /** 启动后按设置安排一次自动检查。 */
+  /** 启动周期自动检查（首次延时 10 秒，随后每 10 分钟静默检查）。 */
   start(): void
+  /** 退出前停止后台定时检查。 */
+  dispose(): void
+}
+
+interface CheckRunResult {
+  readonly status: UpdateStatus
+  readonly outcome: PeriodicOutcome
 }
 
 /** 可用时的运行状态，由工厂创建并持有。 */
@@ -46,8 +56,11 @@ interface Session {
   readonly port: AppUpdaterPort
   readonly deps: UpdaterDeps
   current: UpdateStatus
-  checking: Promise<UpdateStatus> | null
+  checking: Promise<CheckRunResult> | null
+  interactiveCheck: boolean
   downloading: Promise<UpdateStatus> | null
+  periodic: PeriodicTask | null
+  disposed: boolean
 }
 
 const NOT_AVAILABLE = (): Failure =>
@@ -58,7 +71,22 @@ const NOT_DOWNLOADED = (): Failure =>
 const summary = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).split('\n')[0] ?? ''
 
+const isRateLimited = (text: string): boolean => /\b(?:403|429)\b|rate limit/i.test(text)
+
 const clampPercent = (percent: number): number => Math.max(0, Math.min(100, Math.floor(percent)))
+
+function sameUpdateStatus(a: UpdateStatus, b: UpdateStatus): boolean {
+  if (a.state !== b.state) return false
+  if (a.state === 'available' && b.state === 'available') {
+    return (
+      a.version === b.version &&
+      a.releaseName === b.releaseName &&
+      a.releaseDate === b.releaseDate &&
+      a.notes === b.notes
+    )
+  }
+  return a.state === 'not-available' && b.state === 'not-available'
+}
 
 /** 发布说明整理为 Markdown，并带上标题与发布日期；空字段省略。 */
 function metaOf(found: FoundUpdate): UpdateReleaseMeta {
@@ -79,18 +107,42 @@ function publish(session: Session, next: UpdateStatus): UpdateStatus {
   return next
 }
 
-async function runCheck(session: Session): Promise<UpdateStatus> {
-  publish(session, { state: 'checking' })
+const isBusyDownload = (session: Session): boolean =>
+  session.downloading !== null ||
+  session.current.state === 'downloading' ||
+  session.current.state === 'downloaded'
+
+const resolveFoundStatus = (found: FoundUpdate | null, allowPrerelease: boolean): UpdateStatus =>
+  !found || (!allowPrerelease && releaseChannelOf(found.version) !== 'stable')
+    ? { state: 'not-available' }
+    : { state: 'available', ...metaOf(found) }
+
+function handleCheckFailure(session: Session, error: unknown): CheckRunResult {
+  const msg = summary(error)
+  session.deps.logger.warn('updater', `检查更新失败：${msg}`)
+  const canPublish = session.interactiveCheck && !session.disposed && !isBusyDownload(session)
+  const status = canPublish
+    ? publish(session, { state: 'error', code: 'update_check_failed' })
+    : session.current
+  return { status, outcome: isRateLimited(msg) ? 'rate_limited' : 'error' }
+}
+
+async function runCheck(session: Session, silent: boolean): Promise<CheckRunResult> {
+  session.interactiveCheck = !silent
+  if (!silent) publish(session, { state: 'checking' })
   try {
     const allowPrerelease = await session.deps.allowPrerelease()
     const found = await session.port.check({ allowPrerelease })
-    if (!found || (!allowPrerelease && releaseChannelOf(found.version) !== 'stable')) {
-      return publish(session, { state: 'not-available' })
+    if (session.disposed || isBusyDownload(session)) {
+      return { status: session.current, outcome: 'skip' }
     }
-    return publish(session, { state: 'available', ...metaOf(found) })
+    const next = resolveFoundStatus(found, allowPrerelease)
+    const shouldPublish = session.interactiveCheck || !sameUpdateStatus(session.current, next)
+    return { status: shouldPublish ? publish(session, next) : next, outcome: 'ok' }
   } catch (error) {
-    session.deps.logger.warn('updater', `检查更新失败：${summary(error)}`)
-    return publish(session, { state: 'error', code: 'update_check_failed' })
+    return handleCheckFailure(session, error)
+  } finally {
+    session.interactiveCheck = false
   }
 }
 
@@ -113,11 +165,17 @@ async function runDownload(session: Session, meta: UpdateReleaseMeta): Promise<U
   }
 }
 
-function check(session: Session): Promise<UpdateStatus> {
-  const { state } = session.current
-  if (state === 'downloading' || state === 'downloaded') return Promise.resolve(session.current)
-  session.checking ??= runCheck(session).finally(() => (session.checking = null))
-  return session.checking
+async function check(session: Session): Promise<UpdateStatus> {
+  if (isBusyDownload(session)) return session.current
+  if (session.checking) {
+    session.interactiveCheck = true
+    if (session.current.state !== 'checking') publish(session, { state: 'checking' })
+  } else {
+    session.checking = runCheck(session, false).finally(() => (session.checking = null))
+  }
+  const res = await session.checking
+  if (res.outcome === 'ok') session.periodic?.noteActivity()
+  return res.status
 }
 
 async function download(session: Session): Promise<Result<UpdateStatus>> {
@@ -137,11 +195,16 @@ function install(session: Session): Result<null> {
   return ok(null)
 }
 
-async function autoCheck(session: Session): Promise<void> {
+async function autoCheckTick(session: Session): Promise<PeriodicOutcome> {
+  if (session.disposed || session.checking || isBusyDownload(session)) return 'skip'
   try {
-    if (await session.deps.autoCheck()) await check(session)
+    if (!(await session.deps.autoCheck())) return 'skip'
+    if (session.disposed || session.checking || isBusyDownload(session)) return 'skip'
+    session.checking = runCheck(session, true).finally(() => (session.checking = null))
+    return (await session.checking).outcome
   } catch (error) {
     session.deps.logger.warn('updater', `自动检查更新失败：${summary(error)}`)
+    return 'error'
   }
 }
 
@@ -153,7 +216,8 @@ function unsupportedService(reason: UpdateUnsupportedReason): UpdaterService {
     check: async () => status,
     download: async () => NOT_AVAILABLE(),
     install: NOT_DOWNLOADED,
-    start: () => undefined
+    start: () => undefined,
+    dispose: () => undefined
   }
 }
 
@@ -165,13 +229,25 @@ export function createUpdaterService(deps: UpdaterDeps): UpdaterService {
     deps,
     current: { state: 'idle' },
     checking: null,
-    downloading: null
+    interactiveCheck: false,
+    downloading: null,
+    periodic: null,
+    disposed: false
   }
+  session.periodic = deps.createPeriodic({
+    initialDelayMs: STARTUP_CHECK_DELAY_MS,
+    intervalMs: PERIODIC_CHECK_INTERVAL_MS,
+    run: () => autoCheckTick(session)
+  })
   return {
     status: () => session.current,
     check: () => check(session),
     download: () => download(session),
     install: () => install(session),
-    start: () => deps.schedule(() => void autoCheck(session), STARTUP_CHECK_DELAY_MS)
+    start: () => session.periodic?.start(),
+    dispose: () => {
+      session.disposed = true
+      session.periodic?.dispose()
+    }
   }
 }

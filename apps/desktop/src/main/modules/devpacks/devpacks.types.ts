@@ -16,6 +16,7 @@ import type { DevPacksWorkerHost } from '../../infra/devpacks-worker-host'
 import type { JsonStore } from '../../infra/json-store'
 import type { Logger } from '../../infra/logger'
 import type { McStudioLocation, McStudioLocator } from '../../infra/mcstudio-locator'
+import type { PeriodicTask, PeriodicTaskFactory } from '../../infra/periodic-task'
 import type { DetachedLauncher } from '../../infra/process-runner'
 import type {
   CachedChannelVersion,
@@ -94,6 +95,7 @@ export interface DevPacksDeps {
   readonly storageRootDir: () => Promise<string | null>
   readonly userDataDir: string
   readonly runningDevpacks: () => readonly RunningDevPackRef[]
+  readonly createPeriodic: PeriodicTaskFactory
   readonly logger: Logger
 }
 
@@ -110,7 +112,7 @@ export interface DevPacksCtx {
   inflightOverview: Promise<DevPacksOverview> | null
   scanGen: number
   appliedGen: number
-  autoCheckTimer: ReturnType<typeof setTimeout> | null
+  autoCheckTask: PeriodicTask | null
   disposed: boolean
 }
 

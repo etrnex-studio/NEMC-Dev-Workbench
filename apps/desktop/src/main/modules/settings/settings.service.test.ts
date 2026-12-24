@@ -28,7 +28,7 @@ const base: AppSettings = {
   storageRoot: null,
   projectStorage: {},
   updates: { autoCheck: true, prerelease: false },
-  devpacks: { autoCheck: true, autoCleanup: false, keepCount: 3 }
+  devpacks: { autoCheck: true, betaCheck: true, autoCleanup: false, keepCount: 3 }
 }
 
 describe('defaultSettings', () => {
@@ -39,9 +39,11 @@ describe('defaultSettings', () => {
     expect(defaultSettings('ja').locale).toBe('en-US')
   })
 
-  it('默认使用深色主题与仅正文与数据的文本选择模式', () => {
+  it('默认使用深色主题与仅正文与数据的文本选择模式；测试版包默认开启接收测试版更新', () => {
     expect(defaultSettings('zh-CN').theme).toBe('dark')
     expect(defaultSettings('zh-CN').uiTextSelection).toBe('desktop')
+    expect(defaultSettings('zh-CN', '1.0.0').updates.prerelease).toBe(false)
+    expect(defaultSettings('zh-CN', '0.3.3-beta').updates.prerelease).toBe(true)
   })
 })
 
@@ -118,10 +120,16 @@ describe('settings schema', () => {
   it('旧版本设置文件缺少开发包新字段时自动填充默认值，且拒绝经 patch 修改下载目录', () => {
     const parsed = appSettingsSchema.parse({ locale: 'zh-CN' })
     expect(parsed.devpackDownloadDir).toBeNull()
-    expect(parsed.devpacks).toEqual({ autoCheck: true, autoCleanup: false, keepCount: 3 })
+    expect(parsed.devpacks).toEqual({
+      autoCheck: true,
+      betaCheck: true,
+      autoCleanup: false,
+      keepCount: 3
+    })
     expect(defaultSettings('zh-CN').devpackDownloadDir).toBeNull()
     expect(defaultSettings('zh-CN').devpacks).toEqual({
       autoCheck: true,
+      betaCheck: true,
       autoCleanup: false,
       keepCount: 3
     })
@@ -130,6 +138,7 @@ describe('settings schema', () => {
       appSettingsSchema.parse({ locale: 'zh-CN', devpacks: { keepCount: 5 } }).devpacks
     ).toEqual({
       autoCheck: true,
+      betaCheck: true,
       autoCleanup: false,
       keepCount: 5
     })
@@ -148,7 +157,12 @@ describe('settings schema', () => {
     const store = memoryStore(base)
     const service = createSettingsService({ store })
     const next = await service.update({ devpacks: { autoCleanup: true, keepCount: 5 } })
-    expect(next.devpacks).toEqual({ autoCheck: true, autoCleanup: true, keepCount: 5 })
+    expect(next.devpacks).toEqual({
+      autoCheck: true,
+      betaCheck: true,
+      autoCleanup: true,
+      keepCount: 5
+    })
   })
 
   it('旧版本设置文件包含已移除的 devpackDirs 与 devpackDefault 时平滑兼容并忽略', () => {

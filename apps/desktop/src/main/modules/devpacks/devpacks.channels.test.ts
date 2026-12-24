@@ -142,13 +142,42 @@ describe('devpacks.channels', () => {
     })
 
     clock = 5000
-    const second = await manager.refresh()
+    const writeSpy = vi.spyOn(store, 'write')
+    const second = await manager.refreshWithMeta()
     expect(second.kind).toBe('ok')
     if (second.kind === 'ok') {
-      expect(second.value.fetchedAt).toBe(5000)
-      expect(second.value.stale).toBe(false)
+      expect(second.value.view.fetchedAt).toBe(5000)
+      expect(second.value.view.stale).toBe(false)
+      expect(second.value.changed).toBe(false)
+      expect(second.value.rateLimited).toBe(false)
     }
+    expect(writeSpy).not.toHaveBeenCalled()
     expect(cdn.fetchChannels).toHaveBeenNthCalledWith(2, '"e1"')
+    expect(cdn.fetchLatest).not.toHaveBeenCalled()
+  })
+
+  it('channels.json 遇到 403/429 限流时不再请求 latest.json，直接标记 rateLimited', async () => {
+    const cdn = {
+      fetchChannels: vi
+        .fn()
+        .mockResolvedValueOnce(
+          ok({ status: 200 as const, text: sampleChannelsJson(), etag: '"e1"' })
+        )
+        .mockResolvedValueOnce(
+          fail('unknown', '通道清单请求失败：HTTP 403', { code: 'devpack_channels_unavailable' })
+        ),
+      fetchLatest: vi.fn()
+    }
+    const store = createMemoryStore<DevPacksChannelsCache | null>(null)
+    const manager = createChannelsManager({ cdn, store, logger, now: () => 1000 })
+    await manager.refresh()
+
+    const limited = await manager.refreshWithMeta()
+    expect(limited.kind).toBe('ok')
+    if (limited.kind === 'ok') {
+      expect(limited.value.rateLimited).toBe(true)
+      expect(limited.value.view.stale).toBe(true)
+    }
     expect(cdn.fetchLatest).not.toHaveBeenCalled()
   })
 

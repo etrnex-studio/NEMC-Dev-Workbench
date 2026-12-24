@@ -2,9 +2,17 @@ import { onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useNotification } from 'naive-ui'
+import type { UpdateStatus } from '../../../shared/dto/updater'
 import { useRequest } from '../composables/use-request'
 import { useUpdaterStore } from '../stores/updater.store'
 import { showActionNotice } from './notice-actions'
+
+const isNewlyAvailable = (
+  next: UpdateStatus | null,
+  previous: UpdateStatus | null | undefined
+): next is Extract<UpdateStatus, { readonly state: 'available' }> =>
+  next?.state === 'available' &&
+  (previous?.state !== 'available' || previous.version !== next.version)
 
 /**
  * 全局的更新提示：检查到新版本时直接在主界面弹出更新日志窗口（已跳过的版本在自动检查时不重复弹出）；
@@ -35,7 +43,7 @@ export function useUpdateNotice(): void {
   watch(
     () => store.status,
     (next, previous) => {
-      if (next?.state === 'available' && previous?.state !== 'available') {
+      if (isNewlyAvailable(next, previous)) {
         if (store.manual) {
           store.openChangelog()
         } else if (store.skippedVersion !== next.version && autoPrompted !== next.version) {
