@@ -1,8 +1,9 @@
 import { z } from 'zod'
+import { DOCS_ALL_SECTIONS } from '../../../shared/dto/devdocs'
 import { defineRoute, type AnyRoute } from '../../ipc/router'
 import type { DevDocsService } from './devdocs.service'
 
-const section = z.enum(['mcguide', 'mcdocs', 'mconline'])
+const section = z.enum(DOCS_ALL_SECTIONS)
 const path = z.string().startsWith('/').max(1000)
 const keyword = z.string().trim().min(1).max(64)
 

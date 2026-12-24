@@ -8,14 +8,22 @@ export default {
     next: '下一个 (Enter)',
     close: '关闭 (Esc)'
   },
-  sections: { mcguide: '开发指南', mcdocs: 'API 文档', mconline: '教学课程' },
+  sources: { newdev: '新版文档', legacy: '旧版归档' },
+  sections: {
+    'new-guide': '开发指南',
+    'new-mcguide': '官方文档',
+    'new-api': 'API 参考',
+    mcguide: '开发指南',
+    mcdocs: 'API 文档',
+    mconline: '教学课程'
+  },
   filter: '按标题筛选',
   searchIn: '在“{section}”下搜索',
   search: '搜索',
   fullText: {
     option: '搜索全文：{keyword}',
     title: '全文搜索：“{keyword}”',
-    help: '经官网的搜索接口查找正文：不区分大小写，按整体匹配 (空格也算在内)。点击片段打开这一页，并用页内查找定位到这一处',
+    help: '在当前文档源的正文中查找关键词 (不区分大小写)：新版文档按词元检索，旧版归档经旧站接口按整体匹配。点击片段打开这一页并定位',
     summary: '{section} · {count} 页',
     count: '{n} 处',
     official: '在官网查看',

@@ -23,7 +23,7 @@ import { useFavorites } from '../composables/use-favorites'
 import { useFindInPage } from '../composables/use-find-in-page'
 import { useTextSearch } from '../composables/use-text-search'
 import { devdocsApi } from '../devdocs-api'
-import { classifyLink, DOCS_SECTIONS } from '../markdown/links'
+import { classifyLink, DOCS_LEGACY_SECTIONS, DOCS_NEW_SECTIONS } from '../markdown/links'
 import type { DocHit } from '../markdown/search'
 import { slugify } from '../markdown/slugify'
 import { trailOf } from '../markdown/tree'
@@ -39,6 +39,9 @@ const find = useFindInPage(scroller, () => void findBar.value?.focus())
 const textSearch = useTextSearch(docs.section, docs.textQuery)
 
 const tree = computed(() => docs.catalog.value?.tree ?? [])
+const visibleSections = computed(() =>
+  docs.source.value === 'newdev' ? DOCS_NEW_SECTIONS : DOCS_LEGACY_SECTIONS
+)
 const trail = computed(() => trailOf(tree.value, docs.currentPath.value))
 const crumbs = computed(() => trail.value.map((n) => n.title))
 const children = computed(() => trail.value.at(-1)?.children ?? [])
@@ -108,11 +111,21 @@ function onScroll(): void {
         <NTabs
           type="segment"
           size="small"
+          class="docs__source"
+          :value="docs.source.value"
+          @update:value="docs.switchSource"
+        >
+          <NTab name="newdev">{{ t('devdocs.sources.newdev') }}</NTab>
+          <NTab name="legacy">{{ t('devdocs.sources.legacy') }}</NTab>
+        </NTabs>
+        <NTabs
+          type="segment"
+          size="small"
           class="docs__sections"
           :value="docs.section.value"
           @update:value="docs.switchSection"
         >
-          <NTab v-for="s in DOCS_SECTIONS" :key="s" :name="s">
+          <NTab v-for="s in visibleSections" :key="s" :name="s">
             {{ t(`devdocs.sections.${s}`) }}
           </NTab>
         </NTabs>
@@ -143,6 +156,7 @@ function onScroll(): void {
           v-if="showFavorites"
           :items="favorites.items.value"
           :current="docs.currentPath.value"
+          :current-section="docs.section.value"
           @open="(f) => docs.open({ section: f.section, path: f.path })"
           @remove="(f) => favorites.toggle(f.section, f.path, false)"
         />
@@ -230,10 +244,12 @@ function onScroll(): void {
 
 .docs__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--nw-sp-4);
+  gap: var(--nw-sp-3);
 }
 
+.docs__source,
 .docs__sections {
   /* NTabs 默认占满一行，这里只占自身宽度，给面包屑与搜索留位置 */
   flex: none;
@@ -241,7 +257,7 @@ function onScroll(): void {
 }
 
 .docs__crumbs {
-  flex: 1;
+  flex: 1 1 160px;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;

@@ -12,7 +12,11 @@ import {
   Play,
   ShieldCheck
 } from 'lucide-vue-next'
-import type { DocCatalogView, DocsSection } from '../../../../shared/dto/devdocs'
+import {
+  DOCS_NEW_SECTIONS,
+  type DocCatalogView,
+  type DocsSection
+} from '../../../../shared/dto/devdocs'
 import type { ItemBrief, ListingRowView } from '../../../../shared/dto/listing'
 import type { ProjectCard } from '../../../../shared/dto/projects'
 import type { PaletteItem, PaletteSubAction } from './palette-types'
@@ -191,7 +195,7 @@ export function buildDocItems(
   router: Router
 ): PaletteItem[] {
   const items: PaletteItem[] = []
-  for (const section of ['mcguide', 'mcdocs', 'mconline'] as const) {
+  for (const section of DOCS_NEW_SECTIONS) {
     const catalog = catalogs[section]
     if (!catalog) continue
     const sectionName = t(`devdocs.sections.${section}`)

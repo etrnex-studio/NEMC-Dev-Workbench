@@ -1,5 +1,18 @@
-/** 开发文档（官网 mc.163.com/dev 的三部分）：目录与正文。正文是主进程转换好的 Markdown。 */
-export type DocsSection = 'mcguide' | 'mcdocs' | 'mconline'
+/** 开发文档（官网新版 /newdev/docs 与旧版归档 /dev/mcmanual/mc-dev）：目录与正文。正文是主进程转换好的 Markdown。 */
+export const DOCS_NEW_SECTIONS = ['new-guide', 'new-mcguide', 'new-api'] as const
+export const DOCS_LEGACY_SECTIONS = ['mcguide', 'mcdocs', 'mconline'] as const
+export const DOCS_ALL_SECTIONS = [...DOCS_NEW_SECTIONS, ...DOCS_LEGACY_SECTIONS] as const
+
+export type NewDocsSection = (typeof DOCS_NEW_SECTIONS)[number]
+export type LegacyDocsSection = (typeof DOCS_LEGACY_SECTIONS)[number]
+export type DocsSection = NewDocsSection | LegacyDocsSection
+export type DocsSource = 'newdev' | 'legacy'
+
+export const isNewDocsSection = (section: DocsSection): section is NewDocsSection =>
+  (DOCS_NEW_SECTIONS as readonly string[]).includes(section)
+
+export const docsSourceOf = (section: DocsSection): DocsSource =>
+  isNewDocsSection(section) ? 'newdev' : 'legacy'
 
 interface DocHeader {
   readonly level: number

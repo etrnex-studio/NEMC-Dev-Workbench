@@ -4,19 +4,24 @@
  */
 import TurndownService from 'turndown'
 
-const CONTENT_OPEN = /<div class="theme-default-content[^"]*">/
+const CONTENT_OPENS = [
+  /<div class="theme-default-content[^"]*">/,
+  /<div\b[^>]*\bclass="[^"]*\bvp-doc\b[^"]*"[^>]*>/
+] as const
 const DIV_TOKEN = /<div\b|<\/div>/g
 
-/** 截取正文容器（按 div 的嵌套配对找到结尾）。 */
+/** 截取正文容器（同时兼容旧版 VuePress 与新版 VitePress，按 div 的嵌套配对找到结尾）。 */
 function extractContent(html: string): string | null {
-  const open = CONTENT_OPEN.exec(html)
-  if (!open) return null
-  const start = open.index + open[0].length
-  let depth = 1
-  DIV_TOKEN.lastIndex = start
-  for (let m = DIV_TOKEN.exec(html); m; m = DIV_TOKEN.exec(html)) {
-    depth += m[0] === '</div>' ? -1 : 1
-    if (depth === 0) return html.slice(start, m.index)
+  for (const pattern of CONTENT_OPENS) {
+    const open = pattern.exec(html)
+    if (!open) continue
+    const start = open.index + open[0].length
+    let depth = 1
+    DIV_TOKEN.lastIndex = start
+    for (let m = DIV_TOKEN.exec(html); m; m = DIV_TOKEN.exec(html)) {
+      depth += m[0] === '</div>' ? -1 : 1
+      if (depth === 0) return html.slice(start, m.index)
+    }
   }
   return null
 }
@@ -70,6 +75,25 @@ function codeLanguage(node: ElementLike): string {
 
 let currentBase = ''
 
+function addVitePressRules(service: TurndownService): void {
+  service.addRule('vpCopyButton', {
+    filter: (node) =>
+      (node.nodeName === 'BUTTON' && /\bcopy\b/.test(node.className)) ||
+      (node.nodeName === 'SPAN' && /\blang\b/.test(node.className)) ||
+      (node.nodeName === 'DIV' && /\bline-numbers-wrapper\b/.test(node.className)),
+    replacement: () => ''
+  })
+  service.addRule('vpCustomBlock', {
+    filter: (node) => node.nodeName === 'DIV' && /\bcustom-block\b/.test(node.className),
+    replacement: (content) =>
+      `\n\n${content
+        .trim()
+        .split('\n')
+        .map((l) => `> ${l}`)
+        .join('\n')}\n\n`
+  })
+}
+
 function createMarkdownConverter(): TurndownService {
   const service = new TurndownService({
     headingStyle: 'atx',
@@ -78,6 +102,7 @@ function createMarkdownConverter(): TurndownService {
     emDelimiter: '*'
   })
   service.remove(['script', 'style', 'svg', 'noscript'])
+  addVitePressRules(service)
   service.addRule('code', {
     filter: (node) => node.nodeName === 'PRE',
     replacement: (_content, node) => {
@@ -135,9 +160,10 @@ export function pageToMarkdown(html: string, url: string): string | null {
   if (content === null) return null
   currentBase = url
   try {
-    // 去掉锚点后标题前会多出空格；列表里的块之间会留下只有空格的行
+    // 去掉锚点与 VitePress 零宽空格后标题前会多出空格；列表里的块之间会留下只有空格的行
     return converter
       .turndown(content)
+      .replace(/\u200b/g, '')
       .replace(/^(#{1,6}) +/gm, '$1 ')
       .replace(/^[ \t]+$/gm, '')
       .replace(/\n{3,}/g, '\n\n')

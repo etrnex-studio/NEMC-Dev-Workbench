@@ -2,11 +2,24 @@
 /** 收藏栏：顶部展开的一行页签，点击打开，关闭按钮取消收藏。 */
 import { useI18n } from 'vue-i18n'
 import { NTag } from 'naive-ui'
-import type { DocFavorite } from '../../../../../shared/dto/devdocs'
+import {
+  isNewDocsSection,
+  type DocFavorite,
+  type DocsSection
+} from '../../../../../shared/dto/devdocs'
 
-defineProps<{ items: readonly DocFavorite[]; current: string | null }>()
+defineProps<{
+  items: readonly DocFavorite[]
+  current: string | null
+  currentSection: DocsSection
+}>()
 const emit = defineEmits<{ open: [item: DocFavorite]; remove: [item: DocFavorite] }>()
 const { t } = useI18n()
+
+const sectionBadge = (section: DocsSection): string =>
+  isNewDocsSection(section)
+    ? t(`devdocs.sections.${section}`)
+    : `${t('devdocs.sources.legacy')} · ${t(`devdocs.sections.${section}`)}`
 </script>
 
 <template>
@@ -16,14 +29,14 @@ const { t } = useI18n()
         v-for="item in items"
         :key="`${item.section}:${item.path}`"
         class="favs__item"
-        :class="{ 'is-current': item.path === current }"
+        :class="{ 'is-current': item.section === currentSection && item.path === current }"
         size="small"
         closable
         :bordered="false"
         @click="emit('open', item)"
         @close="emit('remove', item)"
       >
-        <span class="favs__section">{{ t(`devdocs.sections.${item.section}`) }}</span>
+        <span class="favs__section">{{ sectionBadge(item.section) }}</span>
         {{ item.title }}
       </NTag>
     </TransitionGroup>

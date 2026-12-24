@@ -346,7 +346,7 @@ describe('docs_search', () => {
   it('每个词都要命中，标题命中排在前面', async () => {
     const catalog = (section: string) => ({
       section,
-      stale: section === 'mconline',
+      stale: section === 'new-api',
       pages: [
         { path: '/a', title: '实体事件', headers: [{ level: 2, title: 'OnEntityHurt' }] },
         { path: '/b', title: 'OnEntityHurt 说明', headers: [] },
@@ -361,7 +361,7 @@ describe('docs_search', () => {
       offlineSections: string[]
       results: { path: string; headers: string[] }[]
     }
-    expect(value).toMatchObject({ total: 6, offlineSections: ['mconline'] })
+    expect(value).toMatchObject({ total: 6, offlineSections: ['new-api'] })
     expect(value.results.map((r) => r.path)).toEqual(['/b', '/b', '/b', '/a', '/a', '/a'])
     expect(value.results[3]?.headers).toEqual(['OnEntityHurt'])
   })

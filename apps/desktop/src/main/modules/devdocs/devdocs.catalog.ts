@@ -1,5 +1,5 @@
 /** 目录：按站点 sidebar 的分组生成树，叶子对到 pages 的标题与小节；sidebar 没列出的页面放进“其他页面”。 */
-import type { DocPageEntry, DocsSection, DocTreeNode } from '../../../shared/dto/devdocs'
+import type { DocPageEntry, DocTreeNode, LegacyDocsSection } from '../../../shared/dto/devdocs'
 import type { RawPage } from './devdocs.site'
 
 type Lookup = ReadonlyMap<string, DocPageEntry>
@@ -85,7 +85,7 @@ function walk(items: unknown, ctx: WalkContext): DocTreeNode[] {
 }
 
 export function buildCatalog(
-  section: DocsSection,
+  section: LegacyDocsSection,
   pages: readonly RawPage[],
   sidebar: unknown
 ): { tree: DocTreeNode[]; pages: DocPageEntry[] } {

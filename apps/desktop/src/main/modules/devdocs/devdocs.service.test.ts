@@ -62,9 +62,7 @@ describe('开发文档目录缓存、并发去重与并行检索', () => {
     expect(indexCalls()).toBe(2)
   })
 
-  it('全部分区搜索时并行拉取三部分目录而不是串行等待', async () => {
-    let active = 0
-    let peak = 0
+  it('旧版分区搜索时拉取对应目录并经官网搜索接口返回结果', async () => {
     const fetch = vi.fn<PublicFetch>(async (url) => {
       if (url.includes('/search?')) {
         return ok({
@@ -75,10 +73,6 @@ describe('开发文档目录缓存、并发去重与并行检索', () => {
       }
       if (url.endsWith('app.1a2b3c.js'))
         return ok({ status: 200, text: APP_JS, lastModified: null })
-      active += 1
-      peak = Math.max(peak, active)
-      await new Promise((r) => setTimeout(r, 15))
-      active -= 1
       return ok({ status: 200, text: INDEX_HTML, lastModified: null })
     })
     const service = createDevDocsService({
@@ -88,8 +82,8 @@ describe('开发文档目录缓存、并发去重与并行检索', () => {
       logger
     })
 
-    const res = await service.search('ModAPI', null)
+    const res = await service.search('ModAPI', 'mcdocs')
     expect(res.kind).toBe('ok')
-    expect(peak).toBe(3)
+    expect(fetch.mock.calls.some(([u]) => u.includes('/search?'))).toBe(true)
   })
 })

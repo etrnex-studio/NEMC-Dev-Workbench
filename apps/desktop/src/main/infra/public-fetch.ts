@@ -15,12 +15,16 @@ export type PublicFetch = (
   ifModifiedSince?: string | null
 ) => Promise<Result<PublicResponse>>
 
-/** 文档页与接口响应的上限。 */
-const MAX_BYTES = 8 * 1024 * 1024
+/** 文档页与接口响应的默认上限。 */
+const DEFAULT_MAX_BYTES = 8 * 1024 * 1024
 /** 单次请求（含读完正文）的时限，接口卡住时界面能结束加载并显示失败。 */
 const TIMEOUT_MS = 30_000
 
-export function createPublicFetch(prefixes: readonly string[]): PublicFetch {
+export function createPublicFetch(
+  prefixes: readonly string[],
+  options: { readonly maxBytes?: number } = {}
+): PublicFetch {
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES
   const allowed = (url: string) => prefixes.some((p) => url.startsWith(p))
   return async (url, ifModifiedSince) => {
     if (!allowed(url)) {
@@ -37,7 +41,7 @@ export function createPublicFetch(prefixes: readonly string[]): PublicFetch {
         redirect: 'error',
         signal: AbortSignal.timeout(TIMEOUT_MS)
       })
-      const body = res.status === 200 ? await readCapped(res, MAX_BYTES) : new Uint8Array()
+      const body = res.status === 200 ? await readCapped(res, maxBytes) : new Uint8Array()
       if (!body) return fail('invalid', '响应过大', { code: 'response_too_large' })
       return ok({
         status: res.status,

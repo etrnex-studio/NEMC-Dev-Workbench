@@ -3,10 +3,15 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { isOk } from '@workbench/shared'
-import type { DocCatalogView, DocPageView, DocsSection } from '../../../../../shared/dto/devdocs'
+import type {
+  DocCatalogView,
+  DocPageView,
+  DocsSection,
+  DocsSource
+} from '../../../../../shared/dto/devdocs'
 import { devdocsApi } from '../devdocs-api'
 import { useRequest } from '../../../composables/use-request'
-import { DOCS_SECTIONS } from '../markdown/links'
+import { DOCS_SECTIONS, docsSourceOf } from '../markdown/links'
 import { renderDoc } from '../markdown/render'
 import { matchPage } from '../markdown/tree'
 
@@ -25,14 +30,24 @@ interface DocTarget {
 
 const queryText = (value: unknown): string | null => (typeof value === 'string' ? value : null)
 
+const SOURCE_PAIR: Readonly<Record<DocsSection, DocsSection>> = {
+  'new-guide': 'mcguide',
+  'new-mcguide': 'mcguide',
+  'new-api': 'mcdocs',
+  mcguide: 'new-guide',
+  mcdocs: 'new-api',
+  mconline: 'new-mcguide'
+}
+
 /** 地址中的部分、页面、小节与全文搜索，以及跳转。 */
 function useDocsRoute() {
   const route = useRoute()
   const router = useRouter()
   const section = computed<DocsSection>(() => {
     const s = route.params['section']
-    return DOCS_SECTIONS.find((key) => key === s) ?? 'mcguide'
+    return DOCS_SECTIONS.find((key) => key === s) ?? 'new-guide'
   })
+  const source = computed<DocsSource>(() => docsSourceOf(section.value))
   const pageQuery = computed(() => queryText(route.query['page']))
   const anchor = computed(() => queryText(route.query['h']))
   const textQuery = computed(() => queryText(route.query['q'])?.trim() || null)
@@ -56,6 +71,11 @@ function useDocsRoute() {
   const switchSection = (s: DocsSection) =>
     void router.push({ name: 'devdocs', params: { section: s } })
 
+  const switchSource = (next: DocsSource): void => {
+    if (next === source.value) return
+    switchSection(SOURCE_PAIR[section.value])
+  }
+
   /** 在结果页上再次搜索时替换当前记录，关闭结果后能直接回到搜索前的页面。 */
   function searchText(keyword: string): void {
     const to = { name: 'devdocs', params: { section: section.value }, query: { q: keyword } }
@@ -69,12 +89,14 @@ function useDocsRoute() {
   }
   return {
     section,
+    source,
     pageQuery,
     anchor,
     textQuery,
     findTarget,
     open,
     switchSection,
+    switchSource,
     searchText,
     closeSearch
   }
