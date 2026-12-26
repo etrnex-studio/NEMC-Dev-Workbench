@@ -42,6 +42,7 @@ export async function submitReview(
     env.dialogs.review = null
     env.success(env.t('listing.flows.reviewDone'))
     env.refresh()
+    env.refreshContext()
   } finally {
     env.dialogs.busy = false
   }
@@ -54,7 +55,10 @@ export async function cancelReview(env: FlowEnv, row: ListingRowView): Promise<v
     () => listingApi.cancelReview(row.id),
     env.t('listing.flows.cancelReviewDone')
   )
-  if (done !== undefined) env.refresh()
+  if (done !== undefined) {
+    env.refresh()
+    env.refreshContext()
+  }
 }
 
 /** skipCheck 为免机审自测：不经过机审队列，也就没有排队确认。 */
@@ -79,7 +83,10 @@ export async function cancelSelfTest(env: FlowEnv, row: ListingRowView): Promise
     () => listingApi.cancelSelfTest(row.id),
     env.t('listing.flows.cancelSelfTestDone')
   )
-  if (done !== undefined) env.refresh()
+  if (done !== undefined) {
+    env.refresh()
+    env.refreshContext()
+  }
 }
 
 export async function urgent(env: FlowEnv, row: ListingRowView): Promise<void> {

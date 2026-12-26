@@ -17,6 +17,7 @@ import { useSessionStore } from '../../../stores/session.store'
 import ListingTabs from '../tabs/ListingTabs.vue'
 import { useListingTabs } from '../tabs/use-listing-tabs'
 import ListingDialogs from '../../../domains/listing/actions/ListingDialogs.vue'
+import ListingQuotaBar from '../components/ListingQuotaBar.vue'
 import ListingTable from '../components/ListingTable.vue'
 import MaintainNoticeDialog from '../components/dialogs/MaintainNoticeDialog.vue'
 import { listingApi } from '../../../domains/listing/listing-api'
@@ -180,6 +181,7 @@ onActivated(() => {
   if (!accountKey.value) return
   applyRouteStatus()
   if (!context.data.value) return void loadInitial()
+  void context.load()
   void query.load()
   if (Date.now() - countsAt > COUNTS_FRESH_MS) void loadCounts()
 })
@@ -233,6 +235,11 @@ watch(accountKey, (key) => {
         <NAlert v-if="context.data.value.demo" type="info" class="nw-rise">{{
           t('listing.demoNotice')
         }}</NAlert>
+        <ListingQuotaBar
+          v-if="context.data.value.submissionQuotas.length"
+          class="nw-rise"
+          :items="context.data.value.submissionQuotas"
+        />
         <div class="toolbar nw-rise" :style="{ '--i': 1 }">
           <NTabs
             :value="category"
@@ -318,6 +325,7 @@ watch(accountKey, (key) => {
 <style scoped>
 .listing {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--nw-sp-4);
 }
 

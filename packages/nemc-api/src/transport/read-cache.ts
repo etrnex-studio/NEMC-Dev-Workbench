@@ -20,6 +20,7 @@ const READ_CACHE_RULES: readonly CacheRule[] = [
   { prefix: 'setting/common/', ttlMs: 10 * MINUTE },
   { prefix: 'item-tag/', ttlMs: 10 * MINUTE },
   { prefix: 'items/categories/pe/get_joint_activity', ttlMs: 10 * MINUTE },
+  { prefix: 'items/submission-quota', ttlMs: 30_000, volatile: true },
   { prefix: 'users/me', ttlMs: 30_000, volatile: true }
 ]
 

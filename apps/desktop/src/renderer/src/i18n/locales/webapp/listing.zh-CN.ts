@@ -4,6 +4,13 @@ import dialogs from './listing-dialogs.zh-CN'
 
 const listing = {
   meta: '手机版组件，共 {n} 个',
+  quota: {
+    label: '提审额度',
+    pools: { skin: '皮肤类', nonSkin: '非皮肤类' },
+    usedPrefix: '已用',
+    limitPrefix: '上限',
+    unlimited: '不限制'
+  },
   publish: '发布新资源',
   refresh: '刷新',
   playPlan: '批量加入畅玩计划',

@@ -5,6 +5,13 @@ import dialogs from './listing-dialogs.en-US'
 
 const listing: MessageSchema['listing'] = {
   meta: 'Mobile components · {n} in total',
+  quota: {
+    label: 'Submission quota',
+    pools: { skin: 'Skin', nonSkin: 'Non-skin' },
+    usedPrefix: 'Used',
+    limitPrefix: 'Limit',
+    unlimited: 'Unlimited'
+  },
   publish: 'Publish new resource',
   refresh: 'Refresh',
   playPlan: 'Batch join Play Plan',

@@ -1057,6 +1057,14 @@
   },
   {
     "board": "content",
+    "name": "getSubmissionQuota",
+    "method": "GET",
+    "methodVerified": true,
+    "methodLabel": "GET",
+    "expression": "\"items/submission-quota\""
+  },
+  {
+    "board": "content",
     "name": "getTableList",
     "method": "GET",
     "methodVerified": false,
