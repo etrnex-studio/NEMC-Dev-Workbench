@@ -3,6 +3,7 @@ import {
   getCategory,
   getQueueLength,
   getReviewFeedback,
+  getSubmissionQuota,
   getTableList,
   postComMatainList
 } from '../../endpoints/endpoints.gen'
@@ -101,6 +102,19 @@ function readRoutes(state: ListingDemoState): DemoRoute[] {
       handle: () => ({ queue_length: state.queue })
     },
     {
+      method: 'GET',
+      path: getSubmissionQuota.path(),
+      handle: ({ query }) => {
+        const platform = query.get('category') || CATEGORY
+        return {
+          quota_list: [
+            { platform, pool: 'skin', ...state.submissionQuota.skin },
+            { platform, pool: 'non_skin', ...state.submissionQuota.non_skin }
+          ]
+        }
+      }
+    },
+    {
       method: 'POST',
       path: postComMatainList.path(),
       handle: () => {
@@ -155,7 +169,11 @@ export function listingDemo(now = Date.now()): ListingDemo {
     seq: 300,
     queue: 30,
     deposit: new Set(DEPOSIT_REQUIRED),
-    user: { ...LISTING_DEMO_USER }
+    user: { ...LISTING_DEMO_USER },
+    submissionQuota: {
+      skin: { used: 2, limit: 100 },
+      non_skin: { used: 3, limit: 20 }
+    }
   }
   return {
     routes: [...readRoutes(state), ...listingWriteRoutes(state)],

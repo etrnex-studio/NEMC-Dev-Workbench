@@ -5,6 +5,7 @@ import {
   getMcConstants,
   getQueueLength,
   getReviewFeedback,
+  getSubmissionQuota,
   getTableList,
   getUserInfo,
   postComMatainList
@@ -25,7 +26,8 @@ import {
   toListParams,
   toMaintainItems,
   toPriceSetting,
-  toRowsPage
+  toRowsPage,
+  toSubmissionQuotas
 } from './listing.mapper'
 import type {
   ItemPrice,
@@ -36,7 +38,8 @@ import type {
   ListingRow,
   MaintainItem,
   PriceSetting,
-  ReviewFeedback
+  ReviewFeedback,
+  SubmissionQuotaItem
 } from './listing.types'
 
 const CATEGORY = 'pe'
@@ -60,6 +63,8 @@ export interface ListingService extends ListingStatusService, ListingManageServi
   feedback(id: string): Promise<Result<ReviewFeedback>>
   /** 机审队列长度。 */
   queueLength(): Promise<Result<number>>
+  /** 当期提审额度（皮肤类 / 非皮肤类已用与上限）。 */
+  submissionQuota(): Promise<Result<SubmissionQuotaItem[]>>
   /** 需要维护的作品（维护公告）；平台用 POST 读取。 */
   maintainItems(): Promise<Result<MaintainItem[]>>
   priceSetting(): Promise<Result<PriceSetting>>
@@ -94,6 +99,8 @@ function createReads(transport: Transport) {
       map(await get(getReviewFeedback.path(CATEGORY, id)), toFeedback),
     queueLength: async () =>
       map(await get(getQueueLength.path()), (d) => readNumber(asRecord(d)['queue_length'])),
+    submissionQuota: async () =>
+      map(await get(getSubmissionQuota.path(), { category: CATEGORY }), toSubmissionQuotas),
     maintainItems: async () =>
       map(
         await transport.request({ method: 'POST', path: postComMatainList.path() }),

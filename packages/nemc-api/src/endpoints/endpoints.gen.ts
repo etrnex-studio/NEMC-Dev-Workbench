@@ -1190,6 +1190,15 @@ export const getSignByGameType = {
   path: (e: PathArg, t: PathArg): string => "items/categories/"+encodeURIComponent(e)+"/"+encodeURIComponent(t)+"/get_sign"
 } satisfies Endpoint
 
+/** content · GET */
+export const getSubmissionQuota = {
+  board: 'content',
+  name: 'getSubmissionQuota',
+  method: 'GET',
+  methodVerified: true,
+  path: (): string => "items/submission-quota"
+} satisfies Endpoint
+
 /** content · GET* */
 export const getTableList = {
   board: 'content',
@@ -3557,7 +3566,7 @@ export const getAdvIncomesList = {
   path: (): string => "adv/item_income_list"
 } satisfies Endpoint
 
-/** 全部 395 个端点，按名称索引。 */
+/** 全部 396 个端点，按名称索引。 */
 export const endpoints = {
   applyReviewActivity,
   cancelJoinDiscountActivity,
@@ -3691,6 +3700,7 @@ export const endpoints = {
   getRequirements,
   getReviewFeedback,
   getSignByGameType,
+  getSubmissionQuota,
   getTableList,
   getTutorial,
   itemPerfReviewPassApply,

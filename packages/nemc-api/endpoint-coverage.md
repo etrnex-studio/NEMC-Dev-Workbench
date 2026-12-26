@@ -2,12 +2,12 @@
 
 > 生成文件，不要手改：`pnpm coverage:endpoints`。统计口径：nemc-api 领域服务中具名导入的端点。
 
-合计：167 / 395
+合计：168 / 396
 
 | 板块 | 已覆盖 | 总数 |
 | ---- | ------ | ---- |
 | commerce | 65 | 80 |
-| content | 54 | 93 |
+| content | 55 | 94 |
 | files | 0 | 5 |
 | hosting | 0 | 62 |
 | identity | 14 | 68 |
@@ -156,6 +156,7 @@
 | `getRequirements` | GET | — |
 | `getReviewFeedback` | GET | listing |
 | `getSignByGameType` | GET | — |
+| `getSubmissionQuota` | GET | listing |
 | `getTableList` | GET | resources |
 | `getTutorial` | GET | site-config |
 | `itemPerfReviewPassApply` | POST | listing |

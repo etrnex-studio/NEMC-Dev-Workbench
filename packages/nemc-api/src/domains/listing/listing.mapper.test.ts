@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { toConsts, toDetail } from './listing-detail.mapper'
 import { applyReviewBody, formatMinute, onlineRequest, priceBody } from './listing-request.mapper'
-import { toAccount, toFeedback, toListParams, toPriceSetting, toRow } from './listing.mapper'
+import {
+  toAccount,
+  toFeedback,
+  toListParams,
+  toPriceSetting,
+  toRow,
+  toSubmissionQuotas
+} from './listing.mapper'
 
 describe('上架管理映射', () => {
   it('列表行：状态、时间、子行与弱下架字段', () => {
@@ -140,5 +147,26 @@ describe('上架管理映射', () => {
     })
     expect(consts.subTypes).toEqual({ 11: '生存', 21: '综合' })
     expect(consts.rarities).toEqual({ 1: '普通' })
+  })
+
+  it('提审额度：皮肤/非皮肤池规范化、不限制（limit=0）、去重与非法条目过滤', () => {
+    expect(
+      toSubmissionQuotas({
+        quota_list: [
+          { platform: 'pe', pool: 'skin', used: 2, limit: 100 },
+          { platform: 'pe', pool: 'skin', used: 9, limit: 100 },
+          { platform: 'pe', pool: 'non_skin', used: 0, limit: 0 },
+          { platform: 'pe', pool: 'custom_pool', used: -3, limit: 10 },
+          { platform: 'pe', pool: 'missing_limit', used: 1 },
+          { platform: 'pe', pool: 'negative_limit', used: 1, limit: -1 },
+          { platform: 'pe', pool: '   ', used: 0, limit: 10 }
+        ]
+      })
+    ).toEqual([
+      { platform: 'pe', pool: 'skin', used: 2, limit: 100 },
+      { platform: 'pe', pool: 'nonSkin', used: 0, limit: 0 },
+      { platform: 'pe', pool: 'custom_pool', used: 0, limit: 10 }
+    ])
+    expect(toSubmissionQuotas(null)).toEqual([])
   })
 })

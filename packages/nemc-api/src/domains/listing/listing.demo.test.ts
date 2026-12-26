@@ -70,6 +70,39 @@ describe('上架管理演示数据', () => {
     const detail = value(await listing.detail(demoId(101)))
     expect(detail.discounts.length).toBe(1)
     expect(detail.demo?.name).toBe('星露谷物 试玩版')
+    expect(value(await listing.submissionQuota())).toEqual([
+      { platform: 'pe', pool: 'skin', used: 2, limit: 100 },
+      { platform: 'pe', pool: 'nonSkin', used: 3, limit: 20 }
+    ])
+  })
+
+  it('首次提审增加对应池已用额度，撤销后再次提审不重复计数', async () => {
+    const { listing, issue } = setup()
+    // demoId(122) 为未提审过的草稿（非皮肤类），apply_review_time 为空
+    const id = demoId(122)
+    value(
+      await listing.applyReview(
+        id,
+        { text: '', conflict: null, confirmQueue: true },
+        issue(id, 'apply_review')
+      )
+    )
+    expect(value(await listing.submissionQuota())).toEqual([
+      { platform: 'pe', pool: 'skin', used: 2, limit: 100 },
+      { platform: 'pe', pool: 'nonSkin', used: 4, limit: 20 }
+    ])
+    value(await listing.cancelReview(id, issue(id, 'cancel_review')))
+    value(
+      await listing.applyReview(
+        id,
+        { text: '', conflict: null, confirmQueue: true },
+        issue(id, 'apply_review')
+      )
+    )
+    expect(value(await listing.submissionQuota())).toEqual([
+      { platform: 'pe', pool: 'skin', used: 2, limit: 100 },
+      { platform: 'pe', pool: 'nonSkin', used: 4, limit: 20 }
+    ])
   })
 
   it('提审先确认排队，确认后进入审核中；撤销回到待提交', async () => {

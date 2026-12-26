@@ -140,6 +140,15 @@ export interface MaintainItem {
   readonly feedbackCount: number
 }
 
+/** 提审额度条目（GET items/submission-quota）；limit 为 0 表示不限制。 */
+export interface SubmissionQuotaItem {
+  readonly platform: string
+  /** 额度池标识：skin（皮肤类）、nonSkin（非皮肤类），未收录值原样保留。 */
+  readonly pool: string
+  readonly used: number
+  readonly limit: number
+}
+
 export interface ListingPriceRank {
   readonly price: number
   readonly canDiscount: boolean

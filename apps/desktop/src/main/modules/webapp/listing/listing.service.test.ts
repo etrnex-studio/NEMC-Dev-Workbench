@@ -6,7 +6,7 @@ import {
   type NemcClient
 } from '@workbench/nemc-api'
 import { createDemoPlatform } from '@workbench/nemc-api/demo'
-import { isOk, ok, type Result } from '@workbench/shared'
+import { fail, isOk, ok, type Result } from '@workbench/shared'
 import { describe, expect, it } from 'vitest'
 import { detailView } from './listing.detail'
 import { loadBriefs } from './listing.briefs'
@@ -63,7 +63,21 @@ describe('上架管理视图加工', () => {
 
   it('页面初始化与审核意见的确认按钮', async () => {
     const c = demoClient()
-    expect(value(await listingContext(c, true)).demo).toBe(true)
+    const ctx = value(await listingContext(c, true))
+    expect(ctx.demo).toBe(true)
+    expect(ctx.submissionQuotas).toEqual([
+      { platform: 'pe', pool: 'skin', used: 2, limit: 100 },
+      { platform: 'pe', pool: 'nonSkin', used: 3, limit: 20 }
+    ])
+    // 提审额度接口失败时降级为空数组，不阻断整页初始化
+    const degradedClient = {
+      ...c,
+      listing: {
+        ...c.listing,
+        submissionQuota: async () => fail('unknown', 'quota unavailable')
+      }
+    } as NemcClient
+    expect(value(await listingContext(degradedClient, true)).submissionQuotas).toEqual([])
     expect(value(await feedbackView(c, '100000000112')).guide).toBe('pack')
     expect(value(await feedbackView(c, '100000000113')).guide).toBe('pricing')
     expect(value(await feedbackView(c, '100000000123')).guide).toBe('suggest')

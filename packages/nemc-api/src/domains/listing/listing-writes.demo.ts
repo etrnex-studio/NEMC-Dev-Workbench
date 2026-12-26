@@ -25,6 +25,10 @@ export interface ListingDemoState {
   /** 首次上架时提示保证金不足的组件。 */
   deposit: Set<string>
   user: Record<string, unknown>
+  submissionQuota: {
+    skin: { used: number; limit: number }
+    non_skin: { used: number; limit: number }
+  }
 }
 
 type StatusHandler = (row: RawRow, body: Raw, state: ListingDemoState) => unknown
@@ -65,7 +69,12 @@ function exemptReview(row: RawRow, _body: Raw, state: ListingDemoState): unknown
 const STATUS_ACTIONS: Readonly<Record<string, StatusHandler>> = {
   apply_review: (row, body, state) => {
     if (!readFlag(body['is_check_apply'])) return queueCheck(state)
+    const firstSubmit = !readString(row['apply_review_time'])
     Object.assign(row, { status: 'reviewing', apply_review_time: now(), queue_position: 0 })
+    if (firstSubmit) {
+      const pool = readNumber(row['pri_type']) === 4 ? 'skin' : 'non_skin'
+      state.submissionQuota[pool].used += 1
+    }
     return { need_check_apply: false, queue_length: 0 }
   },
   cancel_review: (row) => patch(row, { status: 'init', urgent_status: 0, queue_position: 0 }),

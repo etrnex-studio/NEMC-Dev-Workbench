@@ -27,7 +27,8 @@ import type {
   PlayPlanJoin,
   PriceChange,
   QueueCheck,
-  SortKeyChange
+  SortKeyChange,
+  SubmissionQuotaItem
 } from '@workbench/nemc-api'
 
 export type {
@@ -55,7 +56,8 @@ export type {
   PlayPlanJoin,
   PriceChange,
   QueueCheck,
-  SortKeyChange
+  SortKeyChange,
+  SubmissionQuotaItem
 }
 
 export type ListingRowView = Omit<ListingRow, 'platformOfflineReasonHtml'> & {
@@ -77,6 +79,8 @@ export interface ListingContextView {
   readonly typeNames: Readonly<Record<number, string>>
   /** 机审队列提示；不显示时为空。 */
   readonly queueNotice: string
+  /** 当期提审额度列表（GET items/submission-quota）；为空或读取失败时不展示。 */
+  readonly submissionQuotas: readonly SubmissionQuotaItem[]
   readonly priceRankSwitch: boolean
   readonly texts: ListingTexts
 }

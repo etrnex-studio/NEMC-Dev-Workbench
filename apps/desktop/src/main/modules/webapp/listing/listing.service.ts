@@ -125,11 +125,12 @@ export async function listingContext(
   client: NemcClient,
   demo: boolean
 ): Promise<Result<ListingContextView>> {
-  // 一次往返：账号开关与其余配置同时请求（相同的配置请求由读缓存合并）
-  const [account, types, notice, price, pageTexts] = await Promise.all([
+  // 一次往返：账号开关、提审额度与其余配置同时请求（相同的配置请求由读缓存合并）
+  const [account, types, notice, quotas, price, pageTexts] = await Promise.all([
     client.listing.account(),
     client.siteConfig.peItemTypes(),
     queueNotice(client),
+    client.listing.submissionQuota(),
     client.listing.priceSetting(),
     texts(client)
   ])
@@ -139,6 +140,7 @@ export async function listingContext(
     account: account.value,
     typeNames: isOk(types) ? types.value : {},
     queueNotice: notice,
+    submissionQuotas: isOk(quotas) ? quotas.value : [],
     priceRankSwitch: isOk(price) && price.value.rankSwitch,
     texts: pageTexts
   })

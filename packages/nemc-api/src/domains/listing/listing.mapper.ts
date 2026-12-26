@@ -20,7 +20,8 @@ import type {
   MaintainItem,
   PerfExemptState,
   PriceSetting,
-  ReviewFeedback
+  ReviewFeedback,
+  SubmissionQuotaItem
 } from './listing.types'
 
 const STATUS: Readonly<Record<string, ListingStatus>> = {
@@ -231,6 +232,29 @@ export function toMaintainItems(data: unknown): MaintainItem[] {
       feedbackCount: readNumber(d['feedback_cnt'])
     }
   })
+}
+
+const QUOTA_POOLS: Readonly<Record<string, string>> = {
+  skin: 'skin',
+  non_skin: 'nonSkin'
+}
+
+export function toSubmissionQuotas(data: unknown): SubmissionQuotaItem[] {
+  const out: SubmissionQuotaItem[] = []
+  const seen = new Set<string>()
+  for (const value of asArray(asRecord(data)['quota_list'])) {
+    const d = asRecord(value)
+    const rawPool = readString(d['pool']).trim()
+    const limit = readNumber(d['limit'], Number.NaN)
+    if (!rawPool || !Number.isFinite(limit) || limit < 0) continue
+    const platform = readString(d['platform']).trim()
+    const pool = QUOTA_POOLS[rawPool] ?? rawPool
+    const key = `${platform}:${pool}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ platform, pool, used: Math.max(0, readNumber(d['used'])), limit })
+  }
+  return out
 }
 
 function parseJsonArray(text: unknown): readonly unknown[] {
