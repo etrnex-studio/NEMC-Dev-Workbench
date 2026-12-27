@@ -50,11 +50,11 @@ watch(
 
 <template>
   <PageLayout>
-    <PageHeader :title="t('nav.rank')" :crumbs="[t('nav.groups.data'), t('nav.rank')]">
-      <template #meta>
-        <span>{{ t('analytics.rank.meta') }}</span>
-      </template>
-    </PageHeader>
+    <PageHeader
+      :title="t('nav.rank')"
+      :crumbs="[t('nav.groups.data'), t('nav.rank')]"
+      :help="t('analytics.rank.meta')"
+    />
     <template v-if="accountKey">
       <NTabs :key="accountKey" :value="tab" type="line" @update:value="(v: Tab) => go({ tab: v })">
         <NTab v-for="x in TABS" :key="x" :name="x">
@@ -80,15 +80,14 @@ watch(
       <Transition name="nw-page" mode="out-in">
         <div :key="`${accountKey}-${tab}-${tab === 'search' ? '' : category}`">
           <ChartBoards v-if="tab === 'charts'" :category="category" :cache="cache" />
-          <NCard v-else-if="tab === 'hot'" size="small">
-            <HotTable
-              :category="category"
-              :cache="cache"
-              :type-names="context.data.value?.typeNames ?? {}"
-            />
-          </NCard>
-          <NCard v-else-if="tab === 'search'" size="small"><SearchTable /></NCard>
-          <NCard v-else size="small"><FreshBoard :category="category" :cache="cache" /></NCard>
+          <HotTable
+            v-else-if="tab === 'hot'"
+            :category="category"
+            :cache="cache"
+            :type-names="context.data.value?.typeNames ?? {}"
+          />
+          <SearchTable v-else-if="tab === 'search'" />
+          <FreshBoard v-else :category="category" :cache="cache" />
         </div>
       </Transition>
     </template>

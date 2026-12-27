@@ -39,7 +39,7 @@ onMounted(() => {
       <CardTitle :title="t('projects.prereq.title')" :help="t('projects.prereq.note')" />
     </template>
     <template #header-extra>
-      <NButton v-if="readonly" size="small" text type="primary" @click="emit('edit')">
+      <NButton v-if="readonly" size="small" text class="edit-link" @click="emit('edit')">
         <template #icon><Pencil :size="12" /></template>
         {{ t('projects.prereq.edit') }}
       </NButton>
@@ -153,9 +153,11 @@ onMounted(() => {
   color: var(--nw-text-3);
 }
 
-.note {
-  margin: var(--nw-sp-3) 0 0;
+.edit-link {
   color: var(--nw-text-3);
-  font-size: var(--nw-fs-sm);
+}
+
+.edit-link:hover {
+  color: var(--nw-text);
 }
 </style>

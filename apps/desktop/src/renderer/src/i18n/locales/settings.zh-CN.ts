@@ -16,11 +16,11 @@ export default {
     title: 'MCDK',
     help: '开发测试由 MCDK 驱动 (启动开发包、多开、日志与重载)，是必需的组件。工作台会自动扫描查找。\n从上游发布页下载，并按发布页给出的 SHA256 校验。',
     states: {
-      found: '可用',
-      unknown: '可用 (版本未知)',
+      found: '已就绪',
+      unknown: '版本未知',
       outdated: '版本过低',
-      invalid: '路径不可用',
-      missing: '未找到'
+      invalid: '路径无效',
+      missing: '未安装'
     },
     missingHint: '没有找到 MCDK。可以下载最新版，或手动指定已有的 mcdk.exe。',
     outdatedHint:
@@ -57,7 +57,7 @@ export default {
   tracy: {
     title: 'Tracy Profiler',
     help: '查看 Native 性能分析的完整时间线：逐帧的函数调用、各线程并排、任意时间段的统计。可选组件；性能分析窗口可以直接用它打开某次采集。\n版本固定，从上游发布页下载并按内置的 SHA256 校验。',
-    states: { found: '可用', invalid: '路径不可用', missing: '未安装' },
+    states: { found: '已就绪', invalid: '路径无效', missing: '未安装' },
     missingHint:
       '还没有 Tracy Profiler。可以下载 {version} (与 MCDK 采集用的协议一致)，或手动指定已有的 tracy-profiler.exe。',
     invalidHint: '指定的文件不存在，或不是 tracy-profiler.exe。',
@@ -75,7 +75,7 @@ export default {
   python: {
     title: 'Python 环境',
     help: '模拟审查使用这个 Python 2.7 环境。',
-    states: { ready: '可用', incomplete: '缺少模块', invalid: '不可用', missing: '未找到' },
+    states: { ready: '已就绪', incomplete: '缺模块', invalid: '路径无效', missing: '未安装' },
     missingHint: '没有找到 Python 2.7。安装任意 2.7.x 版本后重新检测，或选择它的 python.exe。',
     wrongVersion:
       '找到的是 Python {version}，需要 Python 2.7。请安装 2.7.x，或选择它的 python.exe。',
@@ -159,8 +159,8 @@ export default {
     states: {
       found: '已就绪',
       outdated: '版本过低',
-      invalid: '指定的路径不可用',
-      missing: '未检测到 Git'
+      invalid: '路径无效',
+      missing: '未安装'
     },
     path: '路径',
     version: '版本',
@@ -195,7 +195,7 @@ export default {
     scopes: '已授予的权限',
     logout: '退出登录',
     revoke: '在 GitHub 上吊销授权',
-    loggedIn: '已登录 GitHub',
+    loggedIn: '已登录',
     notPersistent: '系统没有可用的加密服务，令牌只在本次运行有效，重启后需要重新登录。',
     expired: 'GitHub 授权已失效 (可能已被吊销)，请重新登录。',
     unreachable: '暂时连不上 GitHub，稍后再试。'
@@ -239,13 +239,13 @@ export default {
     states: {
       unsupported: '不可用',
       idle: '未检查',
-      checking: '正在检查',
-      available: '有新版本',
-      notAvailable: '已是最新版本',
-      downloading: '正在下载',
-      downloaded: '已下载',
-      checkFailed: '无法检查更新',
-      downloadFailed: '下载未完成'
+      checking: '检查中',
+      available: '有更新',
+      notAvailable: '已是最新',
+      downloading: '下载中',
+      downloaded: '待安装',
+      checkFailed: '检查失败',
+      downloadFailed: '下载失败'
     },
     unsupported: {
       dev: '开发模式下不检查更新，安装版中可用。',

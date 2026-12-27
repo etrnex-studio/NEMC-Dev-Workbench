@@ -10,6 +10,7 @@ import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
 import InfoRow from '../../../components/base/InfoRow.vue'
 import InfoRows from '../../../components/base/InfoRows.vue'
+import StatusDot from '../../../components/base/StatusDot.vue'
 
 const GIT_DOWNLOAD = 'https://git-scm.com/downloads'
 const TONES = {
@@ -45,7 +46,11 @@ onMounted(git.detect)
       <CardTitle :title="t('settings.git.title')" :help="t('settings.git.help')" />
     </template>
     <template #header-extra>
-      <NTag v-if="s" size="small" :type="TONES[s.state]" :bordered="false">
+      <span v-if="s && (s.state === 'found' || s.state === 'missing')" class="state-plain">
+        <StatusDot :tone="s.state === 'found' ? 'success' : 'muted'" />
+        {{ t(`settings.git.states.${s.state}`) }}
+      </span>
+      <NTag v-else-if="s" size="small" :type="TONES[s.state]" :bordered="false">
         {{ t(`settings.git.states.${s.state}`) }}
       </NTag>
     </template>
@@ -114,6 +119,14 @@ onMounted(git.detect)
 </template>
 
 <style scoped>
+.state-plain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
+}
+
 .body {
   display: grid;
   gap: var(--nw-sp-3);

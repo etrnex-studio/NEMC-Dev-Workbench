@@ -150,7 +150,7 @@ onMounted(() => {
         <div class="head">
           <div class="head__info">
             <div class="head__title">
-              <span>{{ source.saveName }}</span>
+              <span class="head__name" :title="source.saveName">{{ source.saveName }}</span>
               <NTag
                 v-if="source.state"
                 size="small"
@@ -358,16 +358,37 @@ onMounted(() => {
   padding: var(--nw-sp-3) var(--nw-sp-3) var(--nw-sp-2);
 }
 
+.head__info {
+  flex: 1;
+  min-width: 0;
+}
+
 .head__title {
   display: flex;
   align-items: center;
   gap: var(--nw-sp-2);
+  min-width: 0;
   font-weight: 600;
 }
 
+.head__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.head__title :deep(.n-tag) {
+  flex: none;
+  white-space: nowrap;
+}
+
 .head__meta {
+  overflow: hidden;
   color: var(--nw-text-3);
   font-size: var(--nw-fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .main__view {

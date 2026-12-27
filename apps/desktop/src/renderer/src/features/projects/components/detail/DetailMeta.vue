@@ -18,8 +18,9 @@ async function copyPath(): Promise<void> {
 
 <template>
   <span class="meta">
-    <NTag size="small" :bordered="false" type="info">{{ t(typeKey(project.type)) }}</NTag>
-    <NTag size="small" :bordered="false">{{ t(`projects.location.${project.location}`) }}</NTag>
+    <span class="meta__kind">{{ t(typeKey(project.type)) }}</span>
+    <span class="meta__sep" aria-hidden="true">{{ '·' }}</span>
+    <span class="meta__item">{{ t(`projects.location.${project.location}`) }}</span>
     <NTag
       v-if="project.health !== 'ok'"
       size="small"
@@ -52,8 +53,17 @@ async function copyPath(): Promise<void> {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--nw-sp-2) var(--nw-sp-3);
+  gap: var(--nw-sp-2) var(--nw-sp-2);
   min-width: 0;
+}
+
+.meta__kind {
+  color: var(--nw-text-2);
+  font-weight: 500;
+}
+
+.meta__sep {
+  color: var(--nw-text-3);
 }
 
 .meta__item {
@@ -61,7 +71,7 @@ async function copyPath(): Promise<void> {
   align-items: center;
   gap: 4px;
   min-width: 0;
-  color: var(--nw-text-2);
+  color: var(--nw-text-3);
 }
 
 .path {

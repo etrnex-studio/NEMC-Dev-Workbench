@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * 项目卡片：封面、名称与更多操作、类型与包、平台状态与分支、关系标记与修改时间。
- * 单击选中（右侧面板显示详情），双击或回车打开项目；目录异常时页脚换成处理按钮。
+ * 项目卡片：封面（仅可行动状态显示角标）、三层清爽正文（标题+版本 / 语义状态点+包短标 / Git 分支+时间）。
+ * 单击选中（右侧面板显示完整详情与关系），双击或回车打开项目；目录异常时页脚换成处理按钮。
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NDropdown, NTag } from 'naive-ui'
 import { Ellipsis, GitBranch } from 'lucide-vue-next'
@@ -12,13 +12,13 @@ import type {
   ProjectCard,
   ProjectRelationView
 } from '../../../../../shared/dto/projects'
+import StatusDot, { type StatusDotTone } from '../../../components/base/StatusDot.vue'
 import { fixesOf, HEALTH_TONES, typeKey, type HealthFix } from '../labels'
 import { projectTime, type RelationCounts } from '../project-filters'
 import { dangerOptions, exportOptions } from '../project-menu'
 import { canUpdate, STATUS_TONES, type PlatformInfo } from '../project-platform'
 import { relativeLabel } from '../project-time'
 import CardCover from './card/CardCover.vue'
-import RelationChip from './RelationChip.vue'
 
 export type CardMenuAction =
   'open' | 'openFolder' | 'openEditor' | 'test' | 'remove' | `export:${ExportFormat}`
@@ -46,12 +46,22 @@ const healthy = computed(() => props.project.health === 'ok')
 const git = computed(() => props.project.git)
 const time = computed(() => relativeLabel(t, projectTime(props.project), Date.now()))
 const updatable = computed(() => canUpdate(props.project, props.info ?? null))
-const sub = computed(() =>
-  [
-    t(typeKey(props.project.type)),
-    ...props.project.packKinds.map((k) => t(`projects.packKinds.${k}`))
-  ].join(' · ')
-)
+const packLabel = computed(() => {
+  const shorts = props.project.packKinds.map((k) => t(`projects.packShort.${k}`))
+  return shorts.length > 0 ? shorts.join(' · ') : t(typeKey(props.project.type))
+})
+const statusDisplay = computed<{ label: string; tone: StatusDotTone }>(() => {
+  if (props.info) {
+    const raw = STATUS_TONES[props.info.status]
+    const tone: StatusDotTone =
+      raw === 'success' || raw === 'info' || raw === 'warning' || raw === 'error' ? raw : 'muted'
+    return { label: t(`listing.status.${props.info.status}`), tone }
+  }
+  if (props.project.bindingCount === 0) {
+    return { label: t('projects.card.unbound'), tone: 'muted' }
+  }
+  return { label: t('projects.card.statusUnknown'), tone: 'muted' }
+})
 const menu = computed(() => [
   { key: 'open', label: t('projects.actions.openProject') },
   { key: 'test', label: t('projects.actions.test') },
@@ -69,6 +79,7 @@ const menu = computed(() => [
   ...dangerOptions(t, false)
 ])
 
+const menuOpen = ref(false)
 const onMenu = (key: string | number): void => emit('menu', key as CardMenuAction)
 const open = (): void => void (healthy.value && emit('open'))
 </script>
@@ -79,6 +90,7 @@ const open = (): void => void (healthy.value && emit('open'))
     :class="[
       state ? `is-${state}` : '',
       state === 'selected' ? 'nw-grad-frame nw-beam-top' : '',
+      menuOpen ? 'is-menu-open' : '',
       healthy ? 'is-healthy' : 'is-unhealthy'
     ]"
     role="button"
@@ -93,72 +105,58 @@ const open = (): void => void (healthy.value && emit('open'))
       :type="project.type"
       :preset="project.coverPreset"
       :background-url="project.backgroundUrl"
+      hide-type
     >
       <template #flag>
         <NTag v-if="!healthy" size="small" :bordered="false" :type="HEALTH_TONES[project.health]">
           {{ t(`projects.health.${project.health}`) }}
         </NTag>
-        <NTag v-else-if="updatable" size="small" :bordered="false" type="info">
-          {{ t('projects.card.updatable', { v: project.version }) }}
-        </NTag>
+        <span v-else-if="updatable" class="cover-badge is-info">
+          {{ t('projects.card.updatable') }}
+        </span>
+        <span v-else-if="rel.missing" class="cover-badge is-warning">
+          {{ t('projects.card.missingDeps', { n: rel.missing }) }}
+        </span>
+        <NDropdown
+          v-if="healthy"
+          trigger="click"
+          :options="menu"
+          @select="onMenu"
+          @update:show="(v: boolean) => (menuOpen = v)"
+        >
+          <button
+            type="button"
+            class="cover-more"
+            :aria-label="t('projects.actions.more')"
+            @click.stop
+          >
+            <Ellipsis :size="14" />
+          </button>
+        </NDropdown>
       </template>
     </CardCover>
     <div class="body">
       <div class="title">
         <span class="name" :title="project.name">{{ project.name }}</span>
-        <NDropdown v-if="healthy" trigger="click" :options="menu" @select="onMenu">
-          <NButton
-            class="more"
-            quaternary
-            size="tiny"
-            :aria-label="t('projects.actions.more')"
-            @click.stop
-          >
-            <template #icon><Ellipsis :size="14" /></template>
-          </NButton>
-        </NDropdown>
-      </div>
-      <div class="sub">
-        <span class="ellipsis">{{ sub }}</span>
-        <span class="mono">{{ project.version ? `v${project.version}` : '' }}</span>
+        <span v-if="project.version" class="ver mono">{{ `v${project.version}` }}</span>
       </div>
       <template v-if="healthy">
-        <div class="row">
-          <NTag v-if="info" size="small" :bordered="false" :type="STATUS_TONES[info.status]">
-            {{ t(`listing.status.${info.status}`) }}
-          </NTag>
-          <NTag v-else-if="project.bindingCount === 0" size="small" :bordered="false">
-            {{ t('projects.card.unbound') }}
-          </NTag>
-          <NTag v-else-if="info === null" size="small" :bordered="false">
-            {{ t('projects.card.statusUnknown') }}
-          </NTag>
-          <span class="branch" :title="git?.branch ?? ''">
-            <GitBranch :size="12" />
-            <span v-if="git?.isRepo" class="mono ellipsis">
-              {{ git.branch ?? t('projects.list.noBranch') }}
-            </span>
-            <span v-else class="muted">
-              {{ git ? t('projects.list.noRepo') : t('projects.list.gitUnavailable') }}
-            </span>
-            <span v-if="git && git.changes > 0" class="dirty">{{ `·${git.changes}` }}</span>
+        <div class="meta">
+          <span class="status" :class="`is-${statusDisplay.tone}`">
+            <StatusDot :tone="statusDisplay.tone" />
+            <span>{{ statusDisplay.label }}</span>
           </span>
+          <span class="pack mono ellipsis">{{ packLabel }}</span>
         </div>
         <div class="foot">
-          <span class="rels">
-            <RelationChip
-              v-if="rel.depends"
-              :label="t('projects.card.depends', { n: rel.depends })"
-            />
-            <RelationChip
-              v-if="rel.dependents"
-              :label="t('projects.card.dependents', { n: rel.dependents })"
-            />
-            <NTag v-if="rel.missing" size="small" :bordered="false" type="warning">
-              {{ t('projects.card.missingDeps', { n: rel.missing }) }}
-            </NTag>
-            <span v-if="!rel.depends && !rel.dependents && !rel.missing" class="muted">
-              {{ t('projects.card.noRelations') }}
+          <span class="branch" :title="git?.branch ?? ''">
+            <template v-if="git?.isRepo">
+              <GitBranch :size="12" />
+              <span class="mono ellipsis">{{ git.branch ?? t('projects.list.noBranch') }}</span>
+              <span v-if="git.changes > 0" class="dirty mono">{{ `·${git.changes}` }}</span>
+            </template>
+            <span v-else class="muted">
+              {{ git ? t('projects.list.noRepo') : t('projects.list.gitUnavailable') }}
             </span>
           </span>
           <span class="time">{{ time }}</span>
@@ -193,7 +191,7 @@ const open = (): void => void (healthy.value && emit('open'))
   overflow: hidden;
   contain: layout style;
   content-visibility: auto;
-  contain-intrinsic-size: auto 236px;
+  contain-intrinsic-size: auto 216px;
   border-radius: var(--nw-radius-lg);
   color: var(--nw-text);
   cursor: pointer;
@@ -239,59 +237,153 @@ const open = (): void => void (healthy.value && emit('open'))
   filter: grayscale(1);
 }
 
+/* 压在深色封面图上的高对比角标，兼顾浅色与深色主题可读性 */
+.cover-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--nw-radius-sm);
+  font-size: var(--nw-fs-xs);
+  font-weight: 500;
+  line-height: 1;
+  background: color-mix(in srgb, var(--nw-bg-sunken) 84%, transparent);
+  color: var(--nw-on-color);
+  border: 1px solid color-mix(in srgb, var(--nw-on-color) 20%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.cover-badge.is-info {
+  border-color: color-mix(in srgb, var(--nw-info) 50%, transparent);
+  color: var(--nw-info);
+}
+
+.cover-badge.is-warning {
+  border-color: color-mix(in srgb, var(--nw-warning) 55%, transparent);
+  color: var(--nw-warning);
+}
+
+.cover-more {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--nw-radius-md);
+  background: color-mix(in srgb, var(--nw-bg-sunken) 34%, transparent);
+  color: color-mix(in srgb, var(--nw-on-color) 84%, transparent);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-3px) scale(0.92);
+  pointer-events: none;
+  transition:
+    opacity var(--nw-dur) var(--nw-ease-out),
+    transform var(--nw-dur) var(--nw-ease-out),
+    background-color var(--nw-dur-fast) var(--nw-ease),
+    border-color var(--nw-dur-fast) var(--nw-ease),
+    color var(--nw-dur-fast) var(--nw-ease);
+}
+
+.cover-more:hover {
+  background: color-mix(in srgb, var(--nw-bg-sunken) 60%, transparent);
+  border-color: color-mix(in srgb, var(--nw-on-color) 18%, transparent);
+  color: var(--nw-on-color);
+}
+
+.cover-more:active {
+  transform: scale(0.92);
+}
+
+.card:hover .cover-more,
+.card:focus-within .cover-more,
+.card.is-menu-open .cover-more {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
 .body {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  padding: 6px var(--nw-sp-3) 11px;
+  padding: 10px 14px 12px;
+  min-width: 0;
+}
+
+.title,
+.meta {
+  display: flex;
+  align-items: center;
   min-width: 0;
 }
 
 .title {
-  display: flex;
-  align-items: center;
   gap: 6px;
-  min-width: 0;
-  min-height: 24px;
+  min-height: 22px;
 }
 
 .name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: var(--nw-fs-md);
+  font-size: var(--nw-fs);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.more {
-  opacity: 0;
-  transition: opacity var(--nw-dur) var(--nw-ease);
+.ver {
+  flex: none;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
 }
 
-.card:hover .more,
-.card:focus-within .more,
-.card.is-selected .more {
-  opacity: 1;
+.meta {
+  justify-content: space-between;
+  gap: var(--nw-sp-2);
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
 }
 
-.sub,
-.row {
-  display: flex;
+.status {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  color: var(--nw-text-3);
-  font-size: var(--nw-fs-sm);
-}
-
-.sub {
-  justify-content: space-between;
-  margin-top: -4px;
-}
-
-.row {
   color: var(--nw-text-2);
+  white-space: nowrap;
+}
+
+.status.is-error {
+  color: var(--nw-error);
+}
+
+.status.is-muted {
+  color: var(--nw-text-3);
+}
+
+.pack {
+  flex: 0 1 auto;
+  color: var(--nw-text-3);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nw-sp-2);
+  min-height: 22px;
+  padding-top: 8px;
+  margin-top: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--nw-border) 72%, transparent);
+  color: var(--nw-text-3);
+  font-size: var(--nw-fs-xs);
+}
+
+.foot--fix {
+  justify-content: flex-start;
 }
 
 .branch {
@@ -299,46 +391,35 @@ const open = (): void => void (healthy.value && emit('open'))
   align-items: center;
   gap: 4px;
   min-width: 0;
+  color: var(--nw-text-2);
+}
+
+.branch svg {
+  flex: none;
+  color: var(--nw-text-3);
 }
 
 .dirty {
+  flex: none;
   color: var(--nw-warning);
 }
 
-.foot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  padding-top: 6px;
-  border-top: 1px solid var(--nw-border);
-  color: var(--nw-text-3);
-  font-size: var(--nw-fs-sm);
-}
-
-.foot--fix {
-  gap: var(--nw-sp-2);
-}
-
-.rels {
-  flex: 1;
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-}
-
 .time {
+  flex: none;
+  white-space: nowrap;
+}
+
+.path,
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .path {
-  overflow: hidden;
   color: var(--nw-text-3);
   font-family: var(--nw-mono);
-  font-size: var(--nw-fs-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--nw-fs-xs);
 }
 
 .mono {
@@ -347,9 +428,6 @@ const open = (): void => void (healthy.value && emit('open'))
 
 .ellipsis {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .muted {

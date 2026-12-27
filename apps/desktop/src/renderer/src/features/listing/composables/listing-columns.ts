@@ -8,6 +8,7 @@ import type {
   ListingStatus
 } from '../../../../../shared/dto/listing'
 import type { ProjectLinkView } from '../../../../../shared/dto/projects'
+import StatusDot, { type StatusDotTone } from '../../../components/base/StatusDot.vue'
 import ItemThumb from '../../../components/domain/ItemThumb.vue'
 import ProjectLinkBadge from '../components/ProjectLinkBadge.vue'
 import { formatDateTimeSec } from '../../../lib/date-format'
@@ -88,16 +89,37 @@ function nameCell(row: TableRow, o: ColumnOptions): VNodeChild {
   return h('div', { class: 'name-cell' }, [thumb, text])
 }
 
+const STATUS_DOT: Readonly<Record<ListingStatus, StatusDotTone>> = {
+  online: 'success',
+  accepted: 'success',
+  rejected: 'error',
+  reviewing: 'info',
+  preparing: 'muted',
+  draft: 'warning',
+  scheduled: 'warning',
+  selfTest: 'info',
+  selfTestPreparing: 'muted',
+  onlinePreparing: 'muted',
+  unknown: 'muted'
+}
+
 function statusCell(item: ListingRowView, o: ColumnOptions): VNodeChild {
   const suffix = item.syncPc ? o.t('listing.status.syncSuffix') : ''
-  return h(
-    NTag,
-    { size: 'small', bordered: false, round: true, type: STATUS_TONE[item.status] },
-    {
-      icon: () => h('span', { class: 'status-dot' }),
-      default: () => `${o.t(`listing.status.${item.status}`)}${suffix}`
-    }
-  )
+  const label = `${o.t(`listing.status.${item.status}`)}${suffix}`
+  if (item.status === 'rejected' || item.status === 'scheduled') {
+    return h(
+      NTag,
+      { size: 'small', bordered: false, round: true, type: STATUS_TONE[item.status] },
+      {
+        icon: () => h('span', { class: 'status-dot' }),
+        default: () => label
+      }
+    )
+  }
+  return h('span', { class: 'status-plain' }, [
+    h(StatusDot, { tone: STATUS_DOT[item.status] }),
+    h('span', label)
+  ])
 }
 
 function actionsCell(item: ListingRowView, o: ColumnOptions): VNodeChild {

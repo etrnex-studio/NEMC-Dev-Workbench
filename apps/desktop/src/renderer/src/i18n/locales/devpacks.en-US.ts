@@ -4,32 +4,32 @@ export default {
     'Dev packs are development game clients for testing; download and repair them directly from official channels, with read-only compatibility for existing MC Studio versions.',
   hint: { none: 'Not installed', update: 'Update!', beta: 'Beta!', attention: 'Check' },
   tabs: {
-    local: 'Installed ({n})',
-    channels: 'Official channels',
-    settings: 'Storage & launch'
+    local: 'Local ({n})',
+    channels: 'Channels',
+    settings: 'Settings'
   },
   hero: {
-    defaultLabel: 'Default dev pack',
+    defaultLabel: 'Default',
     runningLabel: 'Default · Running',
-    attentionLabel: 'Default needs attention',
+    attentionLabel: 'Needs attention',
     emptyLabel: 'No dev packs installed',
     noDefaultLabel: 'No complete version available',
     readyHeading: 'Ready to download the official dev pack',
     emptyHeading: 'No local dev packs found',
-    launchAction: 'Launch dev pack',
+    launchAction: 'Launch',
     kpi: {
-      localTitle: 'Installed',
+      localTitle: 'Local',
       localComplete: '{n} ready',
       localNone: 'Not installed',
       officialTitle: 'Official latest',
       officialUpdate: 'Update available',
       officialLatest: 'Up to date',
       officialCheck: 'Click to check',
-      storageTitle: 'Workbench usage',
+      storageTitle: 'Storage',
       policyTitle: 'Retention',
       keepN: '{n}',
       cleanupReady: '{n} to clean',
-      keepLatest: 'Keep latest {n}'
+      keepLatest: 'Keep {n}'
     }
   },
   actions: {

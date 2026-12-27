@@ -61,11 +61,8 @@ watch(
       <PageHeader
         :title="t('nav.platformFeatures')"
         :crumbs="[t('nav.groups.works'), t('nav.platformFeatures')]"
-      >
-        <template #meta>
-          <span>{{ t('marketing.meta') }}</span>
-        </template>
-      </PageHeader>
+        :help="t('marketing.meta')"
+      />
       <template v-if="accountKey && context.data.value?.signedIn">
         <NAlert v-if="context.data.value.demo" type="info" :show-icon="true">{{
           t('marketing.demoNotice')

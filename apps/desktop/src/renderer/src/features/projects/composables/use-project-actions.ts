@@ -66,6 +66,18 @@ export function useProjectActions(changed: () => unknown) {
     }
   }
 
+  /** 打开内置编辑器前提示实验性状态，避免误入未完善功能。 */
+  async function openStudioEditor(id: string): Promise<void> {
+    const ok = await confirm({
+      title: t('projects.studioEditorConfirm.title'),
+      content: t('projects.studioEditorConfirm.content'),
+      positiveText: t('projects.studioEditorConfirm.confirm'),
+      tone: 'warning'
+    })
+    if (!ok) return
+    void run(() => projectsApi.openStudioEditor(id))
+  }
+
   return {
     busyId,
     remove,
@@ -81,6 +93,6 @@ export function useProjectActions(changed: () => unknown) {
     exportProject,
     openFolder: (id: string) => void run(() => projectsApi.openFolder(id)),
     openEditor: (id: string) => void run(() => projectsApi.openEditor(id)),
-    openStudioEditor: (id: string) => void run(() => projectsApi.openStudioEditor(id))
+    openStudioEditor
   }
 }

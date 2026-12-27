@@ -1,6 +1,7 @@
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { CommunityBadges, SquareMetric } from '../../../../../shared/dto/community'
+import type { AnalyticsDateRange, AnalyticsDaySum } from '../../../../../shared/dto/analytics'
+import type { CommunityBadges, SquareMetric, SquareView } from '../../../../../shared/dto/community'
 import type {
   ItemBrief,
   ListingCounts,
@@ -8,6 +9,7 @@ import type {
   ListingStatus
 } from '../../../../../shared/dto/listing'
 import { useLoader } from '../../../composables/use-request'
+import { formatDate } from '../../../lib/date-format'
 import { useBadgesStore } from '../../../stores/badges.store'
 import { useItemBriefsStore } from '../../../stores/item-briefs.store'
 import { useSessionStore } from '../../../stores/session.store'
@@ -27,12 +29,16 @@ export interface HomeTodo {
 export interface HomeStat {
   readonly key: string
   readonly label: string
+  readonly hint: string
   readonly value: string
   readonly delta: string
   readonly down: boolean
+  readonly trend?: readonly number[]
 }
 
 const RECENT = 6
+const TREND_MONTH_DAYS = 30
+const TREND_RECENT_DAYS = 14
 const STATUS_TONE: Partial<Record<ListingStatus, string>> = {
   online: 'success',
   accepted: 'success',
@@ -42,8 +48,74 @@ const STATUS_TONE: Partial<Record<ListingStatus, string>> = {
   scheduled: 'warning'
 }
 
+function recentDateRange(days: number): AnalyticsDateRange {
+  const now = new Date()
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days)
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  return { from: formatDate(start), to: formatDate(end) }
+}
+
+function seriesOf(
+  rows: readonly AnalyticsDaySum[] | null,
+  field: 'diamonds' | 'downloads',
+  tail?: number
+): readonly number[] | undefined {
+  if (!rows || rows.length < 2) return undefined
+  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date))
+  const sliced = tail ? sorted.slice(-tail) : sorted
+  return sliced.length >= 2 ? sliced.map((row) => row.values[field]) : undefined
+}
+
+function buildHomeStats(
+  analysis: SquareView['analysis'] | undefined,
+  rows: readonly AnalyticsDaySum[] | null,
+  t: Translate
+): HomeStat[] {
+  const metric = (spec: {
+    key: string
+    m: SquareMetric | undefined
+    ref: string
+    trend?: readonly number[]
+  }): HomeStat => ({
+    key: spec.key,
+    label: t(`home.stats.${spec.key}`),
+    hint: t(spec.ref),
+    // 数据开关关闭时网页端显示“00”，这里显示占位符
+    value: spec.m ? spec.m.value.toLocaleString() : '—',
+    delta: spec.m ? t(`home.trend.${spec.m.trend}`, { n: spec.m.reference.toLocaleString() }) : '',
+    down: spec.m?.trend === 'down',
+    trend: spec.m ? spec.trend : undefined
+  })
+  return [
+    metric({
+      key: 'monthDiamond',
+      m: analysis?.monthDiamond,
+      ref: 'home.ref.lastMonth',
+      trend: seriesOf(rows, 'diamonds')
+    }),
+    metric({
+      key: 'dayDiamond',
+      m: analysis?.dayDiamond,
+      ref: 'home.ref.avg14',
+      trend: seriesOf(rows, 'diamonds', TREND_RECENT_DAYS)
+    }),
+    metric({
+      key: 'monthDownload',
+      m: analysis?.monthDownload,
+      ref: 'home.ref.lastMonth',
+      trend: seriesOf(rows, 'downloads')
+    }),
+    metric({
+      key: 'dayDownload',
+      m: analysis?.dayDownload,
+      ref: 'home.ref.avg14',
+      trend: seriesOf(rows, 'downloads', TREND_RECENT_DAYS)
+    })
+  ]
+}
+
 /**
- * 首页数据：广场（轮播、最新数据）、新闻、组件计数与最近作品，各自独立加载，一处失败不影响其他卡片；
+ * 首页数据：广场（轮播、最新数据）、新闻、近期日汇总折线、组件计数与最近作品，各自独立加载，一处失败不影响其他卡片；
  * 提醒与侧栏共用 badges store。切换账号时清空后重新读取。
  */
 export function useHome() {
@@ -55,24 +127,11 @@ export function useHome() {
   const news = useLoader(() => homeApi.news())
   const counts = useLoader(() => homeApi.counts())
   const recent = useLoader(() => homeApi.recent(RECENT))
+  const daySums = useLoader(() => homeApi.daySums(recentDateRange(TREND_MONTH_DAYS)))
 
-  const metric = (key: string, m: SquareMetric | undefined, ref: string): HomeStat => ({
-    key,
-    label: t(`home.stats.${key}`),
-    // 数据开关关闭时网页端显示“00”，这里显示占位符
-    value: m ? m.value.toLocaleString() : '—',
-    delta: m ? t(`home.trend.${m.trend}`, { ref: t(ref), n: m.reference.toLocaleString() }) : '',
-    down: m?.trend === 'down'
-  })
-  const stats = computed<HomeStat[]>(() => {
-    const a = square.data.value?.analysis ?? undefined
-    return [
-      metric('monthDiamond', a?.monthDiamond, 'home.ref.lastMonth'),
-      metric('dayDiamond', a?.dayDiamond, 'home.ref.avg14'),
-      metric('monthDownload', a?.monthDownload, 'home.ref.lastMonth'),
-      metric('dayDownload', a?.dayDownload, 'home.ref.avg14')
-    ]
-  })
+  const stats = computed<HomeStat[]>(() =>
+    buildHomeStats(square.data.value?.analysis, daySums.data.value, t)
+  )
   const todos = computed<HomeTodo[]>(() => [
     ...listingTodos(counts.data.value, t),
     ...badgeTodos(badges.badges, t)
@@ -84,6 +143,11 @@ export function useHome() {
   })
 
   const accountKey = computed(() => session.view?.activeId ?? null)
+  const canLoadTrend = computed(() =>
+    Boolean(
+      accountKey.value && square.data.value?.dataAnalysisVisible && square.data.value?.analysis
+    )
+  )
 
   watch(
     () => recent.data.value?.items.map((r) => r.id) ?? [],
@@ -92,12 +156,19 @@ export function useHome() {
   watch(
     accountKey,
     (key) => {
-      for (const loader of [square, news, counts, recent]) {
+      for (const loader of [square, news, counts, recent, daySums]) {
         loader.reset()
-        if (key) void loader.load()
+        if (key && loader !== daySums) void loader.load()
       }
       // 有账号时顺带刷新提醒，与侧栏显示的一致
       if (key) void badges.refresh()
+    },
+    { immediate: true }
+  )
+  watch(
+    canLoadTrend,
+    (ready) => {
+      if (ready && !daySums.data.value && !daySums.loading.value) void daySums.load()
     },
     { immediate: true }
   )
@@ -120,13 +191,18 @@ function toCounters(c: ListingCounts | null, unread: number | null, t: Translate
 }
 
 function toWork(r: ListingRowView, brief: ItemBrief | null, t: Translate): RecentWork {
+  const rawType = brief?.typeName ?? ''
+  const typeName =
+    rawType.toLowerCase() === 'add_ons' || rawType.toLowerCase() === 'addon'
+      ? t('listing.types.addon')
+      : rawType
   return {
     id: r.id,
     name: r.name,
     iconUrl: brief?.iconUrl ?? '',
     statusLabel: t(`listing.status.${r.status}`),
     statusTone: STATUS_TONE[r.status] ?? 'text-3',
-    typeName: brief?.typeName ?? '',
+    typeName,
     time: r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : ''
   }
 }

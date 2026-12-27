@@ -84,6 +84,9 @@ const tileColor = (id: string): string => {
           >
             <path d="M0 0 L8 4 L0 8 z" class="arrow" />
           </marker>
+          <clipPath id="nw-graph-node-text">
+            <rect x="44" y="0" :width="NODE_W - 50" :height="NODE_H" />
+          </clipPath>
         </defs>
         <g
           v-for="e in edges"
@@ -131,8 +134,11 @@ const tileColor = (id: string): string => {
             width="32"
             height="32"
           />
-          <text x="46" y="19" class="name">{{ byId.get(n.id)?.name }}</text>
-          <text x="46" y="34" class="sub">{{ byId.get(n.id)?.version ?? '' }}</text>
+          <title>{{ byId.get(n.id)?.name ?? '' }}</title>
+          <g clip-path="url(#nw-graph-node-text)">
+            <text x="46" y="19" class="name">{{ byId.get(n.id)?.name }}</text>
+            <text x="46" y="34" class="sub">{{ byId.get(n.id)?.version ?? '' }}</text>
+          </g>
         </g>
       </svg>
     </div>
@@ -195,7 +201,7 @@ const tileColor = (id: string): string => {
 .node .sub {
   fill: var(--nw-text-3);
   font-family: var(--nw-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .edge path {
@@ -207,7 +213,7 @@ const tileColor = (id: string): string => {
 .edge text {
   fill: var(--nw-text-3);
   font-family: var(--nw-mono);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .edge.is-bad path {

@@ -26,7 +26,7 @@ const { t } = useI18n()
   <NCard size="small" class="works">
     <template #header>{{ t('home.worksTitle') }}</template>
     <template #header-extra>
-      <NButton text type="primary" size="small" icon-placement="right" @click="emit('all')">
+      <NButton text size="small" class="works__all" icon-placement="right" @click="emit('all')">
         <template #icon><ArrowRight :size="14" /></template>
         {{ t('home.worksAll') }}
       </NButton>
@@ -46,7 +46,7 @@ const { t } = useI18n()
           :style="{ '--i': i, '--tone': `var(--nw-${w.statusTone})` }"
           @click="emit('open', w.id)"
         >
-          <ItemThumb :url="w.iconUrl" :name="w.name" :size="44" />
+          <ItemThumb :url="w.iconUrl" :name="w.name" :size="36" />
           <span class="work__text">
             <b>{{ w.name }}</b>
             <small>{{ [w.typeName, w.time].filter(Boolean).join(' · ') }}</small>
@@ -70,13 +70,22 @@ const { t } = useI18n()
 }
 
 .works :deep(.n-card-content) {
-  padding-top: var(--nw-sp-3);
+  padding: var(--nw-sp-2) var(--nw-sp-3);
+}
+
+.works__all {
+  color: var(--nw-text-3);
+  font-size: var(--nw-fs-xs);
+}
+
+.works__all:hover {
+  color: var(--nw-text);
 }
 
 .works__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--nw-sp-3);
+  gap: var(--nw-sp-1) var(--nw-sp-2);
 }
 
 .work {
@@ -84,10 +93,10 @@ const { t } = useI18n()
   align-items: center;
   gap: var(--nw-sp-3);
   min-width: 0;
-  padding: var(--nw-sp-3);
-  border: 1px solid var(--nw-border);
+  padding: var(--nw-sp-2) 10px;
+  border: 1px solid transparent;
   border-radius: var(--nw-radius-md);
-  background: color-mix(in srgb, var(--nw-bg-strong) 26%, var(--nw-bg-raised));
+  background: transparent;
   color: var(--nw-text);
   font: inherit;
   text-align: left;
@@ -98,8 +107,8 @@ const { t } = useI18n()
 }
 
 .work:hover {
-  border-color: var(--nw-border-control);
-  background: color-mix(in srgb, var(--nw-bg-strong) 56%, var(--nw-bg-raised));
+  border-color: var(--nw-border);
+  background: color-mix(in srgb, var(--nw-bg-strong) 48%, transparent);
 }
 
 .work__text {
@@ -132,6 +141,7 @@ const { t } = useI18n()
   gap: 6px;
   font-size: var(--nw-fs-xs);
   color: var(--tone);
+  white-space: nowrap;
 }
 
 .work__status i {

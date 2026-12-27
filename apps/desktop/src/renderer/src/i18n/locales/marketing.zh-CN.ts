@@ -130,7 +130,7 @@ const marketing = {
     date: '申请日期',
     datePlaceholder: '请选择秒杀日期',
     itemId: '模组ID',
-    itemIdPlaceholder: '此处输入模组ID',
+    itemIdPlaceholder: '搜索模组名称或输入模组ID',
     item: '模组详情',
     itemName: '申请模组',
     appliedAt: '申请时间',

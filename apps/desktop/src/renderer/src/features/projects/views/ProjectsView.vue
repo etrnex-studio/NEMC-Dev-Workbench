@@ -58,7 +58,6 @@ const workspace = useProjectsWorkspace({
 })
 provide(WORKSPACE, workspace)
 
-const bound = computed(() => all.value.filter((p) => p.bindingCount > 0).length)
 const relOf = (id: string): RelationCounts => ({
   depends: relations.value.filter((r) => r.from === id).length,
   dependents: relations.value.filter((r) => r.to === id).length,
@@ -88,12 +87,11 @@ onBeforeUnmount(projectsApi.onChanged(() => void projects.load()))
 
 <template>
   <PageLayout>
-    <PageHeader :title="t('nav.projects')">
-      <template v-if="overview && configured" #meta>
-        <span>{{ t('projects.list.local', { n: all.length }) }}</span>
-        <span>{{ t('projects.list.boundCount', { n: bound }) }}</span>
-        <span>{{ t('projects.list.relationCount', { n: relations.length }) }}</span>
-      </template>
+    <PageHeader
+      :title="t('nav.projects')"
+      :crumbs="[t('nav.groups.create'), t('nav.projects')]"
+      :help="t('projects.library.intro')"
+    >
       <template #actions>
         <NTooltip>
           <template #trigger>

@@ -258,7 +258,7 @@ function onMove(e: MouseEvent): void {
 
 .chart__grid text {
   fill: var(--nw-text-3);
-  font-size: 11px;
+  font-size: var(--nw-fs-xs);
 }
 
 .chart__cursor {

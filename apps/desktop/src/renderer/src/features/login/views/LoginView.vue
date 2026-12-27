@@ -22,12 +22,11 @@ const { demo } = useLogin()
 <template>
   <PageLayout>
     <div class="login">
-      <PageHeader :title="t('login.title')" :crumbs="[t('nav.groups.account'), t('login.title')]">
-        <template #meta>
-          <span>{{ t('login.meta.partition') }}</span>
-          <span>{{ t('login.meta.local') }}</span>
-        </template>
-      </PageHeader>
+      <PageHeader
+        :title="t('login.title')"
+        :crumbs="[t('nav.groups.account'), t('login.title')]"
+        :help="`${t('login.meta.partition')}\n${t('login.meta.local')}`"
+      />
       <div class="login__methods" role="radiogroup">
         <OptionCard
           class="nw-rise"
@@ -50,7 +49,7 @@ const { demo } = useLogin()
       </div>
       <p class="login__demo nw-rise" style="--i: 2">
         <span>{{ t('login.demo.hint') }}</span>
-        <NButton text type="primary" @click="demo">{{ t('login.demo.action') }}</NButton>
+        <NButton text class="login__demo-link" @click="demo">{{ t('login.demo.action') }}</NButton>
       </p>
       <div class="login__panel nw-rise" style="--i: 3">
         <Transition :name="panelTransition" mode="out-in">
@@ -72,9 +71,20 @@ const { demo } = useLogin()
   color: var(--nw-text-3);
 }
 
+.login__demo-link {
+  color: var(--nw-text-2);
+}
+
+.login__demo-link:hover {
+  color: var(--nw-text);
+}
+
 .login {
   display: grid;
   gap: var(--nw-sp-4);
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
 }
 
 .login__methods {

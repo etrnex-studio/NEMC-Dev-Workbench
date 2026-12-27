@@ -50,11 +50,11 @@ watch(
 
 <template>
   <PageLayout>
-    <PageHeader :title="t('nav.feedback')" :crumbs="[t('nav.groups.works'), t('nav.feedback')]">
-      <template #meta>
-        <span>{{ t('community.feedback.meta') }}</span>
-      </template>
-    </PageHeader>
+    <PageHeader
+      :title="t('nav.feedback')"
+      :crumbs="[t('nav.groups.works'), t('nav.feedback')]"
+      :help="t('community.feedback.meta')"
+    />
     <template v-if="accountKey">
       <NTabs v-model:value="tab" type="line">
         <NTab

@@ -2,6 +2,7 @@ import { computed, h, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NTag, type DataTableColumns } from 'naive-ui'
 import type { CommunitySortOrder, PlayerFeedback } from '../../../../../shared/dto/community'
+import StatusDot from '../../../components/base/StatusDot.vue'
 import ImageStrip from '../components/ImageStrip.vue'
 import { formatDateTimeSec } from '../../../lib/date-format'
 
@@ -18,6 +19,23 @@ export const itemCell = (name: string, id: string) =>
     h('div', { class: 'item-cell__name', title: name }, name || '-'),
     h('div', { class: 'item-cell__id' }, id)
   ])
+
+/** 回复状态单元格：已回复用静默语义圆点，未回复保留浅底警示胶囊。 */
+export function replyStatusCell(replied: boolean, t: (key: string) => string) {
+  if (!replied) {
+    return h(NTag, { size: 'small', bordered: false, type: 'warning' }, () =>
+      t('community.comment.unreplied')
+    )
+  }
+  return h(
+    'span',
+    {
+      style:
+        'display:inline-flex;align-items:center;gap:6px;font-size:var(--nw-fs-xs);color:var(--nw-text-2);white-space:nowrap'
+    },
+    [h(StatusDot, { tone: 'success' }), t('community.comment.replied')]
+  )
+}
 
 /** 组件冲突的内容展开成一行；其余反馈原样显示。 */
 export function useFeedbackText() {
@@ -87,10 +105,7 @@ export function useFeedbackColumns(handlers: Handlers) {
       title: t('community.feedback.columns.status'),
       key: 'reply',
       width: 96,
-      render: (r) =>
-        h(NTag, { size: 'small', bordered: false, type: r.reply ? 'success' : 'warning' }, () =>
-          t(r.reply ? 'community.comment.replied' : 'community.comment.unreplied')
-        )
+      render: (r) => replyStatusCell(Boolean(r.reply), t)
     }
   ])
 }

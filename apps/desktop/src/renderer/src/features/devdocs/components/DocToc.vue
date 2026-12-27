@@ -26,7 +26,7 @@ function jump(id: string): void {
     :show-arrow="false"
   >
     <template #trigger>
-      <NButton class="toc-button" type="primary" circle size="large" :aria-label="t('devdocs.toc')">
+      <NButton class="toc-button" circle size="large" :aria-label="t('devdocs.toc')">
         <template #icon><ListTree :size="18" /></template>
       </NButton>
     </template>
@@ -53,6 +53,8 @@ function jump(id: string): void {
   position: absolute;
   right: var(--nw-sp-6);
   bottom: var(--nw-sp-6);
+  background: var(--nw-bg-overlay);
+  border: 1px solid var(--nw-border-strong);
   box-shadow: 0 4px 14px var(--nw-shadow);
 }
 

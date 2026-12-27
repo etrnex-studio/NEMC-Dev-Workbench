@@ -9,6 +9,7 @@ import { NButton, NDropdown, NTag, NTooltip, type DropdownOption } from 'naive-u
 import { Ellipsis, Play } from 'lucide-vue-next'
 import type { DevPackVersion } from '../../../../../shared/dto/devpacks'
 import { formatBytes } from '../../../components/base/format-bytes'
+import StatusDot from '../../../components/base/StatusDot.vue'
 
 const props = defineProps<{
   version: DevPackVersion
@@ -105,38 +106,35 @@ function onMenu(key: string | number): void {
       <span class="row__main">{{ parts.main }}</span>
       <span class="row__build">{{ parts.build }}</span>
     </div>
+    <span class="row__source">{{ t(`devpacks.source.${version.source}`) }}</span>
     <div class="row__tags">
-      <NTag
-        size="small"
-        :type="version.source === 'workbench' ? 'info' : 'default'"
-        :bordered="false"
-      >
-        {{ t(`devpacks.source.${version.source}`) }}
-      </NTag>
       <NTooltip v-if="problem" :disabled="!problem.note">
         <template #trigger>
           <NTag size="small" :type="problem.tone" :bordered="false">{{ problem.label }}</NTag>
         </template>
         {{ problem.note }}
       </NTooltip>
-      <NTag v-if="version.inUse" size="small" type="success" :bordered="false">
+      <span v-if="version.inUse" class="row__flag is-info">
+        <StatusDot tone="info" pulse />
         {{ t('devpacks.live.running') }}
-      </NTag>
-      <NTag v-else-if="downloading" size="small" type="info" :bordered="false">
+      </span>
+      <span v-else-if="downloading" class="row__flag is-info">
+        <StatusDot tone="info" pulse />
         {{ t('devpacks.live.downloading') }}
-      </NTag>
-      <NTag v-if="version.isDefault" size="small" type="primary" :bordered="false">
+      </span>
+      <span v-if="version.isDefault" class="row__flag is-success">
+        <StatusDot tone="success" />
         {{ t('devpacks.defaultTag') }}
-      </NTag>
-      <span v-if="version.isLatest" class="latest">{{ t('devpacks.latestTag') }}</span>
+      </span>
+      <span v-if="version.isLatest" class="latest"><i />{{ t('devpacks.latestTag') }}</span>
     </div>
     <span class="row__size" :class="{ 'is-pending': displaySize === null }">
       {{ displaySize === null ? t('devpacks.size.pending') : formatBytes(displaySize) }}
     </span>
     <NButton
       size="small"
-      type="primary"
-      secondary
+      :type="version.isDefault ? 'primary' : 'default'"
+      :secondary="version.isDefault"
       :disabled="version.status === 'incomplete' || Boolean(downloading)"
       :loading="launching"
       @click="emit('launch')"
@@ -158,10 +156,10 @@ function onMenu(key: string | number): void {
 </template>
 
 <style scoped>
-/* 版本号、标签、（弹性空白）、大小、启动、更多：宽屏单行对齐，窄屏标签自动换行到第二行 */
+/* 版本号、来源、状态点、（弹性空白）、大小、启动、更多：宽屏单行对齐，窄屏状态自动换行 */
 .row {
   display: grid;
-  grid-template-columns: minmax(140px, 168px) minmax(0, 1fr) 88px auto auto;
+  grid-template-columns: minmax(140px, 162px) 92px minmax(0, 1fr) 82px auto auto;
   align-items: center;
   gap: var(--nw-sp-3);
   min-width: 0;
@@ -174,12 +172,12 @@ function onMenu(key: string | number): void {
 }
 
 .row.is-default {
-  background: color-mix(in srgb, var(--nw-primary-soft) 72%, transparent);
+  background: color-mix(in srgb, var(--nw-primary-soft) 44%, transparent);
   box-shadow: inset 2px 0 0 var(--nw-primary);
 }
 
 .row.is-default:hover {
-  background: var(--nw-primary-soft);
+  background: color-mix(in srgb, var(--nw-primary-soft) 72%, transparent);
 }
 
 .row.is-broken:not(.is-default) {
@@ -210,23 +208,47 @@ function onMenu(key: string | number): void {
   color: var(--nw-error);
 }
 
+.row__source {
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .row__tags {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--nw-sp-1);
+  align-items: center;
+  gap: var(--nw-sp-3);
   min-width: 0;
 }
 
-/* “最新”用金色强调，只用于这里 */
+.row__flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
+  white-space: nowrap;
+}
+
+/* “最新”用金色点与金色文字克制强调，只用于这里 */
 .latest {
-  padding: 0 7px;
-  border: 1px solid var(--nw-gold);
-  border-radius: var(--nw-radius-sm);
-  background: var(--nw-gold-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--nw-gold);
   font-size: var(--nw-fs-xs);
-  font-weight: 600;
-  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.latest i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--nw-gold);
 }
 
 .row__size {
@@ -248,9 +270,14 @@ function onMenu(key: string | number): void {
     row-gap: var(--nw-sp-2);
   }
 
-  .row__tags {
+  .row__source {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+
+  .row__tags {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
 }
 </style>

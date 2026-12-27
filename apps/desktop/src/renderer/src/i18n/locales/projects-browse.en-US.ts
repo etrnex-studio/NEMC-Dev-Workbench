@@ -55,13 +55,13 @@ export default {
     modified: 'Modified'
   },
   card: {
-    updatable: 'Update {v}',
-    unbound: 'Not linked',
-    statusUnknown: 'Status unknown',
+    updatable: 'Update',
+    unbound: 'Unlinked',
+    statusUnknown: 'Unknown',
     depends: 'Uses {n}',
     dependents: 'Used by {n}',
     noRelations: 'No related projects',
-    missingDeps: 'Missing prerequisites: {n}'
+    missingDeps: 'Missing {n}'
   },
   inspector: {
     detail: 'Details',
@@ -85,8 +85,7 @@ export default {
     unboundHint:
       'Not linked to a platform component yet. Link one to see its review status and version here.',
     relations: 'Relations',
-    noRelations:
-      'No relations. Add prerequisites in the project overview; dependencies declared in manifest.json are also detected.',
+    noRelations: 'No prerequisites yet',
     dependsOn: 'Uses',
     dependsOnHint: 'this project uses',
     dependedBy: 'Used by',

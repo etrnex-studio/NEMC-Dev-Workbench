@@ -8,6 +8,7 @@ import { NAlert, NButton, NCard, NProgress, NSpin, NTag } from 'naive-ui'
 import CardTitle from '../../../components/base/CardTitle.vue'
 import InfoRow from '../../../components/base/InfoRow.vue'
 import InfoRows from '../../../components/base/InfoRows.vue'
+import StatusDot from '../../../components/base/StatusDot.vue'
 import { formatBytes } from '../../../components/base/format-bytes'
 import { useMcdk } from '../composables/use-tools'
 import { toolsApi } from '../tools-api'
@@ -53,7 +54,11 @@ onMounted(mcdk.load)
       />
     </template>
     <template #header-extra>
-      <NTag v-if="s" size="small" :type="TONES[s.state]" :bordered="false">
+      <span v-if="s && (s.state === 'found' || s.state === 'missing')" class="state-plain">
+        <StatusDot :tone="s.state === 'found' ? 'success' : 'muted'" />
+        {{ t(`settings.mcdk.states.${s.state}`) }}
+      </span>
+      <NTag v-else-if="s" size="small" :type="TONES[s.state]" :bordered="false">
         {{ t(`settings.mcdk.states.${s.state}`) }}
       </NTag>
     </template>
@@ -108,12 +113,14 @@ onMounted(mcdk.load)
             </InfoRow>
             <InfoRow v-if="usable" :label="t('settings.mcdk.parts')">
               <span class="parts">
-                <NTag size="tiny" :bordered="false" :type="s.lane ? 'success' : 'default'">
+                <span class="part">
+                  <StatusDot :tone="s.lane ? 'success' : 'muted'" />
                   {{ t('settings.mcdk.lane') }}
-                </NTag>
-                <NTag size="tiny" :bordered="false" :type="s.profiler ? 'success' : 'default'">
+                </span>
+                <span class="part">
+                  <StatusDot :tone="s.profiler ? 'success' : 'muted'" />
                   {{ t('settings.mcdk.profiler') }}
-                </NTag>
+                </span>
               </span>
             </InfoRow>
           </InfoRows>
@@ -177,9 +184,25 @@ onMounted(mcdk.load)
   gap: var(--nw-sp-3);
 }
 
+.state-plain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
+}
+
 .parts {
   display: inline-flex;
-  gap: var(--nw-sp-1);
+  gap: var(--nw-sp-3);
+}
+
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
 }
 
 .progress {

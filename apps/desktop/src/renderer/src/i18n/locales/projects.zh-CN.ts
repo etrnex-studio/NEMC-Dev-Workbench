@@ -55,6 +55,12 @@ export default {
     title: '从工作台移除',
     content: '只删除“{name}”的登记，不操作文件，后续可重新登记。'
   },
+  studioEditorConfirm: {
+    title: '启动实验性编辑器',
+    content:
+      '内置编辑器目前仍处于实验性阶段，部分功能可能尚不完善，建议提前备份项目文件。确认继续使用吗？',
+    confirm: '继续使用'
+  },
   library: {
     title: '选择资源库位置',
     intro: '资源库是存放项目的文件夹：新建与导入的项目，工作台自身的索引与缓存都存放在此处。',

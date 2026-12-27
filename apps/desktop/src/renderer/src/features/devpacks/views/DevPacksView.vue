@@ -7,7 +7,6 @@ import { CloudDownload, RefreshCw } from 'lucide-vue-next'
 import { compareVersions } from '@workbench/shared'
 import type { DevPacksOverview } from '../../../../../shared/dto/devpacks'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
-import CardTitle from '../../../components/base/CardTitle.vue'
 import EmptyState from '../../../components/base/EmptyState.vue'
 import { formatBytes } from '../../../components/base/format-bytes'
 import PageHeader from '../../../components/base/PageHeader.vue'
@@ -133,10 +132,11 @@ onMounted(() => void packs.rescan())
 
 <template>
   <PageLayout>
-    <PageHeader :title="t('nav.devpacks')" :crumbs="[t('nav.groups.tools'), t('nav.devpacks')]">
-      <template #meta>
-        <span>{{ t('devpacks.intro') }}</span>
-      </template>
+    <PageHeader
+      :title="t('nav.devpacks')"
+      :crumbs="[t('nav.groups.tools'), t('nav.devpacks')]"
+      :help="`${t('devpacks.intro')}\n${t('devpacks.list.note')}`"
+    >
       <template v-if="supported" #actions>
         <NButton :loading="packs.checkingUpdates.value" @click="packs.checkUpdates">
           <template #icon><CloudDownload :size="16" /></template>
@@ -209,12 +209,6 @@ onMounted(() => void packs.rescan())
           <Transition name="nw-fade" mode="out-in">
             <div v-if="activeTab === 'local'" key="local" class="devpacks__panel">
               <NCard v-if="ordered.length" size="small" class="devpacks__card">
-                <template #header>
-                  <CardTitle
-                    :title="t('devpacks.list.title', { n: ordered.length })"
-                    :help="t('devpacks.list.note')"
-                  />
-                </template>
                 <div class="devpacks__list">
                   <div v-for="(version, i) in ordered" :key="version.path" class="devpacks__item">
                     <DevPackRow

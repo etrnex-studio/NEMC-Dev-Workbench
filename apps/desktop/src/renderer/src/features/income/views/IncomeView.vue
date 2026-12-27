@@ -66,11 +66,11 @@ watch(
 <template>
   <PageLayout>
     <div class="income">
-      <PageHeader :title="t('nav.income')" :crumbs="[t('nav.groups.data'), t('nav.income')]">
-        <template #meta>
-          <span>{{ t('income.meta') }}</span>
-        </template>
-      </PageHeader>
+      <PageHeader
+        :title="t('nav.income')"
+        :crumbs="[t('nav.groups.data'), t('nav.income')]"
+        :help="t('income.meta')"
+      />
       <template v-if="accountKey && state.data.value?.signedIn">
         <NAlert v-if="state.data.value.demo" type="info" :show-icon="true">{{
           t('income.demoNotice')

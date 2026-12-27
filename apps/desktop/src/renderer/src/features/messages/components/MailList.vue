@@ -141,7 +141,9 @@ function onScroll(event: Event): void {
 
 .mail__time {
   font-size: var(--nw-fs-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--nw-text-3);
+  white-space: nowrap;
 }
 
 .mails__loading,

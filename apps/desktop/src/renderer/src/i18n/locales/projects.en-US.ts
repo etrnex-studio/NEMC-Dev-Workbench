@@ -56,6 +56,12 @@ export default {
     content:
       'Only the registration of "{name}" is removed; files are not touched. You can register it again later.'
   },
+  studioEditorConfirm: {
+    title: 'Launch experimental editor',
+    content:
+      'The built-in editor is an experimental feature and may be incomplete. Backing up your project files first is recommended. Continue?',
+    confirm: 'Continue'
+  },
   library: {
     title: 'Choose a library location',
     intro:

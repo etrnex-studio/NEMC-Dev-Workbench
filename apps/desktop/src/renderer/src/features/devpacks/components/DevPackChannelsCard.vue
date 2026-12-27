@@ -182,7 +182,7 @@ const actionLabel = (match: LocalMatch): string =>
             <NTooltip v-if="v.isRecommended">
               <template #trigger>
                 <span v-if="track === 'stable'" class="latest">
-                  {{ t('devpacks.channels.latestStable') }}
+                  <i />{{ t('devpacks.channels.latestStable') }}
                 </span>
                 <NTag v-else size="small" type="info" :bordered="false">
                   {{ t('devpacks.channels.latestBeta') }}
@@ -277,16 +277,17 @@ const actionLabel = (match: LocalMatch): string =>
   padding: var(--nw-sp-4);
   border: 1px solid var(--nw-border);
   border-radius: var(--nw-radius-md);
-}
-.featured.is-stable {
   background:
-    radial-gradient(360px 140px at 0% 0%, var(--nw-gold-soft), transparent 72%),
+    radial-gradient(360px 140px at 0% 0%, var(--track-soft), transparent 72%),
     color-mix(in srgb, var(--nw-bg-strong) 26%, var(--nw-bg-raised));
 }
-.featured.is-beta {
-  background:
-    radial-gradient(360px 140px at 0% 0%, var(--nw-info-soft), transparent 72%),
-    color-mix(in srgb, var(--nw-bg-strong) 26%, var(--nw-bg-raised));
+.is-stable {
+  --track-color: var(--nw-gold);
+  --track-soft: var(--nw-gold-soft);
+}
+.is-beta {
+  --track-color: var(--nw-info);
+  --track-soft: var(--nw-info-soft);
 }
 .featured__left {
   display: grid;
@@ -345,19 +346,12 @@ const actionLabel = (match: LocalMatch): string =>
 .ch-row:hover {
   background: color-mix(in srgb, var(--nw-bg-strong) 48%, transparent);
 }
-.ch-row.is-recommended.is-stable {
-  background: color-mix(in srgb, var(--nw-gold-soft) 72%, transparent);
-  box-shadow: inset 2px 0 0 var(--nw-gold);
+.ch-row.is-recommended {
+  background: color-mix(in srgb, var(--track-soft) 72%, transparent);
+  box-shadow: inset 2px 0 0 var(--track-color);
 }
-.ch-row.is-recommended.is-stable:hover {
-  background: var(--nw-gold-soft);
-}
-.ch-row.is-recommended.is-beta {
-  background: color-mix(in srgb, var(--nw-info-soft) 72%, transparent);
-  box-shadow: inset 2px 0 0 var(--nw-info);
-}
-.ch-row.is-recommended.is-beta:hover {
-  background: var(--nw-info-soft);
+.ch-row.is-recommended:hover {
+  background: var(--track-soft);
 }
 .ch-row__main {
   font-size: var(--nw-fs-md);
@@ -374,14 +368,19 @@ const actionLabel = (match: LocalMatch): string =>
   min-width: 0;
 }
 .latest {
-  padding: 0 7px;
-  border: 1px solid var(--nw-gold);
-  border-radius: var(--nw-radius-sm);
-  background: var(--nw-gold-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--nw-gold);
   font-size: var(--nw-fs-xs);
-  font-weight: 600;
-  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.latest i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--nw-gold);
 }
 .ch-row__size {
   color: var(--nw-text-2);

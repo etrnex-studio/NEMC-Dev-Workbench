@@ -51,10 +51,8 @@ onMounted(() => {
     <PageHeader
       :title="t('projects.mcstudio.title')"
       :crumbs="[t('nav.groups.create'), t('nav.projects')]"
+      :help="t('projects.mcstudio.desc')"
     >
-      <template #meta>
-        <span>{{ t('projects.mcstudio.desc') }}</span>
-      </template>
       <template #actions>
         <NButton @click="back">
           <template #icon><ArrowLeft :size="14" /></template>

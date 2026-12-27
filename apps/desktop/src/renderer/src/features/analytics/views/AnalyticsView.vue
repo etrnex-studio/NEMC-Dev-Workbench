@@ -3,7 +3,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { NAlert, NBadge, NButton, NCard, NTab, NTabs, NTag } from 'naive-ui'
+import { NAlert, NBadge, NButton, NCard, NTab, NTabs } from 'naive-ui'
 import type { AnalyticsTab } from '../../../../../shared/dto/analytics'
 import EmptyState from '../../../components/base/EmptyState.vue'
 import PageHeader from '../../../components/base/PageHeader.vue'
@@ -82,11 +82,11 @@ watch(
 
 <template>
   <PageLayout>
-    <PageHeader :title="t('nav.analytics')" :crumbs="[t('nav.groups.data'), t('nav.analytics')]">
-      <template #meta>
-        <span>{{ t('analytics.meta') }}</span>
-      </template>
-    </PageHeader>
+    <PageHeader
+      :title="t('nav.analytics')"
+      :crumbs="[t('nav.groups.data'), t('nav.analytics')]"
+      :help="t('analytics.meta')"
+    />
     <template v-if="accountKey && context.data.value?.signedIn && context.data.value.visible">
       <NAlert v-if="context.data.value.demo" type="info">{{ t('analytics.demoNotice') }}</NAlert>
       <NTabs
@@ -97,8 +97,7 @@ watch(
       >
         <NTab v-for="c in TABS" :key="c" :name="c">{{ t(`analytics.categories.${c}`) }}</NTab>
       </NTabs>
-      <div class="pages">
-        <NTag :bordered="false" size="small">{{ t('analytics.platform') }}</NTag>
+      <div v-if="PAGES[tab].length > 1" class="pages">
         <NTabs
           :value="page"
           type="segment"

@@ -38,10 +38,12 @@ const shown = computed(() => props.favorites.slice(0, 8))
               :key="item.path"
               size="small"
               secondary
+              class="welcome__item"
+              :title="item.title"
               @click="emit('open', item.path)"
             >
               <template #icon><Star :size="14" /></template>
-              {{ item.title }}
+              <span class="welcome__item-text">{{ item.title }}</span>
             </NButton>
           </div>
         </div>
@@ -76,5 +78,21 @@ const shown = computed(() => props.favorites.slice(0, 8))
   justify-content: center;
   gap: var(--nw-sp-2);
   max-width: 560px;
+}
+
+.welcome__item {
+  max-width: 240px;
+}
+
+.welcome__item :deep(.n-button__content) {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.welcome__item-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

@@ -4,32 +4,32 @@ export default {
     '开发包是测试用的开发版游戏客户端；支持从官方渠道直接下载与修复，也可只读兼容 MC Studio 已有版本。',
   hint: { none: '未安装', update: 'Update!', beta: 'Beta!', attention: '需处理' },
   tabs: {
-    local: '本机版本 ({n})',
-    channels: '官方版本渠道',
-    settings: '存储与启动设置'
+    local: '本机 ({n})',
+    channels: '官方渠道',
+    settings: '设置'
   },
   hero: {
-    defaultLabel: '默认开发包',
-    runningLabel: '默认 (运行中)',
-    attentionLabel: '默认版本需处理',
+    defaultLabel: '默认',
+    runningLabel: '默认 · 运行中',
+    attentionLabel: '默认需处理',
     emptyLabel: '尚未安装开发包',
-    noDefaultLabel: '没有可用的完整版本',
+    noDefaultLabel: '无可用完整版本',
     readyHeading: '可直接下载官方开发包',
     emptyHeading: '未检测到本地开发包',
-    launchAction: '启动开发包',
+    launchAction: '启动',
     kpi: {
-      localTitle: '本机版本',
+      localTitle: '本机',
       localComplete: '{n} 个完整',
       localNone: '未安装',
       officialTitle: '官方最新',
       officialUpdate: '可下载更新',
       officialLatest: '已是最新',
       officialCheck: '点击检查',
-      storageTitle: '工作台占用',
+      storageTitle: '占用',
       policyTitle: '保留策略',
       keepN: '{n} 个',
       cleanupReady: '{n} 个可清理',
-      keepLatest: '保留最新 {n} 个'
+      keepLatest: '保留 {n} 个'
     }
   },
   actions: {
@@ -84,7 +84,7 @@ export default {
       workbench: '工作台下载目录'
     }
   },
-  source: { workbench: '工作台下载', mcstudio: 'MC Studio' },
+  source: { workbench: '工作台', mcstudio: 'MC Studio' },
   problems: {
     missing: '缺失',
     verifyFailed: '校验未通过',

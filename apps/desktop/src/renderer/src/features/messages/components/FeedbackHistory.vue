@@ -127,7 +127,9 @@ watch(
 .history {
   display: grid;
   gap: var(--nw-sp-3);
+  width: 100%;
   max-width: 820px;
+  margin: 0 auto;
 }
 
 .history__search {
@@ -171,13 +173,20 @@ watch(
 }
 
 .entry__name {
+  min-width: 0;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .entry__time,
 .entry__published {
   font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.entry__time {
+  white-space: nowrap;
 }
 
 .entry__body {

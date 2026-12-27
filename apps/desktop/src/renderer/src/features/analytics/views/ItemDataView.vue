@@ -3,11 +3,13 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCard, NDataTable, NSpin, NTab, NTabs } from 'naive-ui'
+import { NButton, NCard, NDataTable, NSpin } from 'naive-ui'
 import { ArrowLeft } from 'lucide-vue-next'
 import type { AnalyticsItemMetric, AnalyticsItemView } from '../../../../../shared/dto/analytics'
 import EmptyState from '../../../components/base/EmptyState.vue'
+import PageHeader from '../../../components/base/PageHeader.vue'
 import StatCard from '../../../components/base/StatCard.vue'
+import { tableScrollX } from '../../../components/base/table-width'
 import TrendChart from '../../../components/base/TrendChart.vue'
 import { useRequest } from '../../../composables/use-request'
 import PageLayout from '../../../layouts/PageLayout.vue'
@@ -77,6 +79,7 @@ const passText = (pass: number | null): string =>
   pass === null ? '' : t('analytics.item.pass', { n: pass.toFixed(2) })
 const trend = (values: readonly (number | null)[]): number[] =>
   values.filter((v): v is number => v !== null)
+const itemColumns = computed(() => columns.item(diamond.value))
 
 async function load(): Promise<void> {
   const period = range.value
@@ -107,12 +110,17 @@ onMounted(() => void load())
 
 <template>
   <PageLayout>
-    <div>
-      <NButton text @click="back">
-        <template #icon><ArrowLeft :size="16" /></template>
-        {{ t('analytics.item.back') }}
-      </NButton>
-    </div>
+    <PageHeader
+      :title="head.name || itemId || t('nav.analytics')"
+      :crumbs="[t('nav.groups.data'), t('nav.analytics')]"
+    >
+      <template #actions>
+        <NButton size="small" @click="back">
+          <template #icon><ArrowLeft :size="14" /></template>
+          {{ t('analytics.item.back') }}
+        </NButton>
+      </template>
+    </PageHeader>
     <NCard v-if="!itemId">
       <EmptyState :title="t('analytics.item.missing')" />
     </NCard>
@@ -151,9 +159,6 @@ onMounted(() => void load())
                 @click="metric = m"
               />
             </div>
-            <NTabs v-model:value="metric" type="line" size="small">
-              <NTab v-for="m in metrics" :key="m" :name="m">{{ label(m) }}</NTab>
-            </NTabs>
             <p v-if="current && current.pass !== null" class="stats__sentence">
               {{
                 t('analytics.item.sentence', {
@@ -181,11 +186,11 @@ onMounted(() => void load())
           }}</NButton>
         </template>
         <NDataTable
-          :columns="columns.item(diamond)"
+          :columns="itemColumns"
           :data="[...(view?.rows ?? [])]"
           :loading="loading"
           :pagination="pager.pagination.value"
-          :scroll-x="1100"
+          :scroll-x="tableScrollX(itemColumns)"
           size="small"
         />
       </NCard>

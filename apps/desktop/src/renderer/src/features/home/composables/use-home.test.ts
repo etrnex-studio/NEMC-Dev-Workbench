@@ -27,6 +27,7 @@ vi.mock('../home-api', () => ({
   homeApi: {
     square: vi.fn(async () => ok(null)),
     news: vi.fn(async () => ok(null)),
+    daySums: vi.fn(async () => ok([])),
     counts: vi.fn(async () => ok(null)),
     recent: vi.fn(async () => ok(null))
   }

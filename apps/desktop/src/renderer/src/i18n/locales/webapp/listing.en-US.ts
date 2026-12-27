@@ -35,7 +35,7 @@ const listing: MessageSchema['listing'] = {
   },
   types: {
     map: 'Map',
-    addon: 'add_ons',
+    addon: 'Add-on',
     texture: 'Texture & shader',
     skin: 'Skin',
     gift: 'Gift pack',
@@ -45,16 +45,16 @@ const listing: MessageSchema['listing'] = {
   },
   status: {
     online: 'Online',
-    accepted: 'Reviewed - approved',
-    rejected: 'Reviewed - rejected',
-    reviewing: 'Under review',
+    accepted: 'Approved',
+    rejected: 'Rejected',
+    reviewing: 'Reviewing',
     preparing: 'Processing',
-    draft: 'Not submitted',
+    draft: 'Draft',
     scheduled: 'Scheduled',
-    selfTest: 'In self-test environment',
+    selfTest: 'Self-test',
     selfTestPreparing: 'Processing',
     onlinePreparing: 'Processing',
-    unknown: 'Unknown status',
+    unknown: 'Unknown',
     syncSuffix: ' (dual sync)'
   },
   columns: {
@@ -153,6 +153,11 @@ const listing: MessageSchema['listing'] = {
     title: 'Linked local projects',
     open: 'Open project',
     openFolder: 'Open folder'
+  },
+  itemSelect: {
+    placeholder: 'Search mod name or enter mod ID',
+    manual: 'Use mod ID: {id}',
+    empty: 'No matching mods; you can type a numeric ID directly'
   },
   dialogs,
   detail

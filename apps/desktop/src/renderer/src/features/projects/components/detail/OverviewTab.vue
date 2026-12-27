@@ -47,16 +47,16 @@ const world = computed(() => isWorldType(props.project.type))
       @changed="(next: ProjectDetail) => emit('changed', next)"
       @edit="emit('info')"
     />
-    <PacksCard class="nw-rise" :style="{ '--i': 1 }" :packs="project.packs" />
+    <PacksCard class="nw-rise" :style="{ '--i': world ? 2 : 1 }" :packs="project.packs" />
     <RelationsCard
       class="nw-rise"
-      :style="{ '--i': 2 }"
+      :style="{ '--i': world ? 3 : 2 }"
       :project="project"
       readonly
       @changed="(next: ProjectDetail) => emit('changed', next)"
       @edit="emit('info')"
     />
-    <NCard size="small" class="nw-rise platform" :style="{ '--i': 3 }">
+    <NCard size="small" class="nw-rise platform" :style="{ '--i': world ? 4 : 3 }">
       <div class="platform__row">
         <span>
           {{
@@ -65,12 +65,12 @@ const world = computed(() => isWorldType(props.project.type))
               : t('projects.detail.bindings.empty')
           }}
         </span>
-        <NButton size="small" text type="primary" @click="emit('platform')">
+        <NButton size="small" text class="platform__link" @click="emit('platform')">
           {{ t('projects.detail.toPlatform') }}
         </NButton>
       </div>
     </NCard>
-    <StorageCard class="nw-rise" :style="{ '--i': 4 }" :project-id="project.id" />
+    <StorageCard class="nw-rise" :style="{ '--i': world ? 5 : 4 }" :project-id="project.id" />
   </div>
 </template>
 
@@ -86,5 +86,13 @@ const world = computed(() => isWorldType(props.project.type))
   justify-content: space-between;
   gap: var(--nw-sp-3);
   color: var(--nw-text-2);
+}
+
+.platform__link {
+  color: var(--nw-text-3);
+}
+
+.platform__link:hover {
+  color: var(--nw-text);
 }
 </style>

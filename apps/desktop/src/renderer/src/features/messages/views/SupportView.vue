@@ -42,12 +42,9 @@ watch(accountKey, () => (continueId.value || recordId.value) && go({ tab: tab.va
   <PageLayout>
     <PageHeader
       :title="t('community.support.title')"
-      :crumbs="[t('nav.messages'), t('community.support.title')]"
-    >
-      <template #meta>
-        <span>{{ t('community.support.meta') }}</span>
-      </template>
-    </PageHeader>
+      :crumbs="[t('nav.groups.system'), t('nav.messages'), t('community.support.title')]"
+      :help="t('community.support.meta')"
+    />
     <NCard v-if="session.ready && !accountKey">
       <EmptyState
         :title="t('community.signedOut.title')"
@@ -69,7 +66,7 @@ watch(accountKey, () => (continueId.value || recordId.value) && go({ tab: tab.va
           :tab="t(`community.support.tabs.${key}`)"
         />
       </NTabs>
-      <NCard :key="accountKey">
+      <div :key="accountKey">
         <Transition name="nw-page" mode="out-in">
           <FaqPanel v-if="tab === 'faq'" @feedback="go({ tab: 'submit' })" />
           <DevFeedbackForm
@@ -85,7 +82,7 @@ watch(accountKey, () => (continueId.value || recordId.value) && go({ tab: tab.va
             @continue="(id) => go({ tab: 'submit', continue: id })"
           />
         </Transition>
-      </NCard>
+      </div>
     </template>
   </PageLayout>
 </template>

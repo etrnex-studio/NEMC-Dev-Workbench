@@ -28,7 +28,7 @@ export function typeLabel(
   t: (key: string) => string
 ): string {
   const key = TYPE_KEYS[type]
-  return names[type] || (key ? t(`listing.types.${key}`) : String(type))
+  return (key ? t(`listing.types.${key}`) : '') || names[type] || String(type)
 }
 
 /** 开发者文档中的规则说明（公开页面）。 */

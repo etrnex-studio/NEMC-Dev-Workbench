@@ -167,7 +167,9 @@ function again(): void {
 .form {
   display: grid;
   gap: var(--nw-sp-3);
-  max-width: 760px;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
 }
 
 .form__head {

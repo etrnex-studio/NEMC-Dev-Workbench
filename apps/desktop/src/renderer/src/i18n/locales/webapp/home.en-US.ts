@@ -17,22 +17,23 @@ const home: MessageSchema['home'] = {
   next: 'Next',
   open: 'Open',
   noBanner: 'No campaigns right now',
-  dataTitle: 'Latest data (up to yesterday)',
-  dataMore: 'Data analysis',
+  dataTitle: 'Overview',
+  dataHint: 'Up to yesterday',
+  dataMore: 'Analytics',
   stats: {
-    monthDiamond: 'Diamonds this month',
-    dayDiamond: 'Diamonds yesterday',
-    monthDownload: 'Downloads this month',
-    dayDownload: 'Downloads yesterday'
+    monthDiamond: 'Diamonds · month',
+    dayDiamond: 'Diamonds · yesterday',
+    monthDownload: 'Downloads · month',
+    dayDownload: 'Downloads · yesterday'
   },
   ref: {
-    lastMonth: 'last month',
-    avg14: 'the 14-day average'
+    lastMonth: 'vs last mo',
+    avg14: 'vs 14d avg'
   },
   trend: {
-    up: '↑ Above {ref} {n}',
-    flat: '→ Same as {ref} {n}',
-    down: '↓ Below {ref} {n}'
+    up: '↑ {n}',
+    flat: '→ {n}',
+    down: '↓ {n}'
   },
   worksTitle: 'Recent works',
   worksAll: 'Listing',
@@ -40,12 +41,12 @@ const home: MessageSchema['home'] = {
   todoTitle: 'To do',
   todoEmpty: 'Nothing to handle',
   todo: {
-    rejected: '{n} components were rejected',
-    draft: '{n} components are waiting to be submitted',
-    mail: '{n} unread system messages',
-    activity: 'New campaigns are available',
-    credit: 'Credit score has updates',
-    wishlist: 'Wishlist analysis is now available'
+    rejected: '{n} rejected',
+    draft: '{n} awaiting submission',
+    mail: '{n} unread messages',
+    activity: 'New campaigns',
+    credit: 'Credit score update',
+    wishlist: 'Wishlist analysis open'
   },
   newsTitle: 'News',
   newsEmpty: 'No news yet',

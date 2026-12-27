@@ -2,7 +2,7 @@
 /** 开发包页顶部摘要区：聚焦默认/待下载开发包，并提供可切换页签的实时状态计数条。 */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NTag } from 'naive-ui'
+import { NButton } from 'naive-ui'
 import { Play } from 'lucide-vue-next'
 import type { DevPacksOverview, DevPackVersion } from '../../../../../shared/dto/devpacks'
 import MarqueeText from '../../../components/base/MarqueeText.vue'
@@ -73,23 +73,21 @@ const heroStatusText = computed(() => {
 </script>
 
 <template>
-  <section class="hero nw-grid-fade nw-rise">
+  <section class="hero nw-grad-frame nw-beam-top nw-dot-fade nw-rise">
     <div v-if="defaultRow" class="hero__spotlight">
       <div class="hero__eyebrow">
         <StatusDot :tone="heroDotTone" :pulse="Boolean(defaultRow.inUse)" />
         <span class="hero__status">{{ heroStatusText }}</span>
-        <NTag
-          size="small"
-          :type="defaultRow.source === 'workbench' ? 'info' : 'default'"
-          :bordered="false"
-        >
-          {{ t(`devpacks.source.${defaultRow.source}`) }}
-        </NTag>
-        <span v-if="defaultRow.isLatest" class="latest">{{ t('devpacks.latestTag') }}</span>
+        <span class="hero__sep" aria-hidden="true">·</span>
+        <span class="hero__source">{{ t(`devpacks.source.${defaultRow.source}`) }}</span>
+        <template v-if="defaultRow.isLatest">
+          <span class="hero__sep" aria-hidden="true">·</span>
+          <span class="latest"><i />{{ t('devpacks.latestTag') }}</span>
+        </template>
       </div>
       <div class="hero__primary">
         <div class="hero__version" :title="defaultRow.path">
-          <span class="hero__main nw-silk-text">{{ heroParts.main }}</span>
+          <span class="hero__main">{{ heroParts.main }}</span>
           <span v-if="heroParts.build" class="hero__build">{{ heroParts.build }}</span>
         </div>
         <NButton
@@ -153,9 +151,12 @@ const heroStatusText = computed(() => {
         :style="{ '--i': i + 1, '--tone': kpi.color }"
         @click="emit('switchTab', kpi.key)"
       >
-        <span class="hero__kpi-label">{{ kpi.title }}</span>
+        <span class="hero__kpi-label" :title="kpi.title">{{ kpi.title }}</span>
         <b :title="kpi.value">{{ kpi.value }}</b>
-        <span class="hero__kpi-sub"><i />{{ kpi.sub }}</span>
+        <span class="hero__kpi-sub" :title="kpi.sub">
+          <i />
+          <span class="hero__kpi-sub-text">{{ kpi.sub }}</span>
+        </span>
       </button>
     </div>
   </section>
@@ -168,12 +169,9 @@ const heroStatusText = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--nw-sp-4);
-  padding: var(--nw-sp-5);
+  padding: 18px 22px;
   overflow: hidden;
-  border: 1px solid var(--nw-border);
   border-radius: var(--nw-radius-lg);
-  background:
-    radial-gradient(420px 180px at 0% 0%, var(--nw-aurora-1), transparent 72%), var(--nw-bg-raised);
 }
 .hero__spotlight {
   display: grid;
@@ -195,9 +193,14 @@ const heroStatusText = computed(() => {
   gap: var(--nw-sp-3);
 }
 .hero__status {
-  font-size: var(--nw-fs-sm);
+  font-size: var(--nw-fs-xs);
   font-weight: 500;
   color: var(--nw-text-2);
+}
+.hero__sep,
+.hero__source {
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
 }
 .hero__heading {
   margin: 0;
@@ -221,6 +224,8 @@ const heroStatusText = computed(() => {
   text-overflow: ellipsis;
   font-size: var(--nw-fs-display);
   font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--nw-text);
 }
 .hero__build {
   flex: none;
@@ -251,29 +256,35 @@ const heroStatusText = computed(() => {
   margin-top: var(--nw-sp-1);
 }
 .latest {
-  padding: 0 7px;
-  border: 1px solid var(--nw-gold);
-  border-radius: var(--nw-radius-sm);
-  background: var(--nw-gold-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--nw-gold);
   font-size: var(--nw-fs-xs);
-  font-weight: 600;
-  line-height: 20px;
+  font-weight: 500;
+}
+.latest i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--nw-gold);
 }
 .hero__counters {
   display: grid;
-  grid-template-columns: repeat(3, minmax(112px, 1fr));
+  grid-template-columns: repeat(3, minmax(118px, 1fr));
   align-items: stretch;
   min-width: 0;
 }
 .hero__counter {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 18px 26px 18px;
   align-items: center;
-  justify-items: center;
+  justify-items: start;
   gap: 2px;
   min-width: 0;
-  padding: var(--nw-sp-2) var(--nw-sp-3);
+  overflow: hidden;
+  padding: var(--nw-sp-2) var(--nw-sp-4);
   border: 0;
   border-radius: var(--nw-radius-md);
   background: transparent;
@@ -298,6 +309,9 @@ const heroStatusText = computed(() => {
   background: color-mix(in srgb, var(--nw-bg-strong) 55%, transparent);
 }
 .hero__kpi-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--nw-fs-xs);
   line-height: 18px;
   color: var(--nw-text-3);
@@ -323,11 +337,20 @@ const heroStatusText = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--nw-fs-xs);
   line-height: 18px;
   white-space: nowrap;
 }
+.hero__kpi-sub-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .hero__kpi-sub i {
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;

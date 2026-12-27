@@ -37,10 +37,13 @@ function activePluginId(): string {
 
 <template>
   <PageLayout>
-    <PageHeader :title="t('nav.plugins')" :crumbs="[t('nav.groups.tools'), t('nav.plugins')]">
-      <template #meta>
-        <span>{{ t('plugins.intro') }}</span>
-        <span v-if="hub.store.runtime" class="hub-runtime">
+    <PageHeader
+      :title="t('nav.plugins')"
+      :crumbs="[t('nav.groups.tools'), t('nav.plugins')]"
+      :help="t('plugins.intro')"
+    >
+      <template v-if="hub.store.runtime" #meta>
+        <span class="hub-runtime">
           {{
             t('plugins.runtimeBadge', {
               active: hub.store.runtime.activeWorkers,

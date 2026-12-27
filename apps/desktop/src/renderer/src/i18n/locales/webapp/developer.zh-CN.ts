@@ -83,7 +83,7 @@ const developer = {
     },
     recordStatus: { active: '生效中', expired: '已过期', unknown: '未知' },
     date: '{y}年{m}月{d}日',
-    appeal: '我要申述',
+    appeal: '我要申诉',
     appealDemo: '演示账号不提供申诉入口，真实账号会打开开发者平台的问题反馈页。',
     empty: '没有违规记录'
   },

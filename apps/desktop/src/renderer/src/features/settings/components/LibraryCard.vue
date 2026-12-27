@@ -2,13 +2,14 @@
 /** 资源库：项目、构建产物、测试数据与缓存所在的目录；未设置时显示建议位置。 */
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCard, NTag } from 'naive-ui'
+import { NButton, NCard } from 'naive-ui'
 import type { LibraryStatus } from '../../../../../shared/dto/projects'
 import { useRequest } from '../../../composables/use-request'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
 import InfoRow from '../../../components/base/InfoRow.vue'
 import InfoRows from '../../../components/base/InfoRows.vue'
+import StatusDot from '../../../components/base/StatusDot.vue'
 import { libraryApi } from '../library-api'
 
 const { t } = useI18n()
@@ -38,9 +39,10 @@ onMounted(() => apply('status'))
       <CardTitle :title="t('settings.library.title')" :help="t('settings.library.help')" />
     </template>
     <template v-if="status" #header-extra>
-      <NTag size="small" :bordered="false" :type="status.configured ? 'success' : 'default'">
+      <span class="state-plain">
+        <StatusDot :tone="status.configured ? 'success' : 'muted'" />
         {{ status.configured ? t('settings.library.ready') : t('settings.library.unset') }}
-      </NTag>
+      </span>
     </template>
     <AsyncReveal :ready="status !== null">
       <div v-if="status" class="body">
@@ -75,6 +77,14 @@ onMounted(() => apply('status'))
 </template>
 
 <style scoped>
+.state-plain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
+}
+
 .body {
   display: grid;
   gap: var(--nw-sp-3);

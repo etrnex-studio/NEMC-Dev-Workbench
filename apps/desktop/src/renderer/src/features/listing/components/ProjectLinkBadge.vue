@@ -102,8 +102,8 @@ const openFolder = (id: string): void => void listingApi.openProjectFolder(id)
               t(`projects.health.${link.health}`)
             }}</span>
             <span v-else-if="link.branch" class="branch">
-              <GitBranch :size="12" />
-              <span class="mono">{{ link.branch }}</span>
+              <GitBranch :size="12" class="branch__icon" />
+              <span class="mono branch__name" :title="link.branch">{{ link.branch }}</span>
               <span v-if="link.changes > 0" class="warn">·{{ link.changes }}</span>
             </span>
           </div>
@@ -193,8 +193,14 @@ const openFolder = (id: string): void => void listingApi.openProjectFolder(id)
 }
 
 .link__name > span:first-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link__name :deep(.n-tag) {
+  flex: none;
   white-space: nowrap;
 }
 
@@ -202,18 +208,38 @@ const openFolder = (id: string): void => void listingApi.openProjectFolder(id)
   display: flex;
   align-items: center;
   gap: var(--nw-sp-2);
+  min-width: 0;
   color: var(--nw-text-2);
   font-size: var(--nw-fs-sm);
+}
+
+.link__meta > .mono {
+  flex: none;
+  white-space: nowrap;
 }
 
 .branch {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.branch__icon {
+  flex: none;
+}
+
+.branch__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .link__actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 2px;
 }
@@ -223,6 +249,8 @@ const openFolder = (id: string): void => void listingApi.openProjectFolder(id)
 }
 
 .warn {
+  flex: none;
   color: var(--nw-warning);
+  white-space: nowrap;
 }
 </style>

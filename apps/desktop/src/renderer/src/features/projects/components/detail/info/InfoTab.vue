@@ -19,14 +19,35 @@ const world = computed(() => isWorldType(props.project.type))
 
 <template>
   <div class="info">
-    <BasicInfoCard class="nw-rise" :project="project" @changed="changed" />
-    <WorldCard v-if="world" class="nw-rise" :project="project" @changed="changed" />
-    <PacksInfoCard class="nw-rise" :style="{ '--i': 1 }" :project="project" @changed="changed" />
-    <RelationsCard class="nw-rise" :style="{ '--i': 2 }" :project="project" @changed="changed" />
-    <AppearanceCard class="nw-rise" :style="{ '--i': 3 }" :project="project" @changed="changed" />
+    <BasicInfoCard class="nw-rise" :style="{ '--i': 0 }" :project="project" @changed="changed" />
+    <WorldCard
+      v-if="world"
+      class="nw-rise"
+      :style="{ '--i': 1 }"
+      :project="project"
+      @changed="changed"
+    />
+    <PacksInfoCard
+      class="nw-rise"
+      :style="{ '--i': world ? 2 : 1 }"
+      :project="project"
+      @changed="changed"
+    />
+    <RelationsCard
+      class="nw-rise"
+      :style="{ '--i': world ? 3 : 2 }"
+      :project="project"
+      @changed="changed"
+    />
+    <AppearanceCard
+      class="nw-rise"
+      :style="{ '--i': world ? 4 : 3 }"
+      :project="project"
+      @changed="changed"
+    />
     <RemoteCard
       class="nw-rise"
-      :style="{ '--i': 4 }"
+      :style="{ '--i': world ? 5 : 4 }"
       :project="project"
       :initializing="initializing"
       @changed="changed"

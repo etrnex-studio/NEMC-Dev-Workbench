@@ -240,54 +240,60 @@ onBeforeUnmount(
             {{ pt.view.title }}
           </NTab>
         </NTabs>
-        <OverviewTab
-          v-if="tab === 'overview'"
-          :project="project"
-          :busy="busy"
-          @init="detail.gitInit"
-          @commit="dialog = 'commit'"
-          @push="detail.push"
-          @publish="dialog = 'publish'"
-          @platform="go('platform')"
-          @info="go('info')"
-          @changed="setProject"
-        />
-        <InfoTab
-          v-else-if="tab === 'info'"
-          :project="project"
-          :initializing="busy === 'init'"
-          @changed="setProject"
-          @init="detail.gitInit"
-        />
-        <TestingTab
-          v-else-if="tab === 'testing'"
-          :project-id="project.id"
-          :project-name="project.name"
-          :test-with="project.testWith"
-          :prerequisites="project.prerequisites"
-          :project-type="project.type"
-          :has-world="!!project.world?.path"
-          @world-changed="detail.load"
-        />
-        <ReviewTab v-else-if="tab === 'review'" :project="project" />
-        <PlatformTab
-          v-else-if="tab === 'platform'"
-          :project="project"
-          :busy="busy === 'bind' || busy === 'unbind'"
-          @bind="dialog = 'bind'"
-          @unbind="unbind"
-          @changed="setProject"
-        />
-        <ProjectPluginTab
-          v-else-if="activePluginTab"
-          :key="activePluginTab.key"
-          :project-id="project.id"
-          :plugin-id="activePluginTab.pluginId"
-          :view-id="activePluginTab.view.id"
-          :plugin-name="activePluginTab.pluginName"
-          :trust-level="activePluginTab.trustLevel"
-          :source-kind="activePluginTab.sourceKind"
-        />
+        <Transition name="nw-fade" mode="out-in">
+          <OverviewTab
+            v-if="tab === 'overview'"
+            key="overview"
+            :project="project"
+            :busy="busy"
+            @init="detail.gitInit"
+            @commit="dialog = 'commit'"
+            @push="detail.push"
+            @publish="dialog = 'publish'"
+            @platform="go('platform')"
+            @info="go('info')"
+            @changed="setProject"
+          />
+          <InfoTab
+            v-else-if="tab === 'info'"
+            key="info"
+            :project="project"
+            :initializing="busy === 'init'"
+            @changed="setProject"
+            @init="detail.gitInit"
+          />
+          <TestingTab
+            v-else-if="tab === 'testing'"
+            key="testing"
+            :project-id="project.id"
+            :project-name="project.name"
+            :test-with="project.testWith"
+            :prerequisites="project.prerequisites"
+            :project-type="project.type"
+            :has-world="!!project.world?.path"
+            @world-changed="detail.load"
+          />
+          <ReviewTab v-else-if="tab === 'review'" key="review" :project="project" />
+          <PlatformTab
+            v-else-if="tab === 'platform'"
+            key="platform"
+            :project="project"
+            :busy="busy === 'bind' || busy === 'unbind'"
+            @bind="dialog = 'bind'"
+            @unbind="unbind"
+            @changed="setProject"
+          />
+          <ProjectPluginTab
+            v-else-if="activePluginTab"
+            :key="activePluginTab.key"
+            :project-id="project.id"
+            :plugin-id="activePluginTab.pluginId"
+            :view-id="activePluginTab.view.id"
+            :plugin-name="activePluginTab.pluginName"
+            :trust-level="activePluginTab.trustLevel"
+            :source-kind="activePluginTab.sourceKind"
+          />
+        </Transition>
       </template>
     </AsyncReveal>
 

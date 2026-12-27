@@ -3,11 +3,13 @@
 import { isOk } from '@workbench/shared'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCard, NDropdown, NTag } from 'naive-ui'
+import { NButton, NCard, NDropdown } from 'naive-ui'
 import { Ellipsis, FolderOpen } from 'lucide-vue-next'
 import type { ProjectCleanTarget, ProjectStorageView } from '../../../../../../shared/dto/storage'
 import AsyncReveal from '../../../../components/base/AsyncReveal.vue'
 import { formatBytes } from '../../../../components/base/format-bytes'
+import InfoRow from '../../../../components/base/InfoRow.vue'
+import InfoRows from '../../../../components/base/InfoRows.vue'
 import { useRequest } from '../../../../composables/use-request'
 import { useConfirm } from '../../../../composables/use-confirm'
 import { projectsApi } from '../../projects-api'
@@ -89,20 +91,20 @@ onBeforeUnmount(
     </template>
     <AsyncReveal :ready="view !== null" :placeholder-height="40">
       <div v-if="view" class="rows">
-        <div class="row">
-          <span class="row__label">{{ t('projects.storage.location') }}</span>
-          <span class="row__value mono" :title="view.dir">{{ view.dir }}</span>
-          <NTag size="tiny" :bordered="false">
-            {{ t(view.custom ? 'projects.storage.custom' : 'projects.storage.default') }}
-          </NTag>
-        </div>
-        <div class="row">
-          <span class="row__label">{{ t('projects.storage.usage') }}</span>
-          <span class="row__value">
-            {{ t('projects.storage.saves', { size: formatBytes(view.usage.saves) }) }} ·
-            {{ t('projects.storage.logs', { size: formatBytes(view.usage.logs) }) }}
-          </span>
-        </div>
+        <InfoRows>
+          <InfoRow :label="t('projects.storage.location')">
+            <span class="row__value mono" :title="view.dir">{{ view.dir }}</span>
+            <span class="row__source">
+              {{ t(view.custom ? 'projects.storage.custom' : 'projects.storage.default') }}
+            </span>
+          </InfoRow>
+          <InfoRow :label="t('projects.storage.usage')">
+            <span class="row__value">
+              {{ t('projects.storage.saves', { size: formatBytes(view.usage.saves) }) }} ·
+              {{ t('projects.storage.logs', { size: formatBytes(view.usage.logs) }) }}
+            </span>
+          </InfoRow>
+        </InfoRows>
         <p v-if="view.busy" class="hint">{{ t('projects.storage.busy') }}</p>
       </div>
     </AsyncReveal>
@@ -120,17 +122,15 @@ onBeforeUnmount(
   gap: var(--nw-sp-2);
 }
 
-.row {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--nw-sp-3);
-}
-
-.row__label,
+.row__source,
 .hint {
   color: var(--nw-text-3);
-  font-size: var(--nw-fs-sm);
+  font-size: var(--nw-fs-xs);
+}
+
+.row__source {
+  flex: none;
+  margin-left: auto;
 }
 
 .row__value {

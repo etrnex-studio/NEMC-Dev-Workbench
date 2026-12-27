@@ -37,13 +37,11 @@ const groups = computed(() => [
   {
     key: 'depends',
     label: t('projects.inspector.dependsOn'),
-    hint: t('projects.inspector.dependsOnHint'),
     list: depends.value
   },
   {
     key: 'dependents',
     label: t('projects.inspector.dependedBy'),
-    hint: t('projects.inspector.dependedByHint'),
     list: dependents.value
   }
 ])
@@ -60,7 +58,9 @@ const groups = computed(() => [
     <p v-if="!count" class="muted">{{ t('projects.inspector.noRelations') }}</p>
     <template v-for="g in groups" :key="g.key">
       <div v-if="g.list.length" class="group">
-        <span class="group__label"><RelationChip :label="g.label" />{{ g.hint }}</span>
+        <span class="group__label">
+          <RelationChip :label="g.label" />
+        </span>
         <button
           v-for="item in g.list"
           :key="item.other?.id ?? item.relation.to"
@@ -138,6 +138,8 @@ const groups = computed(() => [
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  flex: none;
+  white-space: nowrap;
   color: var(--nw-text-3);
   font-family: var(--nw-mono);
   font-size: 12px;

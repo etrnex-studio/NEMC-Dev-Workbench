@@ -93,9 +93,10 @@ void rows.load()
         <b>{{ formatAmount(monthFund) }}</b>
       </div>
     </NCard>
-    <NCard size="small" class="nw-rise" :style="{ '--i': 1 }">
+    <div class="nw-rise" :style="{ '--i': 1 }">
       <NDataTable
         remote
+        size="small"
         :columns="columns"
         :data="[...(rows.data.value?.items ?? [])]"
         :loading="rows.loading.value"
@@ -103,7 +104,7 @@ void rows.load()
         :row-key="(r: IncentiveHistoryRow) => `${r.month}-${r.source}-${r.amount}`"
         :scroll-x="tableScrollX(columns)"
       />
-    </NCard>
+    </div>
   </div>
 </template>
 

@@ -82,7 +82,7 @@ const { t } = useI18n()
 }
 
 .list-card__more:hover {
-  color: var(--nw-primary-hover);
+  color: var(--nw-text);
 }
 
 .list-card__list {
@@ -140,12 +140,16 @@ const { t } = useI18n()
 .list-card__chevron {
   flex: none;
   color: var(--nw-text-3);
+  opacity: 0.35;
   transition:
+    opacity var(--nw-dur-fast) var(--nw-ease),
     transform var(--nw-dur-fast) var(--nw-ease),
     color var(--nw-dur-fast) var(--nw-ease);
 }
 
-.list-card__item:hover .list-card__chevron {
+.list-card__item:hover .list-card__chevron,
+.list-card__item:focus-visible .list-card__chevron {
+  opacity: 0.9;
   transform: translateX(2px);
   color: var(--nw-text-2);
 }

@@ -2,13 +2,14 @@
 /** Python 环境：模拟审查用的 Python 2.7 与其中的模块。检测、指定解释器，确认后用它的 pip 安装或更新模块。 */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NAlert, NButton, NCard, NSpin, NTag } from 'naive-ui'
+import { NAlert, NButton, NCard, NTag } from 'naive-ui'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
 import HelpTip from '../../../components/base/HelpTip.vue'
 import InfoRow from '../../../components/base/InfoRow.vue'
 import InfoRows from '../../../components/base/InfoRows.vue'
 import MarqueeText from '../../../components/base/MarqueeText.vue'
+import StatusDot from '../../../components/base/StatusDot.vue'
 import { useConfirm } from '../../../composables/use-confirm'
 import { usePythonEnv } from '../composables/use-python-env'
 import { toolsApi } from '../tools-api'
@@ -80,14 +81,15 @@ onMounted(env.load)
       <CardTitle :title="t('settings.python.title')" :help="t('settings.python.help')" />
     </template>
     <template #header-extra>
-      <NTag v-if="s" size="small" :type="TONES[s.state]" :bordered="false">
+      <span v-if="s && (s.state === 'ready' || s.state === 'missing')" class="state-plain">
+        <StatusDot :tone="s.state === 'ready' ? 'success' : 'muted'" />
+        {{ t(`settings.python.states.${s.state}`) }}
+      </span>
+      <NTag v-else-if="s" size="small" :type="TONES[s.state]" :bordered="false">
         {{ t(`settings.python.states.${s.state}`) }}
       </NTag>
     </template>
     <AsyncReveal :ready="s !== null">
-      <template #placeholder>
-        <div class="loading"><NSpin size="small" /></div>
-      </template>
       <div v-if="s" class="body">
         <NAlert v-if="s.state === 'missing'" type="info" :show-icon="false">
           {{ t('settings.python.missingHint') }}
@@ -168,7 +170,11 @@ onMounted(env.load)
             <NButton
               v-else-if="row.action"
               size="tiny"
-              :type="row.action === 'install' && !row.locked ? 'primary' : 'default'"
+              :type="
+                row.task === 'pip' && row.action === 'install' && !row.locked
+                  ? 'primary'
+                  : 'default'
+              "
               :disabled="row.locked"
               @click="install(row)"
             >
@@ -186,10 +192,12 @@ onMounted(env.load)
 </template>
 
 <style scoped>
-.loading {
-  display: flex;
+.state-plain {
+  display: inline-flex;
   align-items: center;
-  min-height: 48px;
+  gap: 6px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
 }
 
 .body {
@@ -211,7 +219,7 @@ onMounted(env.load)
   margin: 0;
   padding: 0 var(--nw-sp-3);
   list-style: none;
-  border: 1px solid var(--nw-border-strong);
+  border: 1px solid var(--nw-border);
   border-radius: var(--nw-radius-md);
 }
 
@@ -221,7 +229,7 @@ onMounted(env.load)
   grid-template-columns: subgrid;
   align-items: center;
   min-height: 40px;
-  border-bottom: 1px solid var(--nw-border-strong);
+  border-bottom: 1px solid var(--nw-border);
 }
 
 .modules__row:last-child {

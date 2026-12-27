@@ -48,17 +48,6 @@ const agreement = computed(() => {
   if (o.value?.deposit.agreementRequired && !agreementDone.value) return 'required' as const
   return agreementView.value ? ('view' as const) : null
 })
-const title = computed(() => {
-  const s = v.slot.value
-  if (!s) return ''
-  const name = t(`marketing.promotion.titles.${s.key}`)
-  return t(
-    v.mode.value === 'auction'
-      ? 'marketing.promotion.titleAuction'
-      : 'marketing.promotion.titleApply',
-    { name }
-  )
-})
 const modeLabel = (mode: string) =>
   t(
     v.view.value === MY_APPLY
@@ -198,11 +187,16 @@ onMounted(async () => {
         />
       </NCard>
       <section v-else :key="`${v.view.value}-${v.mode.value}`" class="promotion__body">
-        <NTabs v-model:value="v.mode.value" type="segment" size="small" class="promotion__modes">
+        <NTabs
+          v-if="v.modes.value.length > 1"
+          v-model:value="v.mode.value"
+          type="segment"
+          size="small"
+          class="promotion__modes"
+        >
           <NTab v-for="m in v.modes.value" :key="m" :name="m" :tab="modeLabel(m)" />
         </NTabs>
         <template v-if="v.slot.value">
-          <h2 class="promotion__title">{{ title }}</h2>
           <PromotionCalendar
             v-if="!v.depositShort.value"
             ref="calendarRef"
@@ -303,11 +297,5 @@ onMounted(async () => {
 .promotion__modes {
   width: max-content;
   min-width: 200px;
-}
-
-.promotion__title {
-  margin: 0;
-  font-size: var(--nw-fs-lg);
-  text-align: center;
 }
 </style>

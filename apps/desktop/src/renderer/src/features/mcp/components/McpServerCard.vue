@@ -55,22 +55,32 @@ onMounted(mcp.load)
 </script>
 
 <template>
-  <NCard class="mcp-server nw-grid-fade">
+  <NCard class="mcp-server">
     <template #header>
       <CardTitle :title="t('mcp.server.title')" :help="t('mcp.server.help')" />
     </template>
     <template #header-extra>
       <div v-if="o" class="head-extra">
         <Transition name="nw-fade" mode="out-in">
-          <NTag :key="o.state" size="small" :bordered="false" :type="TONES[o.state]">
+          <NTag
+            v-if="o.state === 'error'"
+            :key="o.state"
+            size="small"
+            :bordered="false"
+            :type="TONES[o.state]"
+          >
             <span class="state">
-              <StatusDot
-                :tone="o.state === 'running' ? 'success' : o.state === 'error' ? 'error' : 'muted'"
-                :pulse="o.state === 'running'"
-              />
+              <StatusDot tone="error" />
               {{ t(`mcp.server.states.${o.state}`) }}
             </span>
           </NTag>
+          <span v-else :key="`plain-${o.state}`" class="state state--plain">
+            <StatusDot
+              :tone="o.state === 'running' ? 'success' : 'muted'"
+              :pulse="o.state === 'running'"
+            />
+            {{ t(`mcp.server.states.${o.state}`) }}
+          </span>
         </Transition>
         <NSwitch
           :value="o.enabled"
@@ -172,6 +182,11 @@ onMounted(mcp.load)
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.state--plain {
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
 }
 
 .mono {

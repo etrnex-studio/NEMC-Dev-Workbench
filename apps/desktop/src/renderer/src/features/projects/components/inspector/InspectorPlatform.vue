@@ -2,9 +2,9 @@
 /** 开发者平台：组件 ID、平台版本与本地版本、畅玩计划；没有绑定时说明绑定的作用。 */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NTag } from 'naive-ui'
 import { ArrowRight, Box } from 'lucide-vue-next'
 import type { ProjectCard } from '../../../../../../shared/dto/projects'
+import StatusDot from '../../../../components/base/StatusDot.vue'
 import { useWorkspace } from '../../composables/use-workspace'
 import { newerVersion, platformOf } from '../../project-platform'
 import MarqueeText from '../../../../components/base/MarqueeText.vue'
@@ -34,19 +34,20 @@ const updated = computed(() =>
       <dt>{{ t('projects.inspector.version') }}</dt>
       <dd>
         <template v-if="info">
-          <span class="mono" :class="{ muted: updated }">{{ info.version || '-' }}</span>
+          <span class="mono nowrap" :class="{ muted: updated }">{{ info.version || '-' }}</span>
           <template v-if="updated">
-            <ArrowRight :size="12" class="muted" />
-            <span class="mono new">{{ project.version }}</span>
+            <ArrowRight :size="12" class="muted nowrap" />
+            <span class="mono new nowrap">{{ project.version }}</span>
           </template>
         </template>
-        <span v-else class="muted">{{ t('projects.card.statusUnknown') }}</span>
+        <span v-else class="muted nowrap">{{ t('projects.card.statusUnknown') }}</span>
       </dd>
       <dt>{{ t('projects.inspector.playPlan') }}</dt>
       <dd>
-        <NTag v-if="info?.playPlan" size="small" :bordered="false" type="success">
+        <span v-if="info?.playPlan" class="joined">
+          <StatusDot tone="success" />
           {{ t('projects.inspector.joined') }}
-        </NTag>
+        </span>
         <span v-else class="muted">{{ t('projects.inspector.notJoined') }}</span>
       </dd>
     </dl>
@@ -58,12 +59,14 @@ const updated = computed(() =>
 .desc {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
   gap: 9px 12px;
   margin: 0;
 }
 
 .desc dt {
   color: var(--nw-text-3);
+  white-space: nowrap;
 }
 
 .desc dd {
@@ -78,9 +81,21 @@ const updated = computed(() =>
   font-family: var(--nw-mono);
 }
 
+.nowrap {
+  flex: none;
+  white-space: nowrap;
+}
+
 .new {
   color: var(--nw-success);
   font-weight: 600;
+}
+
+.joined {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--nw-text-2);
 }
 
 .muted {

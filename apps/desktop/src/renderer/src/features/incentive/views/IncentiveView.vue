@@ -80,11 +80,11 @@ watch(tab, promptAgreement)
 <template>
   <PageLayout>
     <div class="incentive">
-      <PageHeader :title="t('nav.incentive')" :crumbs="[t('nav.groups.data'), t('nav.incentive')]">
-        <template #meta>
-          <span>{{ t('incentive.meta') }}</span>
-        </template>
-      </PageHeader>
+      <PageHeader
+        :title="t('nav.incentive')"
+        :crumbs="[t('nav.groups.data'), t('nav.incentive')]"
+        :help="t('incentive.meta')"
+      />
       <template v-if="accountKey && overview.data.value">
         <NAlert v-if="overview.data.value.demo" type="info" :show-icon="true">{{
           t('incentive.demoNotice')

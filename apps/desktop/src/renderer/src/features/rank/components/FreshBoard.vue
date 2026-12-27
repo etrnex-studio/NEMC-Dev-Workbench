@@ -116,7 +116,7 @@ onMounted(() => void load(period.value))
 
 .fresh__grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--nw-sp-4);
 }
 

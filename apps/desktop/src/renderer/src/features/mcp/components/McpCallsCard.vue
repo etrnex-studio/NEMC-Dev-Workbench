@@ -6,6 +6,7 @@ import { NTag } from 'naive-ui'
 import type { McpCallOutcome, McpCallView } from '../../../../../shared/dto/mcp'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CollapsibleCard from '../../../components/base/CollapsibleCard.vue'
+import StatusDot from '../../../components/base/StatusDot.vue'
 import { formatDateTimeSec } from '../../../lib/date-format'
 
 const props = defineProps<{ calls: readonly McpCallView[] | null }>()
@@ -41,7 +42,11 @@ const summary = computed(() =>
     <template #summary>
       <template v-if="latest">
         <span>{{ summary }}</span>
-        <NTag size="tiny" :bordered="false" :type="TONES[latest.outcome]">
+        <span v-if="latest.outcome === 'ok'" class="outcome-ok">
+          <StatusDot tone="success" />
+          {{ t(`mcp.calls.outcomes.${latest.outcome}`) }}
+        </span>
+        <NTag v-else size="tiny" :bordered="false" :type="TONES[latest.outcome]">
           {{ t(`mcp.calls.outcomes.${latest.outcome}`) }}
         </NTag>
       </template>
@@ -57,7 +62,11 @@ const summary = computed(() =>
             {{ toolTitle(c.tool) }}
             <code>{{ c.tool }}</code>
           </span>
-          <NTag size="small" :bordered="false" :type="TONES[c.outcome]">
+          <span v-if="c.outcome === 'ok'" class="outcome-ok">
+            <StatusDot tone="success" />
+            {{ t(`mcp.calls.outcomes.${c.outcome}`) }}
+          </span>
+          <NTag v-else size="small" :bordered="false" :type="TONES[c.outcome]">
             {{ t(`mcp.calls.outcomes.${c.outcome}`) }}
           </NTag>
           <span class="call__ms">{{ t('mcp.calls.ms', { ms: c.ms }) }}</span>
@@ -85,12 +94,21 @@ const summary = computed(() =>
 
 .call {
   display: grid;
-  grid-template-columns: 150px minmax(0, 140px) minmax(0, 1fr) 88px 72px;
+  grid-template-columns: 150px minmax(0, 140px) minmax(0, 1fr) 96px 72px;
   align-items: center;
   gap: var(--nw-sp-3);
   min-height: 32px;
   border-top: 1px solid var(--nw-border);
   font-size: var(--nw-fs-sm);
+}
+
+.outcome-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
+  white-space: nowrap;
 }
 
 .call:first-child {

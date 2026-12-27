@@ -9,28 +9,29 @@ const home = {
   counters: {
     online: '已上架',
     reviewing: '审核中',
-    mail: '未读消息'
+    mail: '未读'
   },
   prev: '上一张',
   next: '下一张',
   open: '打开',
   noBanner: '暂无活动',
-  dataTitle: '最新数据 (截止昨日)',
+  dataTitle: '数据速览',
+  dataHint: '截止昨日',
   dataMore: '数据分析',
   stats: {
-    monthDiamond: '本月钻石收益',
-    dayDiamond: '昨日钻石收益',
-    monthDownload: '本月资源下载数',
-    dayDownload: '昨日资源下载数'
+    monthDiamond: '本月钻石',
+    dayDiamond: '昨日钻石',
+    monthDownload: '本月下载',
+    dayDownload: '昨日下载'
   },
   ref: {
-    lastMonth: '上月',
-    avg14: '14 天日均'
+    lastMonth: '较上月',
+    avg14: '较14日均'
   },
   trend: {
-    up: '↑ 高于{ref} {n}',
-    flat: '→ 与{ref}持平 {n}',
-    down: '↓ 低于{ref} {n}'
+    up: '↑ {n}',
+    flat: '→ {n}',
+    down: '↓ {n}'
   },
   worksTitle: '最近作品',
   worksAll: '上架管理',
@@ -38,11 +39,11 @@ const home = {
   todoTitle: '待处理',
   todoEmpty: '暂无待处理事项',
   todo: {
-    rejected: '{n} 个组件审核未通过',
-    draft: '{n} 个组件待提交审核',
-    mail: '有 {n} 条未读系统消息',
-    activity: '作品活动有新的活动',
-    credit: '信用分有新动态',
+    rejected: '{n} 个审核未通过',
+    draft: '{n} 个待提审',
+    mail: '{n} 条未读消息',
+    activity: '新作品活动',
+    credit: '信用分更新',
     wishlist: '愿望单分析已开放'
   },
   newsTitle: '新闻资讯',

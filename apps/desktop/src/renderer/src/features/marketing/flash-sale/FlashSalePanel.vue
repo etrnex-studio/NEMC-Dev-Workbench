@@ -2,7 +2,7 @@
 /** 周末秒杀：与网页端一样按月历展示，每周一行“申请”，可申请的是今天之后第 9 至 22 天内未满额的周五至周日。 */
 import { computed, h, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NDataTable, NTab, NTabs, NTag, type DataTableColumns } from 'naive-ui'
+import { NButton, NDataTable, NTag, type DataTableColumns } from 'naive-ui'
 import type { FlashSaleApplication } from '../../../../../shared/dto/marketing'
 import { type Week } from '../../../components/domain/week-calendar'
 import WeekCalendar from '../../../components/domain/WeekCalendar.vue'
@@ -87,10 +87,6 @@ onMounted(async () => {
         t('marketing.common.rules')
       }}</NButton>
     </div>
-    <NTabs value="apply" type="segment" size="small" class="flash__modes">
-      <NTab name="apply" :tab="t('marketing.flashSale.apply')" />
-    </NTabs>
-    <h2 class="flash__title">{{ t('marketing.flashSale.title') }}</h2>
     <WeekCalendar
       v-if="calendar.data.value"
       v-model:month="month"
@@ -143,16 +139,5 @@ onMounted(async () => {
   display: flex;
   justify-content: flex-end;
   gap: var(--nw-sp-2);
-}
-
-.flash__modes {
-  width: max-content;
-  min-width: 120px;
-}
-
-.flash__title {
-  margin: 0;
-  font-size: var(--nw-fs-lg);
-  text-align: center;
 }
 </style>

@@ -21,11 +21,11 @@ const { t } = useI18n()
   place-items: center;
   align-content: center;
   gap: var(--nw-sp-2);
-  min-height: 200px;
+  min-height: 184px;
   padding: var(--nw-sp-4);
-  border: 1.5px dashed var(--nw-border-control);
+  border: 1px dashed var(--nw-border-strong);
   border-radius: var(--nw-radius-lg);
-  background: transparent;
+  background: color-mix(in srgb, var(--nw-bg-raised) 36%, transparent);
   color: var(--nw-text-2);
   font: inherit;
   cursor: pointer;

@@ -2,13 +2,12 @@
 /** GitHub 市场页签：展示静态索引条目、信任等级、版本状态并触发安装或升级。 */
 import { useI18n } from 'vue-i18n'
 import { Download, RefreshCw } from 'lucide-vue-next'
-import { NAlert, NButton, NCard, NTag } from 'naive-ui'
+import { NAlert, NButton, NCard } from 'naive-ui'
 import type { PluginMarketCatalog, PluginRegistryEntry } from '../../../../../shared/dto/plugins'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import EmptyState from '../../../components/base/EmptyState.vue'
 import LoadingSkeleton from '../../../components/base/LoadingSkeleton.vue'
 import PluginIcon from '../../../components/domain/PluginIcon.vue'
-import { trustTagTone } from '../composables/plugins-badges'
 
 defineProps<{
   catalog: PluginMarketCatalog | null
@@ -38,9 +37,6 @@ function actionLabelKey(entry: PluginRegistryEntry): string {
         <span v-if="catalog">{{
           t('plugins.market.fetchedAt', { time: new Date(catalog.fetchedAt).toLocaleString() })
         }}</span>
-        <NTag v-if="catalog?.stale" size="small" :bordered="false" type="warning">
-          {{ t('plugins.market.stale') }}
-        </NTag>
       </div>
       <NButton size="small" :loading="loading" @click="emit('refresh')">
         <template #icon><RefreshCw :size="14" /></template>
@@ -89,9 +85,9 @@ function actionLabelKey(entry: PluginRegistryEntry): string {
                 <span class="market-card__ver">{{ `v${entry.version}` }}</span>
               </div>
             </div>
-            <NTag size="small" :bordered="false" :type="trustTagTone(entry.trustLevel)">
+            <span class="market-card__trust">
               {{ t(`plugins.trust.${entry.trustLevel}`) }}
-            </NTag>
+            </span>
           </div>
           <p class="market-card__desc" :title="entry.description">{{ entry.description }}</p>
           <div class="market-card__foot">
@@ -103,8 +99,7 @@ function actionLabelKey(entry: PluginRegistryEntry): string {
             </span>
             <NButton
               size="small"
-              :type="entry.updateAvailable || !entry.installedVersion ? 'primary' : 'default'"
-              :secondary="Boolean(entry.installedVersion && !entry.updateAvailable)"
+              :type="entry.updateAvailable ? 'primary' : 'default'"
               :loading="inspectBusy"
               @click="emit('install', entry.id)"
             >
@@ -194,12 +189,23 @@ function actionLabelKey(entry: PluginRegistryEntry): string {
   display: flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
 }
 
 .market-card__ver {
+  flex: none;
   font-family: var(--nw-mono);
+  white-space: nowrap;
+}
+
+.market-card__trust {
+  flex: none;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
+  white-space: nowrap;
 }
 
 .market-card__desc {
@@ -224,9 +230,15 @@ function actionLabelKey(entry: PluginRegistryEntry): string {
   border-top: 1px solid var(--nw-border);
 }
 
+.market-card__foot :deep(.n-button),
+.market-card__foot :deep(.n-tag) {
+  flex: none;
+  white-space: nowrap;
+}
+
 .market-card__meta {
   min-width: 0;
-  font-size: 11px;
+  font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
   overflow: hidden;
   text-overflow: ellipsis;

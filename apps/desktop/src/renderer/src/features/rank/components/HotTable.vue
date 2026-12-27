@@ -4,6 +4,7 @@ import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NDataTable, type DataTableColumns } from 'naive-ui'
 import type { RankCategory, RankHotRow } from '../../../../../shared/dto/analytics'
+import { tableScrollX } from '../../../components/base/table-width'
 import { daysSince } from '../composables/rank-format'
 import { hotRank, moduleCell, rankBadge, ratingCell, twoLine } from '../composables/hot-cells'
 import type { RankCache } from '../composables/use-rank-cache'
@@ -30,15 +31,20 @@ async function load(): Promise<void> {
   total.value = Math.min(result?.total ?? 0, 50)
 }
 
-const typeName = (r: RankHotRow): string =>
-  props.typeNames[r.typeCode] ?? t(`analytics.rank.categories.${props.category}`)
+const typeName = (r: RankHotRow): string => {
+  const raw = props.typeNames[r.typeCode] ?? t(`analytics.rank.categories.${props.category}`)
+  return raw.toLowerCase() === 'addon' || raw.toLowerCase() === 'add_ons'
+    ? t('listing.types.addon')
+    : raw
+}
 const none = (): string => t('analytics.rank.none')
 
 const columns = computed<DataTableColumns<RankHotRow>>(() => [
   {
     title: t('analytics.rank.columns.place'),
     key: 'rank',
-    width: 70,
+    width: 72,
+    align: 'center',
     render: (r) => rankBadge(r.rank, r.rank <= 3)
   },
   {
@@ -51,6 +57,7 @@ const columns = computed<DataTableColumns<RankHotRow>>(() => [
     title: t('analytics.rank.columns.hotRank'),
     key: 'lastRank',
     width: 100,
+    align: 'center',
     render: (r) => hotRank(r.rank, r.lastRank)
   },
   {
@@ -106,7 +113,7 @@ onMounted(() => void load())
     :loading="loading"
     :pagination="pagination"
     :row-key="(r: RankHotRow) => r.rank"
-    :scroll-x="1000"
+    :scroll-x="tableScrollX(columns)"
     size="small"
   />
 </template>

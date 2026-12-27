@@ -7,7 +7,6 @@ import { NAlert, NButton, NCard, NSwitch, NTag } from 'naive-ui'
 import {
   MCP_TOOL_GROUPS,
   type McpPermission,
-  type McpRisk,
   type McpToolGroup,
   type McpToolView
 } from '../../../../../shared/dto/mcp'
@@ -18,7 +17,7 @@ import { pluginsApi } from '../../../domains/plugins'
 import { collapseTransition } from '../../../lib/collapse-transition'
 import { usePluginsStore } from '../../../stores/plugins.store'
 import { useMcpTools } from '../composables/use-mcp'
-import { buildMcpToolGroups, collectPluginToolMeta } from './mcp-tools-groups'
+import { buildMcpToolGroups, collectPluginToolMeta, MCP_RISK_TONES } from './mcp-tools-groups'
 import McpUnrestrictedDialog from './McpUnrestrictedDialog.vue'
 import PermissionSwitch from './PermissionSwitch.vue'
 
@@ -61,13 +60,6 @@ function pluginSourceLabel(tool: McpToolView): string {
 }
 /** 收起的分组；默认全部收起，分组标题行已经显示数量与整组开关。 */
 const collapsed = reactive(new Set<McpToolGroup>(MCP_TOOL_GROUPS))
-
-const RISK_TONES: Record<McpRisk, 'default' | 'info' | 'warning' | 'error'> = {
-  read: 'default',
-  local: 'info',
-  write: 'warning',
-  platform: 'error'
-}
 
 function onSwitchUnrestricted(next: boolean): void {
   if (next) showConfirm.value = true
@@ -209,21 +201,26 @@ onMounted(mcp.load)
                     <div class="tool__text">
                       <div class="tool__title">
                         <span>{{ toolTitle(tool) }}</span>
-                        <NTag size="tiny" :bordered="false" :type="RISK_TONES[tool.risk]">
+                        <span v-if="tool.risk === 'read'" class="tool__badge">
                           {{ t(`mcp.risks.${tool.risk}`) }}
-                        </NTag>
+                        </span>
                         <NTag
-                          v-if="tool.group === 'plugins'"
+                          v-else
                           size="tiny"
                           :bordered="false"
-                          type="info"
+                          :type="MCP_RISK_TONES[tool.risk]"
                         >
-                          {{ pluginSourceLabel(tool) }}
+                          {{ t(`mcp.risks.${tool.risk}`) }}
                         </NTag>
+                        <span v-if="tool.group === 'plugins'" class="tool__badge">
+                          {{ pluginSourceLabel(tool) }}
+                        </span>
                       </div>
                       <div class="tool__meta">
                         <code class="tool__name">{{ tool.name }}</code>
-                        <span v-if="toolDesc(tool)">{{ toolDesc(tool) }}</span>
+                        <span v-if="toolDesc(tool)" class="tool__desc" :title="toolDesc(tool)">{{
+                          toolDesc(tool)
+                        }}</span>
                       </div>
                     </div>
                     <PermissionSwitch
@@ -270,7 +267,8 @@ onMounted(mcp.load)
   border-color: color-mix(in srgb, var(--nw-error) 55%, var(--nw-border));
 }
 
-.unrestricted__text {
+.unrestricted__text,
+.tool__text {
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -357,7 +355,9 @@ onMounted(mcp.load)
 }
 
 .group__name {
+  flex: none;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .group__summary {
@@ -397,26 +397,36 @@ onMounted(mcp.load)
   border-top: 0;
 }
 
-.tool__text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
 .tool__title {
   display: flex;
   align-items: center;
   gap: var(--nw-sp-2);
+  min-width: 0;
+}
+
+.tool__title > span:first-child,
+.tool__desc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool__badge {
+  flex: none;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
+  white-space: nowrap;
 }
 
 .tool__meta {
   display: flex;
+  align-items: center;
   gap: var(--nw-sp-2);
+  min-width: 0;
   overflow: hidden;
   color: var(--nw-text-3);
   font-size: var(--nw-fs-xs);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .tool__name {

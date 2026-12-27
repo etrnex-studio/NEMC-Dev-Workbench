@@ -35,11 +35,12 @@ function poolLabel(pool: string): string {
           {{ t('listing.quota.unlimited') }}
         </span>
         <template v-else>
-          <span class="quota__value">
-            {{ t('listing.quota.usedPrefix') }}
+          <span
+            class="quota__value"
+            :title="`${t('listing.quota.usedPrefix')} ${item.used} / ${t('listing.quota.limitPrefix')} ${item.limit}`"
+          >
             <strong class="quota__used">{{ item.used }}</strong>
             <span class="quota__sep">{{ '/' }}</span>
-            {{ t('listing.quota.limitPrefix') }}
             <span>{{ item.limit }}</span>
           </span>
           <span class="quota__bar" aria-hidden="true">

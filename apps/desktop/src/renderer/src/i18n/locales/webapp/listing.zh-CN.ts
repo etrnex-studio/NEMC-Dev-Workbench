@@ -33,7 +33,7 @@ const listing = {
   },
   types: {
     map: '地图',
-    addon: 'add_ons',
+    addon: '模组',
     texture: '材质光影',
     skin: '皮肤',
     gift: '礼包',
@@ -43,16 +43,16 @@ const listing = {
   },
   status: {
     online: '已上架',
-    accepted: '已审核-通过',
-    rejected: '已审核-未通过',
+    accepted: '已过审',
+    rejected: '未过审',
     reviewing: '审核中',
-    preparing: '系统处理中',
-    draft: '待提交审核',
-    scheduled: '定时上架中',
-    selfTest: '已发布自测环境',
-    selfTestPreparing: '系统处理中',
-    onlinePreparing: '系统处理中',
-    unknown: '未知状态',
+    preparing: '处理中',
+    draft: '待提审',
+    scheduled: '已定时',
+    selfTest: '自测中',
+    selfTestPreparing: '处理中',
+    onlinePreparing: '处理中',
+    unknown: '未知',
     syncSuffix: '(双端同步)'
   },
   columns: {
@@ -150,6 +150,11 @@ const listing = {
     title: '关联的本地项目',
     open: '打开项目',
     openFolder: '打开文件夹'
+  },
+  itemSelect: {
+    placeholder: '搜索模组名称或输入模组 ID',
+    manual: '使用模组 ID：{id}',
+    empty: '没有匹配的模组，可直接输入数字 ID'
   },
   dialogs,
   detail

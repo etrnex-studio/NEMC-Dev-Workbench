@@ -2,11 +2,12 @@
 /** GitHub：设备码登录（界面只显示用户码，令牌留在主进程）、账号与已授予的权限。 */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NAlert, NAvatar, NButton, NCard, NTag } from 'naive-ui'
+import { NAlert, NAvatar, NButton, NCard } from 'naive-ui'
 import { useGithub } from '../composables/use-vcs'
 import { vcsApi } from '../vcs-api'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
+import StatusDot from '../../../components/base/StatusDot.vue'
 
 const REVOKE_URL = 'https://github.com/settings/applications'
 
@@ -46,7 +47,10 @@ onBeforeUnmount(() => {
       <CardTitle :title="t('settings.github.title')" :help="t('settings.github.help')" />
     </template>
     <template v-if="s?.account" #header-extra>
-      <NTag size="small" type="success" :bordered="false">{{ t('settings.github.loggedIn') }}</NTag>
+      <span class="state-plain">
+        <StatusDot tone="success" />
+        {{ t('settings.github.loggedIn') }}
+      </span>
     </template>
     <AsyncReveal :ready="s !== null">
       <div v-if="s" class="body">
@@ -93,9 +97,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-if="s.account && !code" class="scopes">
             <span class="scopes__label">{{ t('settings.github.scopes') }}</span>
-            <NTag v-for="scope in s.account.scopes" :key="scope" size="small" :bordered="false">
-              {{ scope }}
-            </NTag>
+            <span class="scopes__list">{{ s.account.scopes.join(' · ') }}</span>
           </div>
 
           <div v-if="!code" class="actions">
@@ -124,6 +126,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.state-plain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
+}
+
 .body {
   display: grid;
   gap: var(--nw-sp-3);
@@ -134,8 +144,9 @@ onBeforeUnmount(() => {
   justify-items: start;
   gap: var(--nw-sp-2);
   padding: var(--nw-sp-3) var(--nw-sp-4);
+  border: 1px solid var(--nw-border);
   border-radius: var(--nw-radius-md);
-  background: var(--nw-bg-raised);
+  background: var(--nw-bg-sunken);
 }
 
 .code__title,
@@ -177,6 +188,12 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--nw-sp-2);
+}
+
+.scopes__list {
+  font-family: var(--nw-mono);
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
 }
 
 .actions {
