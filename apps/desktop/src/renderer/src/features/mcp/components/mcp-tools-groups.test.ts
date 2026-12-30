@@ -82,6 +82,28 @@ describe('buildMcpToolGroups (内置分组)', () => {
     expect(groups[0]?.group).toBe('projects')
     expect(groups[0]?.tools.map((t) => t.name)).toEqual(['projects_list'])
   })
+
+  it('开启 enabledOnly 时过滤已停用工具并隐藏全停用内置分组', () => {
+    const tools: McpToolView[] = [
+      makeBuiltinTool({ name: 'workbench_status', group: 'workbench', permission: 'allow' }),
+      makeBuiltinTool({ name: 'storage_overview', group: 'workbench', permission: 'deny' }),
+      makeBuiltinTool({ name: 'projects_list', group: 'projects', permission: 'deny' })
+    ]
+
+    const groups = buildMcpToolGroups({
+      allTools: tools,
+      query: '',
+      enabledOnly: true,
+      groupLabel: (g) => g,
+      toolTitle: (t) => t.name,
+      toolDesc: () => ''
+    })
+
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.group).toBe('workbench')
+    expect(groups[0]?.tools.map((t) => t.name)).toEqual(['workbench_status'])
+    expect(groups[0]?.counts).toEqual({ total: 1, allow: 1, ask: 0, deny: 0 })
+  })
 })
 
 describe('buildPluginMcpSections (插件 MCP 分组与防膨胀)', () => {

@@ -155,21 +155,25 @@ export function collectPluginToolMeta(
 export function buildMcpToolGroups(params: {
   readonly allTools: readonly McpToolView[]
   readonly query: string
+  readonly enabledOnly?: boolean
   readonly groupLabel: (group: BuiltinMcpToolGroup) => string
   readonly toolTitle: (tool: McpToolView) => string
   readonly toolDesc: (tool: McpToolView) => string
 }): readonly McpToolGroupItem[] {
   const q = params.query.trim().toLowerCase()
+  const enabledOnly = params.enabledOnly === true
   const matches = (tool: McpToolView, groupName: string): boolean =>
     [tool.name, params.toolTitle(tool), params.toolDesc(tool), groupName].some((s) =>
       s.toLowerCase().includes(q)
     )
   return BUILTIN_MCP_TOOL_GROUPS.map((group) => {
     const groupName = params.groupLabel(group)
-    const inGroup = params.allTools.filter((tool) => tool.group === group)
+    const inGroup = params.allTools.filter(
+      (tool) => tool.group === group && (!enabledOnly || tool.permission !== 'deny')
+    )
     const tools = q ? inGroup.filter((tool) => matches(tool, groupName)) : inGroup
     return { group, tools, ...summarizeTools(tools) }
-  }).filter((g) => !q || g.tools.length > 0)
+  }).filter((g) => (!q && !enabledOnly) || g.tools.length > 0)
 }
 
 function createPluginBucket(tool: McpToolView, fallback?: PluginToolMeta): PluginBucket {

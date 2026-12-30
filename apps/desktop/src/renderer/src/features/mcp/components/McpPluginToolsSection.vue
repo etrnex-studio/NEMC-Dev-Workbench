@@ -6,7 +6,6 @@ import { ChevronRight } from 'lucide-vue-next'
 import { NAlert, NButton, NTag } from 'naive-ui'
 import type { PluginTrustLevel } from '@workbench/plugin-contract'
 import type { McpPermission, McpToolView } from '../../../../../shared/dto/mcp'
-import FilterChip from '../../../components/base/FilterChip.vue'
 import HelpTip from '../../../components/base/HelpTip.vue'
 import { collapseTransition } from '../../../lib/collapse-transition'
 import {
@@ -34,7 +33,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'update:enabledOnly': [value: boolean]
   setPermission: [names: readonly string[], permission: McpPermission]
   switchCompact: []
 }>()
@@ -121,22 +119,15 @@ function denyAllPlugins(): void {
           }}
         </span>
       </div>
-      <div class="plugin-sec__actions">
-        <FilterChip
-          :label="t('mcp.pluginsSection.enabledOnly')"
-          :count="result.totalEnabledCount"
-          :active="enabledOnly"
-          @select="emit('update:enabledOnly', !enabledOnly)"
-        />
-        <NButton
-          size="tiny"
-          secondary
-          :disabled="result.enabledToolNames.length === 0"
-          @click="denyAllPlugins"
-        >
-          {{ t('mcp.pluginsSection.denyAll') }}
-        </NButton>
-      </div>
+      <NButton
+        size="tiny"
+        quaternary
+        class="shrink-0"
+        :disabled="result.enabledToolNames.length === 0"
+        @click="denyAllPlugins"
+      >
+        {{ t('mcp.tools.denyAll') }}
+      </NButton>
     </header>
 
     <NAlert v-if="result.showFullModeWarning" type="info" :bordered="false">
@@ -303,14 +294,12 @@ function denyAllPlugins(): void {
 .plugin-sec__banner {
   flex-wrap: wrap;
 }
-.plugin-sec__title-wrap,
-.plugin-sec__actions {
+.plugin-sec__title-wrap {
   display: inline-flex;
   align-items: center;
   gap: var(--nw-sp-2);
   min-width: 0;
 }
-.plugin-sec__actions,
 .shrink-0 {
   flex: none;
 }

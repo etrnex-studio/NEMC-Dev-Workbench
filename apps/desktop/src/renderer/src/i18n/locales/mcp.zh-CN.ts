@@ -116,6 +116,10 @@ export default {
   tools: {
     title: '工具与权限',
     builtinSectionTitle: '内置工作台工具',
+    builtinSummary: '共 {total} 个工具 (已启用 {enabled})',
+    enabledOnly: '仅看已启用',
+    denyAll: '全部停用',
+    emptyEnabled: '当前没有已启用的内置工作台工具',
     help: '允许：直接执行；询问：每次在工作台弹窗确认；停用：Agent 看不到这个工具。平台写入与高风险受限工具默认只能询问或停用，开启“强制解禁权限”后可解锁全部限制。\n修改立即生效，已连接的 Agent 会收到工具列表的变化。',
     reset: '恢复默认',
     resetConfirm: '把全部工具的权限恢复为默认值。',
@@ -175,8 +179,6 @@ export default {
     summary: '{plugins} 个插件 · 共 {total} 个工具 (已启用 {enabled})',
     pluginGroupSummary:
       '{groups} 个分组 · 共 {total} 个工具：允许 {allow} / 询问 {ask} / 停用 {deny}',
-    enabledOnly: '仅看已启用',
-    denyAll: '全部停用',
     ungrouped: '其他',
     coreTag: '核心',
     emptyEnabled: '当前没有已启用的插件 MCP 工具',

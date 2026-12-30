@@ -7,6 +7,7 @@ import { NAlert, NButton, NCard, NSwitch, NTag } from 'naive-ui'
 import type { McpExposureMode, McpPermission, McpToolView } from '../../../../../shared/dto/mcp'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
+import FilterChip from '../../../components/base/FilterChip.vue'
 import SearchInput from '../../../components/base/SearchInput.vue'
 import { pluginsApi } from '../../../domains/plugins'
 import { collapseTransition } from '../../../lib/collapse-transition'
@@ -45,7 +46,7 @@ const pluginsStore = usePluginsStore()
 pluginsStore.start()
 const showConfirm = ref(false)
 const searchQuery = ref('')
-const pluginEnabledOnly = ref(false)
+const enabledOnly = ref(false)
 
 const pluginToolMetaByName = computed(() =>
   collectPluginToolMeta(pluginsStore.enabledPlugins, pluginsStore.detailsById)
@@ -87,17 +88,26 @@ const groups = computed(() =>
   buildMcpToolGroups({
     allTools: mcp.tools.value ?? [],
     query: searchQuery.value,
+    enabledOnly: enabledOnly.value,
     groupLabel: (group) => t(`mcp.groups.${group}`),
     toolTitle,
     toolDesc
   })
 )
 
+const builtinTools = computed(() =>
+  (mcp.tools.value ?? []).filter((tool) => tool.group !== 'plugins')
+)
+
+const builtinEnabledNames = computed(() =>
+  builtinTools.value.filter((tool) => tool.permission !== 'deny').map((tool) => tool.name)
+)
+
 const pluginSections = computed(() =>
   buildPluginMcpSections({
     allTools: mcp.tools.value ?? [],
     query: searchQuery.value,
-    enabledOnly: pluginEnabledOnly.value,
+    enabledOnly: enabledOnly.value,
     exposureMode: props.exposureMode,
     ungroupedLabel: t('mcp.pluginsSection.ungrouped'),
     pluginMeta: pluginToolMetaByName.value,
@@ -106,13 +116,25 @@ const pluginSections = computed(() =>
   })
 )
 
+const totalEnabledCount = computed(
+  () => builtinEnabledNames.value.length + pluginSections.value.totalEnabledCount
+)
+
 const hasNoSearchMatches = computed(
   () => isSearching.value && groups.value.length === 0 && pluginSections.value.plugins.length === 0
 )
 
+const showBuiltinSection = computed(() => !isSearching.value || groups.value.length > 0)
+
 const showPluginSection = computed(
   () => !isSearching.value || pluginSections.value.plugins.length > 0
 )
+
+function denyAllBuiltin(): void {
+  if (builtinEnabledNames.value.length > 0) {
+    void mcp.setPermission(builtinEnabledNames.value, 'deny')
+  }
+}
 
 function isExpanded(group: BuiltinMcpToolGroup): boolean {
   return isSearching.value || !collapsed.has(group)
@@ -164,18 +186,50 @@ onMounted(mcp.load)
         <NAlert v-if="props.unrestricted" type="warning" :bordered="false">
           {{ t('mcp.unrestricted.banner') }}
         </NAlert>
-        <SearchInput
-          v-model:value="searchQuery"
-          size="small"
-          :placeholder="t('mcp.tools.searchPlaceholder')"
-          :placeholders="searchHints"
-        />
+        <div class="filter-bar">
+          <SearchInput
+            v-model:value="searchQuery"
+            class="filter-bar__search"
+            size="small"
+            :placeholder="t('mcp.tools.searchPlaceholder')"
+            :placeholders="searchHints"
+          />
+          <FilterChip
+            :label="t('mcp.tools.enabledOnly')"
+            :count="totalEnabledCount"
+            :active="enabledOnly"
+            @select="enabledOnly = !enabledOnly"
+          />
+        </div>
         <div v-if="hasNoSearchMatches" class="empty-search">
           {{ t('mcp.tools.searchEmpty') }}
         </div>
-        <div v-if="groups.length > 0" class="builtin-sec">
-          <div class="builtin-sec__title">{{ t('mcp.tools.builtinSectionTitle') }}</div>
-          <div class="groups">
+        <section v-if="showBuiltinSection" class="builtin-sec">
+          <header class="builtin-sec__head">
+            <div class="builtin-sec__title-wrap">
+              <span class="builtin-sec__title">{{ t('mcp.tools.builtinSectionTitle') }}</span>
+              <span class="builtin-sec__summary">
+                {{
+                  t('mcp.tools.builtinSummary', {
+                    total: builtinTools.length,
+                    enabled: builtinEnabledNames.length
+                  })
+                }}
+              </span>
+            </div>
+            <NButton
+              size="tiny"
+              quaternary
+              :disabled="builtinEnabledNames.length === 0"
+              @click="denyAllBuiltin"
+            >
+              {{ t('mcp.tools.denyAll') }}
+            </NButton>
+          </header>
+          <div v-if="groups.length === 0 && enabledOnly && !isSearching" class="builtin-sec__empty">
+            {{ t('mcp.tools.emptyEnabled') }}
+          </div>
+          <div v-else class="groups">
             <section
               v-for="g in groups"
               :key="g.group"
@@ -223,12 +277,12 @@ onMounted(mcp.load)
               </Transition>
             </section>
           </div>
-        </div>
+        </section>
         <McpPluginToolsSection
           v-if="showPluginSection"
-          v-model:enabled-only="pluginEnabledOnly"
           :result="pluginSections"
           :is-searching="isSearching"
+          :enabled-only="enabledOnly"
           :tool-title="toolTitle"
           :tool-desc="toolDesc"
           @set-permission="(names, p) => void mcp.setPermission(names, p)"
@@ -284,15 +338,62 @@ onMounted(mcp.load)
   font-size: var(--nw-fs-xs);
 }
 
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--nw-sp-2);
+  min-width: 0;
+}
+
+.filter-bar__search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .builtin-sec {
   display: grid;
   gap: var(--nw-sp-2);
 }
 
+.builtin-sec__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nw-sp-2) var(--nw-sp-3);
+  min-width: 0;
+}
+
+.builtin-sec__title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nw-sp-2);
+  min-width: 0;
+}
+
 .builtin-sec__title {
+  flex: none;
   font-size: var(--nw-fs-sm);
   font-weight: 600;
-  color: var(--nw-text-2);
+  color: var(--nw-text);
+}
+
+.builtin-sec__summary {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--nw-text-3);
+  font-size: var(--nw-fs-xs);
+}
+
+.builtin-sec__empty {
+  padding: var(--nw-sp-3);
+  border: 1px dashed var(--nw-border);
+  border-radius: var(--nw-radius-md);
+  text-align: center;
+  color: var(--nw-text-3);
+  font-size: var(--nw-fs-xs);
 }
 
 .groups {
