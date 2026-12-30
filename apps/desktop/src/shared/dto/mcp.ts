@@ -1,4 +1,6 @@
 /** MCP 服务：让 Agent 经本机 HTTP 使用工作台的工具（docs/architecture/mcp.md）。访问令牌不跨进程传输。 */
+import type { PluginMcpToolTier, PluginTrustLevel } from '@workbench/plugin-contract'
+import type { PluginInstallSourceKind } from './plugins'
 
 /** 工具分组，与设置页的分组一致。 */
 export const MCP_TOOL_GROUPS = [
@@ -13,6 +15,10 @@ export const MCP_TOOL_GROUPS = [
   'plugins'
 ] as const
 export type McpToolGroup = (typeof MCP_TOOL_GROUPS)[number]
+
+/** 插件作用域令牌：plugin:<pluginId> 或 plugin:<pluginId>:<groupId>。 */
+export type McpPluginScope = `plugin:${string}`
+export type McpScopeToken = McpToolGroup | McpPluginScope
 
 /**
  * 风险：read 只读；local 操作本机运行中的测试游戏（启动、重载、执行代码）；
@@ -38,6 +44,19 @@ export interface McpToolView {
   /** 这个工具可选的权限；未强制解禁时受限工具没有 allow。 */
   readonly choices: readonly McpPermission[]
   readonly defaultPermission: McpPermission
+  /** 仅插件动态工具由宿主按已校验清单与安装记录只读注入，插件运行时不可伪造。 */
+  readonly title?: string
+  readonly description?: string
+  readonly pluginId?: string
+  readonly pluginName?: string
+  readonly pluginTrustLevel?: PluginTrustLevel
+  readonly pluginSourceKind?: PluginInstallSourceKind
+  readonly pluginHasGroups?: boolean
+  readonly pluginGroupId?: string
+  readonly pluginGroupTitle?: string
+  readonly pluginGroupDescription?: string
+  readonly pluginGroupOrder?: number
+  readonly pluginTier?: PluginMcpToolTier
 }
 
 /** 连接过的 Agent 会话。 */

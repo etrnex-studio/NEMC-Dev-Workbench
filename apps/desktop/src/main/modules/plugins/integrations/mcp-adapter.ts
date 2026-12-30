@@ -16,6 +16,72 @@ export function normalizePluginMcpToolName(pluginId: string, rawName: string): s
   return `${full.slice(0, MAX_MCP_TOOL_NAME_LEN - hash.length - 1)}_${hash}`
 }
 
+interface DeclaredGroupMeta {
+  readonly title: string
+  readonly description?: string
+  readonly order: number
+}
+
+function buildGroupMetaMap(plugin: LoadedActivePlugin): ReadonlyMap<string, DeclaredGroupMeta> {
+  const declaredGroups = plugin.manifest.contributes?.mcpToolGroups ?? []
+  return new Map<string, DeclaredGroupMeta>(
+    declaredGroups.map((g, order) => [
+      g.id,
+      { title: g.title, ...(g.description ? { description: g.description } : {}), order }
+    ])
+  )
+}
+
+function groupFieldsForTool(
+  groupId: string | undefined,
+  groupMap: ReadonlyMap<string, DeclaredGroupMeta>
+): Pick<
+  DynamicMcpToolDescriptor,
+  'pluginGroupId' | 'pluginGroupTitle' | 'pluginGroupDescription' | 'pluginGroupOrder'
+> {
+  const meta = groupId ? groupMap.get(groupId) : undefined
+  if (!groupId || !meta) return {}
+  return {
+    pluginGroupId: groupId,
+    pluginGroupTitle: meta.title,
+    ...(meta.description ? { pluginGroupDescription: meta.description } : {}),
+    pluginGroupOrder: meta.order
+  }
+}
+
+function collectPluginMcpTools(
+  plugin: LoadedActivePlugin,
+  seen: Set<string>,
+  out: DynamicMcpToolDescriptor[]
+): void {
+  const { record, manifest } = plugin
+  if (!record.grantedPermissions.includes('mcp:tools')) return
+  const groupMap = buildGroupMetaMap(plugin)
+  const pluginHasGroups = groupMap.size > 0
+  const pluginName = manifest.name || record.name
+  for (const tool of manifest.contributes?.mcpTools ?? []) {
+    if ((tool.risk as string) === 'platform') continue
+    const toolName = normalizePluginMcpToolName(record.id, tool.name)
+    if (seen.has(toolName)) continue
+    seen.add(toolName)
+    out.push({
+      pluginId: record.id,
+      pluginName,
+      pluginTrustLevel: record.trustLevel,
+      pluginSourceKind: record.sourceKind,
+      pluginHasGroups,
+      ...groupFieldsForTool(tool.group, groupMap),
+      pluginTier: tool.tier === 'core' ? 'core' : 'extended',
+      toolName,
+      rawName: tool.name,
+      title: tool.title,
+      description: tool.description,
+      risk: tool.risk,
+      inputSchema: tool.inputSchema
+    })
+  }
+}
+
 export function createMcpPluginsAdapter(input: {
   readonly listLoadedActiveSync: () => readonly LoadedActivePlugin[]
   readonly workerManager: WorkerManager
@@ -24,23 +90,8 @@ export function createMcpPluginsAdapter(input: {
     listDynamicMcpTools() {
       const out: DynamicMcpToolDescriptor[] = []
       const seen = new Set<string>()
-      for (const { record, manifest } of input.listLoadedActiveSync()) {
-        if (!record.grantedPermissions.includes('mcp:tools')) continue
-        for (const tool of manifest.contributes?.mcpTools ?? []) {
-          if ((tool.risk as string) === 'platform') continue
-          const toolName = normalizePluginMcpToolName(record.id, tool.name)
-          if (seen.has(toolName)) continue
-          seen.add(toolName)
-          out.push({
-            pluginId: record.id,
-            toolName,
-            rawName: tool.name,
-            title: tool.title,
-            description: tool.description,
-            risk: tool.risk,
-            inputSchema: tool.inputSchema
-          })
-        }
+      for (const plugin of input.listLoadedActiveSync()) {
+        collectPluginMcpTools(plugin, seen, out)
       }
       return out
     },

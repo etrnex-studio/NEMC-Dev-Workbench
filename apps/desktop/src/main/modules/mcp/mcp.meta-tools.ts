@@ -1,4 +1,4 @@
-/** 精简模式双全局元工具：workbench_tools_discover（按需检索与查 Schema）与 workbench_tool_invoke（复用统一权限/审批管线代理调用）。 */
+/** 精简模式双全局元工具：workbench_tools_discover（目录摘要、按插件下钻与查 Schema）与 workbench_tool_invoke（复用统一权限/审批管线代理调用）。 */
 import { z } from 'zod'
 import {
   errorResult,
@@ -12,6 +12,10 @@ import { describeIssues, type McpTool } from './tools'
 export const DISCOVER_TOOL_NAME = 'workbench_tools_discover'
 export const INVOKE_TOOL_NAME = 'workbench_tool_invoke'
 const META_TOOL_NAMES = new Set<string>([DISCOVER_TOOL_NAME, INVOKE_TOOL_NAME])
+const DEFAULT_DISCOVER_LIMIT = 25
+const MAX_DISCOVER_LIMIT = 50
+const UNGROUPED_SUBGROUP_ID = '__other__'
+const UNGROUPED_SUBGROUP_TITLE = '其他'
 
 const discoverSchema = z
   .object({
@@ -19,12 +23,34 @@ const discoverSchema = z
       .enum(MCP_TOOL_GROUPS)
       .optional()
       .describe(`按分组过滤：${MCP_TOOL_GROUPS.join(' / ')}`),
+    plugin: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe('按插件 ID 下钻检索该插件已启用的 MCP 工具'),
+    subGroup: z
+      .string()
+      .trim()
+      .min(1)
+      .max(32)
+      .optional()
+      .describe('按插件子分组 ID 过滤（须同时提供 plugin；未归组工具传 __other__）'),
     query: z
       .string()
       .trim()
       .max(80)
       .optional()
-      .describe('按工具名、标题或简介关键词模糊检索（最多 80 字符）'),
+      .describe('按工具名、标题、简介、插件名或子分组名模糊检索（最多 80 字符）'),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_DISCOVER_LIMIT)
+      .optional()
+      .describe('单次返回条数上限（1~50，默认 25）'),
+    cursor: z.number().int().min(0).optional().describe('分页偏移量（非负整数，默认 0）'),
     detail: z
       .array(z.string().trim().min(1).max(64))
       .min(1)
@@ -33,6 +59,8 @@ const discoverSchema = z
       .describe('传入 1~5 个具体工具名，返回其完整 inputSchema、风险与权限状态')
   })
   .strict()
+
+type DiscoverInput = z.infer<typeof discoverSchema>
 
 const invokeSchema = z
   .object({
@@ -54,7 +82,7 @@ export const META_TOOL_DESCRIPTORS: readonly ToolDescriptor[] = [
     name: DISCOVER_TOOL_NAME,
     title: '检索工作台全部可用 MCP 工具',
     description:
-      '按分组或关键词列出当前未停用的工作台工具摘要；传入 detail=["tool_name"] 可查看指定工具的完整参数 Schema 与权限状态，再配合 workbench_tool_invoke 调用。',
+      '按分组、插件、子分组或关键词分页检索当前未停用的工作台工具；group="plugins" 返回按插件聚合的目录摘要，传 plugin/subGroup 下钻查看工具，传 detail=["tool_name"] 获取完整 Schema 后经 workbench_tool_invoke 调用。',
     inputSchema: toJsonSchema(discoverSchema),
     annotations: { readOnlyHint: true }
   },
@@ -71,6 +99,31 @@ export const META_TOOL_DESCRIPTORS: readonly ToolDescriptor[] = [
 export interface HostedToolEntry {
   readonly tool: McpTool
   readonly descriptor: ToolDescriptor
+}
+
+interface EnabledEntry {
+  readonly entry: HostedToolEntry
+  readonly perm: McpPermission
+}
+
+interface PluginCatalogGroupItem {
+  readonly id: string
+  readonly title: string
+  readonly description?: string
+  readonly count: number
+}
+
+interface PluginCatalogAccumulator {
+  readonly pluginId: string
+  readonly name: string
+  hasGroups: boolean
+  enabledCount: number
+  coreCount: number
+  ungroupedCount: number
+  readonly subGroups: Map<
+    string,
+    { title: string; description?: string; order: number; count: number }
+  >
 }
 
 function summarize(text: string): string {
@@ -96,13 +149,198 @@ function buildDetailResult(
       permission: perm,
       title: entry.tool.title,
       description: entry.tool.description,
+      ...(entry.tool.pluginId ? { pluginId: entry.tool.pluginId } : {}),
+      ...(entry.tool.pluginGroupId ? { pluginGroupId: entry.tool.pluginGroupId } : {}),
+      ...(entry.tool.pluginGroupTitle ? { pluginGroupTitle: entry.tool.pluginGroupTitle } : {}),
+      ...(entry.tool.pluginTier ? { pluginTier: entry.tool.pluginTier } : {}),
       inputSchema: entry.descriptor.inputSchema
     }
   })
   return textResult(JSON.stringify({ details }, null, 2))
 }
 
-/** 执行 workbench_tools_discover：支持摘要检索与按名取完整 Schema。 */
+function collectEnabled(
+  entries: readonly HostedToolEntry[],
+  permission: (tool: McpTool) => McpPermission
+): {
+  readonly enabled: readonly EnabledEntry[]
+  readonly groups: Partial<Record<McpToolGroup, number>>
+} {
+  const groups: Partial<Record<McpToolGroup, number>> = {}
+  const enabled: EnabledEntry[] = []
+  for (const entry of entries) {
+    const perm = permission(entry.tool)
+    if (perm === 'deny') continue
+    enabled.push({ entry, perm })
+    groups[entry.tool.group] = (groups[entry.tool.group] ?? 0) + 1
+  }
+  return { enabled, groups }
+}
+
+function recordCatalogTool(acc: PluginCatalogAccumulator, tool: McpTool): void {
+  acc.enabledCount += 1
+  if (tool.pluginTier === 'core') acc.coreCount += 1
+  if (tool.pluginHasGroups) acc.hasGroups = true
+  if (!tool.pluginGroupId) {
+    acc.ungroupedCount += 1
+    return
+  }
+  const existing = acc.subGroups.get(tool.pluginGroupId)
+  if (existing) {
+    existing.count += 1
+    return
+  }
+  acc.subGroups.set(tool.pluginGroupId, {
+    title: tool.pluginGroupTitle ?? tool.pluginGroupId,
+    ...(tool.pluginGroupDescription ? { description: tool.pluginGroupDescription } : {}),
+    order: tool.pluginGroupOrder ?? Number.MAX_SAFE_INTEGER,
+    count: 1
+  })
+}
+
+function finalizeCatalogGroups(acc: PluginCatalogAccumulator): readonly PluginCatalogGroupItem[] {
+  if (!acc.hasGroups) return []
+  const ordered = [...acc.subGroups.entries()]
+    .sort(([idA, a], [idB, b]) => a.order - b.order || idA.localeCompare(idB))
+    .map(([id, info]): PluginCatalogGroupItem => ({
+      id,
+      title: info.title,
+      ...(info.description ? { description: info.description } : {}),
+      count: info.count
+    }))
+  if (acc.ungroupedCount > 0) {
+    ordered.push({
+      id: UNGROUPED_SUBGROUP_ID,
+      title: UNGROUPED_SUBGROUP_TITLE,
+      count: acc.ungroupedCount
+    })
+  }
+  return ordered
+}
+
+function buildPluginCatalogResult(input: {
+  readonly enabled: readonly EnabledEntry[]
+  readonly groups: Partial<Record<McpToolGroup, number>>
+  readonly cursor: number
+  readonly limit: number
+}): ToolResult {
+  const byPlugin = new Map<string, PluginCatalogAccumulator>()
+  for (const { entry } of input.enabled) {
+    const { tool } = entry
+    if (tool.group !== 'plugins' || !tool.pluginId) continue
+    let acc = byPlugin.get(tool.pluginId)
+    if (!acc) {
+      acc = {
+        pluginId: tool.pluginId,
+        name: tool.pluginName ?? tool.pluginId,
+        hasGroups: Boolean(tool.pluginHasGroups),
+        enabledCount: 0,
+        coreCount: 0,
+        ungroupedCount: 0,
+        subGroups: new Map()
+      }
+      byPlugin.set(tool.pluginId, acc)
+    }
+    recordCatalogTool(acc, tool)
+  }
+  const allPlugins = [...byPlugin.values()].map((acc) => ({
+    pluginId: acc.pluginId,
+    name: acc.name,
+    enabledCount: acc.enabledCount,
+    coreCount: acc.coreCount,
+    groups: finalizeCatalogGroups(acc)
+  }))
+  const page = allPlugins.slice(input.cursor, input.cursor + input.limit)
+  const nextCursor =
+    input.cursor + page.length < allPlugins.length ? input.cursor + page.length : null
+  return textResult(
+    JSON.stringify(
+      {
+        mode: 'plugin_catalog',
+        totalAvailable: input.enabled.length,
+        groups: input.groups,
+        totalPlugins: allPlugins.length,
+        nextCursor,
+        plugins: page,
+        hint: '传入 plugin（及可选 subGroup）下钻查看工具列表，或传 query 按关键词检索；查看完整参数请传 detail。'
+      },
+      null,
+      2
+    )
+  )
+}
+
+function matchesQuery(tool: McpTool, q: string): boolean {
+  if (!q) return true
+  const fields = [
+    tool.name,
+    tool.title,
+    tool.description,
+    tool.pluginId,
+    tool.pluginName,
+    tool.pluginGroupTitle
+  ]
+  return fields.some((field) => field?.toLowerCase().includes(q))
+}
+
+function matchesDrilldown(tool: McpTool, input: DiscoverInput, q: string): boolean {
+  if (input.group && tool.group !== input.group) return false
+  if (input.plugin && (tool.group !== 'plugins' || tool.pluginId !== input.plugin)) return false
+  if (input.subGroup) {
+    const matchSub =
+      input.subGroup === UNGROUPED_SUBGROUP_ID
+        ? !tool.pluginGroupId
+        : tool.pluginGroupId === input.subGroup
+    if (!matchSub) return false
+  }
+  return matchesQuery(tool, q)
+}
+
+function buildDrilldownResult(input: {
+  readonly enabled: readonly EnabledEntry[]
+  readonly groups: Partial<Record<McpToolGroup, number>>
+  readonly args: DiscoverInput
+  readonly query: string
+  readonly cursor: number
+  readonly limit: number
+}): ToolResult {
+  const filtered = input.enabled.filter(({ entry }) =>
+    matchesDrilldown(entry.tool, input.args, input.query)
+  )
+  const page = filtered.slice(input.cursor, input.cursor + input.limit)
+  const nextCursor =
+    input.cursor + page.length < filtered.length ? input.cursor + page.length : null
+  const matched = page.map(({ entry, perm }) => ({
+    name: entry.tool.name,
+    group: entry.tool.group,
+    risk: entry.tool.risk,
+    permission: perm,
+    title: entry.tool.title,
+    summary: summarize(entry.tool.description),
+    ...(entry.tool.pluginId ? { pluginId: entry.tool.pluginId } : {}),
+    ...(entry.tool.pluginGroupId ? { subGroup: entry.tool.pluginGroupId } : {}),
+    ...(entry.tool.pluginTier === 'core' ? { tier: 'core' as const } : {})
+  }))
+  return textResult(
+    JSON.stringify(
+      {
+        totalAvailable: input.enabled.length,
+        groups: input.groups,
+        totalMatched: filtered.length,
+        nextCursor,
+        matched
+      },
+      null,
+      2
+    )
+  )
+}
+
+function isPluginCatalogQuery(args: DiscoverInput, query: string): boolean {
+  return args.group === 'plugins' && !args.plugin && !query
+}
+
+/** 执行 workbench_tools_discover：支持插件目录摘要、按插件/子分组下钻分页与按名取完整 Schema。 */
 export function runDiscoverTool(
   rawArgs: unknown,
   entries: readonly HostedToolEntry[],
@@ -112,42 +350,30 @@ export function runDiscoverTool(
   if (!parsed.success) {
     return { outcome: 'invalid', result: errorResult(describeIssues(parsed.error)) }
   }
-  const byName = new Map(entries.map((e) => [e.tool.name, e]))
-  if (parsed.data.detail) {
+  const args = parsed.data
+  if (args.subGroup && !args.plugin) {
     return {
-      outcome: 'ok',
-      result: buildDetailResult(parsed.data.detail, byName, permission)
+      outcome: 'invalid',
+      result: errorResult('参数不符合要求：\n- subGroup：指定 subGroup 时必须同时提供 plugin')
     }
   }
-  const groups: Partial<Record<McpToolGroup, number>> = {}
-  const enabled: Array<{ readonly entry: HostedToolEntry; readonly perm: McpPermission }> = []
-  for (const entry of entries) {
-    const perm = permission(entry.tool)
-    if (perm === 'deny') continue
-    enabled.push({ entry, perm })
-    groups[entry.tool.group] = (groups[entry.tool.group] ?? 0) + 1
+  if (args.detail) {
+    const byName = new Map(entries.map((e) => [e.tool.name, e]))
+    return { outcome: 'ok', result: buildDetailResult(args.detail, byName, permission) }
   }
-  const q = parsed.data.query?.toLowerCase() ?? ''
-  const matched = enabled
-    .filter(({ entry }) => !parsed.data.group || entry.tool.group === parsed.data.group)
-    .filter(
-      ({ entry }) =>
-        !q ||
-        entry.tool.name.toLowerCase().includes(q) ||
-        entry.tool.title.toLowerCase().includes(q) ||
-        entry.tool.description.toLowerCase().includes(q)
-    )
-    .map(({ entry, perm }) => ({
-      name: entry.tool.name,
-      group: entry.tool.group,
-      risk: entry.tool.risk,
-      permission: perm,
-      title: entry.tool.title,
-      summary: summarize(entry.tool.description)
-    }))
+  const { enabled, groups } = collectEnabled(entries, permission)
+  const query = args.query?.toLowerCase() ?? ''
+  const limit = args.limit ?? DEFAULT_DISCOVER_LIMIT
+  const cursor = args.cursor ?? 0
+  if (isPluginCatalogQuery(args, query)) {
+    return {
+      outcome: 'ok',
+      result: buildPluginCatalogResult({ enabled, groups, cursor, limit })
+    }
+  }
   return {
     outcome: 'ok',
-    result: textResult(JSON.stringify({ totalAvailable: enabled.length, groups, matched }, null, 2))
+    result: buildDrilldownResult({ enabled, groups, args, query, cursor, limit })
   }
 }
 

@@ -2,6 +2,7 @@
 import type {
   JsonSchemaObject,
   PluginCommandContribution,
+  PluginMcpToolTier,
   PluginOffscreenFrameResult,
   PluginOffscreenRenderInput,
   PluginOffscreenSessionInput,
@@ -10,12 +11,14 @@ import type {
   PluginRpcCapability,
   PluginSidecarHandle,
   PluginSidecarOutputChunk,
+  PluginTrustLevel,
   PluginWindowStyleOverride,
   ProjectAssetFilter,
   ProjectSnapshot,
   TestInstanceInfo
 } from '@workbench/plugin-contract'
 import type { Result } from '@workbench/shared'
+import type { PluginInstallSourceKind } from '../../../shared/dto/plugins'
 import type {
   StudioEditorPluginDockSpec,
   StudioEditorPluginDomainSpec
@@ -330,6 +333,15 @@ export interface TestingPluginsPort {
 
 export interface DynamicMcpToolDescriptor {
   readonly pluginId: string
+  readonly pluginName: string
+  readonly pluginTrustLevel: PluginTrustLevel
+  readonly pluginSourceKind: PluginInstallSourceKind
+  readonly pluginHasGroups: boolean
+  readonly pluginGroupId?: string
+  readonly pluginGroupTitle?: string
+  readonly pluginGroupDescription?: string
+  readonly pluginGroupOrder?: number
+  readonly pluginTier: PluginMcpToolTier
   readonly toolName: string
   readonly rawName: string
   readonly title: string

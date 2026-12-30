@@ -4,7 +4,7 @@ import type {
   McpExposureMode,
   McpOverview,
   McpPermission,
-  McpToolGroup,
+  McpScopeToken,
   McpToolView,
   McpTransport
 } from '../../../shared/dto/mcp'
@@ -27,7 +27,7 @@ import type { McpTool } from './tools'
 
 interface McpConnectionOptions {
   readonly mode?: McpExposureMode
-  readonly scopes?: readonly McpToolGroup[]
+  readonly scopes?: readonly McpScopeToken[]
 }
 
 export interface McpService {

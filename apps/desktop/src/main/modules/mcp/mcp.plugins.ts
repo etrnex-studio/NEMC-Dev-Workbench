@@ -1,7 +1,7 @@
 /** 插件动态 MCP 工具适配器：JSON Schema 参数校验、来源前缀与非可信输出隔离围栏。 */
 import { z } from 'zod'
 import { isOk, ok } from '@workbench/shared'
-import type { McpPluginsPort } from './mcp.ports'
+import type { McpPluginToolDescriptor, McpPluginsPort } from './mcp.ports'
 import type { McpTool } from './tools'
 
 const ALLOWED_PLUGIN_RISKS = new Set(['read', 'local', 'write'])
@@ -165,6 +165,60 @@ export function wrapUntrustedPluginOutput(pluginId: string, text: string): strin
   ].join('\n')
 }
 
+function extractPluginGroupFields(
+  desc: McpPluginToolDescriptor
+): Pick<
+  McpTool,
+  | 'pluginHasGroups'
+  | 'pluginGroupId'
+  | 'pluginGroupTitle'
+  | 'pluginGroupDescription'
+  | 'pluginGroupOrder'
+  | 'pluginTier'
+> {
+  return {
+    ...(desc.pluginHasGroups !== undefined ? { pluginHasGroups: desc.pluginHasGroups } : {}),
+    ...(desc.pluginGroupId !== undefined ? { pluginGroupId: desc.pluginGroupId } : {}),
+    ...(desc.pluginGroupTitle !== undefined ? { pluginGroupTitle: desc.pluginGroupTitle } : {}),
+    ...(desc.pluginGroupDescription !== undefined
+      ? { pluginGroupDescription: desc.pluginGroupDescription }
+      : {}),
+    ...(desc.pluginGroupOrder !== undefined ? { pluginGroupOrder: desc.pluginGroupOrder } : {}),
+    pluginTier: desc.pluginTier ?? 'extended'
+  }
+}
+
+function toPluginMcpTool(desc: McpPluginToolDescriptor, port: McpPluginsPort): McpTool {
+  const prefix = `[插件工具 · ${desc.pluginId}]`
+  const hasPrefix = desc.description.startsWith(prefix)
+  const description = hasPrefix ? desc.description : `${prefix} ${desc.description}`
+  const pluginRawDescription = hasPrefix
+    ? desc.description.slice(prefix.length).trim()
+    : desc.description
+  return {
+    name: desc.name,
+    group: 'plugins',
+    risk: desc.risk,
+    title: desc.title,
+    description,
+    pluginRawDescription,
+    pluginId: desc.pluginId,
+    ...(desc.pluginName !== undefined ? { pluginName: desc.pluginName } : {}),
+    ...(desc.pluginTrustLevel !== undefined ? { pluginTrustLevel: desc.pluginTrustLevel } : {}),
+    ...(desc.pluginSourceKind !== undefined ? { pluginSourceKind: desc.pluginSourceKind } : {}),
+    ...extractPluginGroupFields(desc),
+    schema: z.looseObject({}),
+    rawInputSchema: desc.inputSchema,
+    async run(args) {
+      const res = await port.callDynamicTool(desc.pluginId, desc.name, args)
+      if (!isOk(res)) return res
+      const text =
+        typeof res.value === 'string' ? res.value : (JSON.stringify(res.value, null, 2) ?? 'null')
+      return ok(wrapUntrustedPluginOutput(desc.pluginId, text))
+    }
+  }
+}
+
 export function buildPluginMcpTools(
   port: McpPluginsPort | undefined,
   builtinNames: ReadonlySet<string>
@@ -175,26 +229,7 @@ export function buildPluginMcpTools(
   for (const desc of port.listDynamicTools()) {
     if (!desc.name || seen.has(desc.name) || !ALLOWED_PLUGIN_RISKS.has(desc.risk)) continue
     seen.add(desc.name)
-    const prefix = `[插件工具 · ${desc.pluginId}]`
-    const description = desc.description.startsWith(prefix)
-      ? desc.description
-      : `${prefix} ${desc.description}`
-    tools.push({
-      name: desc.name,
-      group: 'plugins',
-      risk: desc.risk,
-      title: desc.title,
-      description,
-      schema: z.looseObject({}),
-      rawInputSchema: desc.inputSchema,
-      async run(args) {
-        const res = await port.callDynamicTool(desc.pluginId, desc.name, args)
-        if (!isOk(res)) return res
-        const text =
-          typeof res.value === 'string' ? res.value : (JSON.stringify(res.value, null, 2) ?? 'null')
-        return ok(wrapUntrustedPluginOutput(desc.pluginId, text))
-      }
-    })
+    tools.push(toPluginMcpTool(desc, port))
   }
   return tools
 }

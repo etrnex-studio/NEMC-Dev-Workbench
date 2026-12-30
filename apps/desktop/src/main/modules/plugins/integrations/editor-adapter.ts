@@ -26,7 +26,8 @@ function collectDomains(input: {
       title: d.title,
       ...(d.iconName ? { iconName: d.iconName } : {}),
       viewId: d.viewId,
-      renderer: view.renderer
+      renderer: view.renderer,
+      ...(d.mcpScopes?.length ? { mcpScopes: d.mcpScopes } : {})
     })
   }
 }

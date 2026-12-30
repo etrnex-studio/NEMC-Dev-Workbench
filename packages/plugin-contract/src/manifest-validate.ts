@@ -147,7 +147,8 @@ export function validatePluginManifest(raw: unknown): ManifestValidationResult {
   validateIcon(raw['icon'], issues)
   validateEventsAndPermissions(raw, issues)
   validateResources(raw['resources'], issues)
-  validateContributes(raw['contributes'], issues)
+  const pluginId = typeof raw['id'] === 'string' ? raw['id'] : undefined
+  validateContributes(raw['contributes'], issues, pluginId)
   if (issues.length > 0) return { ok: false, issues }
   return { ok: true, value: raw as unknown as PluginManifest }
 }

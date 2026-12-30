@@ -1,8 +1,8 @@
 # Agent 工具与 MCP 服务
 
-> 状态：生效 · 更新：2026-12-22
+> 状态：生效 · 更新：2026-12-30
 >
-> 决策见 [ADR-0020](../project/decisions/0020-mcp-in-app-http.md)、[ADR-0029](../project/decisions/0029-agent-tools-and-editor-chat.md)、[ADR-0030](../project/decisions/0030-mcp-scoped-routing.md)、[ADR-0033](../project/decisions/0033-plugin-system.md)。界面入口：侧栏“工具 › Agent 工具”。
+> 决策见 [ADR-0020](../project/decisions/0020-mcp-in-app-http.md)、[ADR-0029](../project/decisions/0029-agent-tools-and-editor-chat.md)、[ADR-0030](../project/decisions/0030-mcp-scoped-routing.md)、[ADR-0033](../project/decisions/0033-plugin-system.md)、[ADR-0036](../project/decisions/0036-plugin-mcp-grouping-and-anti-explosion.md)。界面入口：侧栏“工具 › Agent 工具”。
 
 让 Agent（Claude Code、Codex、Gemini CLI、Antigravity CLI、Cursor 等）经 MCP 使用工作台的能力，并在同一页面完成本机 CLI 的探测与标记（供编辑器协同对话直接选用）。MCP 服务在桌面端主进程里，只监听本机，Agent 使用期间工作台需要保持打开。
 
@@ -37,9 +37,10 @@ flowchart LR
 - 支持在 `initialize` 时通过白名单查询参数按会话指定工具暴露视图（令牌仍只走 `Authorization: Bearer`，绝不进 URL）：
   - `/mcp`：遵循“工具 › Agent 工具”页的全局默认模式（`exposureMode`，默认 `compact` 精简路由，可切换 `full` 全量直出）；
   - `/mcp?mode=compact`：仅直出核心只读入口（`workbench_status`、`projects_list`）与双元工具 `workbench_tools_discover` / `workbench_tool_invoke`；
-  - `/mcp?mode=compact&scope=studio_ui`（可逗号组合多个分组，最多 8 个）：直出指定分组全部未停用工具 + 双元工具（如 JSON UI 编辑器会话 `scope=studio_ui` 直出 11 个域工具 + 2 个双元工具 = 13 个工具，模型动作编辑器会话 `scope=studio_anim` 直出 14 个域工具 + 2 个双元工具 = 16 个工具），同时动态裁剪 `instructions`；
+  - `/mcp?mode=compact&scope=studio_ui`（可逗号组合多个作用域，最多 8 个，支持全部内置分组及插件命名空间 `plugin:<pluginId>`、`plugin:<pluginId>:<groupId>`）：直出指定分组/插件/子分组全部未停用工具 + 双元工具（如 JSON UI 编辑器会话 `scope=studio_ui` 直出 11 个域工具 + 2 个双元工具 = 13 个工具，模型动作编辑器会话 `scope=studio_anim` 直出 14 个域工具 + 2 个双元工具 = 16 个工具），同时动态裁剪 `instructions`（所有 `plugin:*` 作用域去重映射至 `plugins` 说明段落）；
+  - 裸 `/mcp?mode=compact&scope=plugins`：当仅由裸 `plugins` 匹配的已启用插件工具不超过 16 个时全部直出；超过 16 个时仅直出声明为 `tier: 'core'` 的工具并截断至最多 16 项，防止多插件工具爆炸；
   - `/mcp?mode=full`：强制全量直出所有未停用业务工具。
-  - 元工具 `workbench_tools_discover` 按分组/关键词检索未停用工具摘要或按 `detail` 返回完整 `inputSchema`；`workbench_tool_invoke` 禁止自递归并完全复用 `ToolHost` 唯一的权限、Zod 校验、确认弹窗与调用记录链路（审批与日志均记录真实目标工具名）。
+  - 元工具 `workbench_tools_discover` 支持按分组、插件、子分组与关键词分页检索（`limit` 1–50、默认 25，`cursor` 偏移）：传 `group="plugins"` 且未指定 `plugin`/`query` 时返回按插件聚合的 `mode: "plugin_catalog"` 目录摘要，传 `plugin` 与可选 `subGroup`（未归组传 `__other__`）下钻列出工具，传 `detail=["工具名"]` 返回完整 `inputSchema`（含插件归属元数据）；`workbench_tool_invoke` 禁止自递归并完全复用 `ToolHost` 唯一的权限、Zod 校验、确认弹窗与调用记录链路（审批与日志均记录真实目标工具名）。
 - 每个请求依次检查：
   1. 路径：只认 `/mcp`；
   2. Host：只认 `127.0.0.1` / `localhost` 加端口，防 DNS 重绑定；
@@ -94,7 +95,7 @@ flowchart LR
 
 说明：
 
-- **插件动态工具隔离边界（`mcp.plugins.ts`）**：已启用且获 `mcp:tools` 权限的插件声明 `contributes.mcpTools` 后，不写入静态 `tools/**/*.tools.ts`，而由 `buildPluginMcpTools` 与 `ToolHost.refresh()` 动态合并并在 `plugins:changed` 时刷新；入参通过 `McpTool.rawInputSchema` 与 `validateJsonSchema` 校验。所有插件工具描述自动附加 `[插件工具 · <pluginId>]` 来源标识，返回文本经 `wrapUntrustedPluginOutput(pluginId, text)` 包裹非可信数据隔离边界，防止 Prompt Injection 越权。
+- **插件动态工具隔离边界与归属元数据（`mcp.plugins.ts`）**：已启用且获 `mcp:tools` 权限的插件声明 `contributes.mcpTools`（及可选 `contributes.mcpToolGroups`）后，不写入静态 `tools/**/*.tools.ts`，而由 `buildPluginMcpTools` 与 `ToolHost.refresh()` 动态合并并在 `plugins:changed` 时刷新；入参通过 `McpTool.rawInputSchema` 与 `validateJsonSchema` 校验。宿主从持久化安装记录与已校验清单只读注入 `pluginId`、`pluginName`、`pluginTrustLevel`、`pluginSourceKind`、`pluginHasGroups`、`pluginGroupId/Title/Description/Order` 与 `pluginTier`（`userData/mcp.json` 权限键始终为规范化工具名，调整分组不改变既有授权）。所有面向模型的插件工具描述自动附加 `[插件工具 · <pluginId>]` 来源标识，返回文本经 `wrapUntrustedPluginOutput(pluginId, text)` 包裹非可信数据隔离边界，防止 Prompt Injection 越权。
 
 - `testing_launch`：新建时名称自动避开重名（与界面同一规则，`shared/test-save.ts`），默认完全隔离、带上项目的前置；给出存档 ID 时按它原来的设置再次启动。
 - `testing_logs` 与 `testing_wait_log`：按存档找到最近一次运行，直接读写工作台跟踪的完整会话日志（含模组输出），支持错误筛选、文本过滤、增量游标与正则/关键词等待。

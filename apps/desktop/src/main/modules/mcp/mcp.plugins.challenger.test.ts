@@ -116,4 +116,101 @@ describe('MCP group:plugins 权限免疫与 Schema/注入围栏探针', () => {
     const endMatches = wrapped.match(/<<<END_UNTRUSTED_PLUGIN_OUTPUT/g) ?? []
     expect(endMatches).toHaveLength(1)
   })
+
+  it('权限持久化与分组变更解耦：插件升级增改 mcpToolGroups 或移动工具分组时权限键保持不变', async () => {
+    const saved: Record<string, McpPermission> = { plugin_cinema_shot_a: 'allow' }
+    let currentGroup: string | undefined = undefined
+    let hasGroups = false
+    const port: McpPluginsPort = {
+      listDynamicTools: () => [
+        {
+          name: 'plugin_cinema_shot_a',
+          pluginId: 'cinema',
+          pluginName: 'Cinema',
+          pluginTrustLevel: 'community',
+          pluginSourceKind: 'github',
+          pluginHasGroups: hasGroups,
+          ...(currentGroup
+            ? {
+                pluginGroupId: currentGroup,
+                pluginGroupTitle: `组 ${currentGroup}`,
+                pluginGroupOrder: 0
+              }
+            : {}),
+          title: '镜头 A',
+          description: '拍摄镜头 A',
+          risk: 'local',
+          inputSchema: { type: 'object', properties: {} }
+        },
+        {
+          name: 'plugin_cinema_ungranted',
+          pluginId: 'cinema',
+          pluginName: 'Cinema',
+          pluginTrustLevel: 'community',
+          pluginSourceKind: 'github',
+          pluginHasGroups: hasGroups,
+          ...(currentGroup
+            ? {
+                pluginGroupId: currentGroup,
+                pluginGroupTitle: `组 ${currentGroup}`,
+                pluginGroupOrder: 0
+              }
+            : {}),
+          title: '未授权只读工具',
+          description: '即使开启 unrestricted 也必须保持 deny',
+          risk: 'read',
+          inputSchema: { type: 'object', properties: {} }
+        }
+      ],
+      callDynamicTool: async () => ok('ok')
+    }
+    const host = createToolHost({
+      tools: [],
+      dynamicTools: () => buildPluginMcpTools(port, new Set()),
+      permission: (tool) => permissionOf(tool, saved, true),
+      unrestricted: () => true,
+      exposureMode: () => 'compact',
+      approvals: createApprovals({
+        changed: () => undefined,
+        focus: () => undefined,
+        timeoutMs: 1000,
+        limit: 4
+      }),
+      identity: async () => null,
+      ctx: { call: vi.fn() as never },
+      record: vi.fn(),
+      logger: silent
+    })
+
+    for (const step of [
+      { has: false, group: undefined },
+      { has: true, group: 'g1' },
+      { has: true, group: 'g2' },
+      { has: true, group: undefined }
+    ]) {
+      hasGroups = step.has
+      currentGroup = step.group
+      host.refresh()
+      const listed = host.list({
+        client: null,
+        protocolVersion: null,
+        query: { mode: 'compact', scope: 'plugin:cinema' }
+      })
+      expect(listed.map((t) => t.name)).toEqual([
+        'plugin_cinema_shot_a',
+        'workbench_tools_discover',
+        'workbench_tool_invoke'
+      ])
+      expect(listed[0]?.description).toMatch(/^\[插件工具 · cinema\]/)
+
+      const catalogRes = await host.call({
+        name: 'workbench_tools_discover',
+        args: { group: 'plugins' },
+        client: null
+      })
+      const catalogText = (catalogRes?.content[0] as { text: string }).text
+      expect(catalogText).toContain('"enabledCount": 1')
+      expect(catalogText).not.toContain('plugin_cinema_ungranted')
+    }
+  })
 })

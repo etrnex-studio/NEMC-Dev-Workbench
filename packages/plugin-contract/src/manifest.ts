@@ -3,11 +3,17 @@ import type { JsonSchemaObject, PluginWindowStyleOverride } from './dto'
 import type { PluginPermission, PluginTier } from './lifecycle'
 import type { DeclarativeNode } from './ui-schema'
 
-export const PLUGIN_CONTRACT_VERSION = '1.1.0'
+export const PLUGIN_CONTRACT_VERSION = '1.2.0'
 export const PLUGIN_SCHEMA_VERSION = 1
 export const PLUGIN_DEFAULT_MEMORY_MB = 96
 export const PLUGIN_MIN_MEMORY_MB = 64
 export const PLUGIN_MAX_MEMORY_MB = 256
+export const PLUGIN_MAX_MCP_TOOL_GROUPS = 8
+export const PLUGIN_MAX_MCP_TOOLS = 32
+export const PLUGIN_MAX_MCP_CORE_TOOLS = 4
+export const PLUGIN_MAX_EDITOR_DOMAIN_MCP_SCOPES = 4
+export const PLUGIN_MCP_TOOL_TIERS = ['core', 'extended'] as const
+export type PluginMcpToolTier = (typeof PLUGIN_MCP_TOOL_TIERS)[number]
 
 export const PLUGIN_VIEW_SLOTS = [
   'plugins-hub',
@@ -113,12 +119,20 @@ export interface PluginSharedToolRef {
   readonly sha256: string
 }
 
+export interface PluginMcpToolGroupSpec {
+  readonly id: string
+  readonly title: string
+  readonly description?: string
+}
+
 export interface PluginMcpToolSpec {
   readonly name: string
   readonly title: string
   readonly description: string
   readonly risk: 'read' | 'local' | 'write'
   readonly inputSchema: JsonSchemaObject
+  readonly group?: string
+  readonly tier?: PluginMcpToolTier
 }
 
 export interface PluginEditorDomainSpec {
@@ -126,6 +140,7 @@ export interface PluginEditorDomainSpec {
   readonly title: string
   readonly viewId: string
   readonly iconName?: string
+  readonly mcpScopes?: readonly string[]
 }
 
 export interface PluginEditorDockSpec {
@@ -148,6 +163,7 @@ export interface PluginContributes {
   readonly mcdk?: PluginMcdkContribution
   readonly sidecar?: readonly PluginSidecarSpec[]
   readonly sharedTools?: readonly PluginSharedToolRef[]
+  readonly mcpToolGroups?: readonly PluginMcpToolGroupSpec[]
   readonly mcpTools?: readonly PluginMcpToolSpec[]
   readonly editor?: PluginEditorContribution
 }

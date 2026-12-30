@@ -10,7 +10,7 @@ import {
 import type { McpCallView, McpExposureMode, McpPermission } from '../../../shared/dto/mcp'
 import type { Logger } from '../../infra/logger'
 import { argsOf, type ApprovalAnswer, type Approvals } from './mcp.approval'
-import { isToolExposedDirectly, parseSessionExposure } from './mcp.exposure'
+import { parseSessionExposure, selectExposedTools } from './mcp.exposure'
 import {
   DISCOVER_TOOL_NAME,
   INVOKE_TOOL_NAME,
@@ -210,11 +210,11 @@ export function createToolHost(deps: ToolHostDeps): ToolHost {
     refresh: rebuild,
     list(session) {
       const exposure = parseSessionExposure(session?.query, deps.exposureMode?.() ?? 'full')
-      const direct = entries
-        .filter(
-          (e) => deps.permission(e.tool) !== 'deny' && isToolExposedDirectly(e.tool, exposure)
-        )
-        .map((e) => e.descriptor)
+      const direct = selectExposedTools(
+        entries,
+        exposure,
+        (tool) => deps.permission(tool) !== 'deny'
+      ).map((e) => e.descriptor)
       return exposure.mode === 'compact' ? [...direct, ...META_TOOL_DESCRIPTORS] : direct
     },
     async call({ name, args, client }) {
