@@ -26,10 +26,13 @@ const addAccount = (): void => void router.push({ name: 'login' })
 <template>
   <PageLayout>
     <div class="accounts">
-      <PageHeader :title="t('accounts.title')" :crumbs="[t('nav.groups.account')]">
+      <PageHeader
+        :title="t('accounts.title')"
+        :crumbs="[t('nav.groups.account'), t('accounts.title')]"
+        :help="t('accounts.removeHint')"
+      >
         <template #meta>
           <span>{{ t('accounts.count', { count: session.accounts.length }) }}</span>
-          <span>{{ t('accounts.removeHint') }}</span>
         </template>
         <template #actions>
           <NButton v-if="session.active" @click="actions.refresh">

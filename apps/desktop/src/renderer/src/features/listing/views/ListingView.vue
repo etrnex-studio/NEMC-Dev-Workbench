@@ -208,11 +208,8 @@ watch(accountKey, (key) => {
   <PageLayout>
     <div class="listing">
       <PageHeader :title="t('nav.listing')" :crumbs="[t('nav.groups.works'), t('nav.listing')]">
-        <template #meta>
-          <span>{{ t('listing.meta', { n: counts?.total ?? query.data.value?.total ?? 0 }) }}</span>
-          <span v-if="context.data.value?.queueNotice" class="listing__queue">{{
-            context.data.value.queueNotice
-          }}</span>
+        <template v-if="context.data.value?.queueNotice" #meta>
+          <span class="listing__queue">{{ context.data.value.queueNotice }}</span>
         </template>
         <template #actions>
           <NButton :disabled="!accountKey" :loading="query.loading.value" @click="refresh">
@@ -256,6 +253,7 @@ watch(accountKey, (key) => {
           <span class="toolbar__grow" />
           <SearchInput
             v-model:value="query.filters.keyword"
+            size="small"
             class="toolbar__search"
             :placeholder="t('listing.filters.keyword')"
             @keydown.enter="query.search"
@@ -263,6 +261,7 @@ watch(accountKey, (key) => {
           />
           <NSelect
             :value="query.filters.statuses"
+            size="small"
             class="toolbar__status"
             multiple
             clearable
@@ -273,6 +272,7 @@ watch(accountKey, (key) => {
           />
           <NSelect
             v-model:value="playPlan"
+            size="small"
             class="toolbar__plan"
             clearable
             :options="playPlanOptions"

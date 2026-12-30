@@ -21,11 +21,11 @@ const emit = defineEmits<{ select: [] }>()
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
+  gap: 5px;
+  height: var(--nw-h-sm);
   padding: 0 10px;
-  border: 1px solid var(--nw-border-strong);
-  border-radius: 999px;
+  border: 1px solid transparent;
+  border-radius: var(--nw-radius-md);
   background: transparent;
   color: var(--nw-text-2);
   font: inherit;
@@ -33,13 +33,13 @@ const emit = defineEmits<{ select: [] }>()
   white-space: nowrap;
   cursor: pointer;
   transition:
-    color var(--nw-dur) var(--nw-ease),
-    border-color var(--nw-dur) var(--nw-ease),
-    background-color var(--nw-dur) var(--nw-ease);
+    color var(--nw-dur-fast) var(--nw-ease),
+    border-color var(--nw-dur-fast) var(--nw-ease),
+    background-color var(--nw-dur-fast) var(--nw-ease);
 }
 
 .chip:hover {
-  border-color: var(--nw-text-3);
+  background: color-mix(in srgb, var(--nw-bg-strong) 48%, transparent);
   color: var(--nw-text);
 }
 
@@ -49,14 +49,20 @@ const emit = defineEmits<{ select: [] }>()
 }
 
 .chip.is-active {
-  border-color: var(--nw-primary);
-  background: var(--nw-primary-soft);
-  color: var(--nw-primary-hover);
+  border-color: var(--nw-border-strong);
+  background: var(--nw-bg-raised);
+  color: var(--nw-text);
+  font-weight: 500;
 }
 
 .chip__count {
   color: var(--nw-text-3);
   font-family: var(--nw-mono);
-  font-size: 12px;
+  font-size: var(--nw-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip.is-active .chip__count {
+  color: var(--nw-primary-hover);
 }
 </style>

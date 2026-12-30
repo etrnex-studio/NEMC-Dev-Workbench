@@ -138,10 +138,12 @@ watch(
       </div>
     </div>
     <template #action>
-      <NButton @click="emit('close')">{{ t('analytics.compare.cancel') }}</NButton>
-      <NButton type="primary" @click="emit('confirm', picked)">{{
-        t('analytics.compare.confirm')
-      }}</NButton>
+      <div class="actions">
+        <NButton @click="emit('close')">{{ t('analytics.compare.cancel') }}</NButton>
+        <NButton type="primary" @click="emit('confirm', picked)">{{
+          t('analytics.compare.confirm')
+        }}</NButton>
+      </div>
     </template>
   </AppDialog>
 </template>
@@ -252,5 +254,11 @@ watch(
 
 .pick__chosen li button:hover {
   color: var(--nw-text);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--nw-sp-2);
 }
 </style>

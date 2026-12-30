@@ -36,24 +36,30 @@ const defaults = (): ListState => ({
   highlight: true,
   collapsed: {},
   selected: null,
-  inspector: { open: true, tab: 'detail' }
+  inspector: { open: true, tab: 'saves' }
 })
+
+function restoreInspector(
+  saved: Partial<ListState>['inspector'],
+  hasSelected: boolean
+): ListState['inspector'] {
+  const open = typeof saved?.open === 'boolean' ? saved.open : true
+  const tab: InspectorTab = hasSelected && saved?.tab === 'detail' ? 'detail' : 'saves'
+  return { open, tab }
+}
 
 /** 读取上次的状态；存储不可用或内容不合法时用默认值。 */
 function restore(): ListState {
   const state = defaults()
   const saved = readStorageJson<Partial<ListState>>(STORAGE_KEY, { area: 'session' })
   if (!saved) return state
-  const filter = PROJECT_FILTERS.find((x) => x === saved.filter)
-  const grouping = GROUPINGS.find((x) => x === saved.grouping)
-  const view = VIEWS.find((x) => x === saved.view)
-  if (filter) state.filter = filter
-  if (grouping) state.grouping = grouping
-  if (view) state.view = view
+  state.filter = PROJECT_FILTERS.find((x) => x === saved.filter) ?? state.filter
+  state.grouping = GROUPINGS.find((x) => x === saved.grouping) ?? state.grouping
+  state.view = VIEWS.find((x) => x === saved.view) ?? state.view
   if (typeof saved.highlight === 'boolean') state.highlight = saved.highlight
   if (saved.collapsed && typeof saved.collapsed === 'object') state.collapsed = saved.collapsed
   if (typeof saved.selected === 'string') state.selected = saved.selected
-  if (typeof saved.inspector?.open === 'boolean') state.inspector.open = saved.inspector.open
+  state.inspector = restoreInspector(saved.inspector, state.selected !== null)
   return state
 }
 

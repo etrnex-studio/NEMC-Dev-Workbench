@@ -104,10 +104,8 @@ function openTutorial(): void {
       <PageHeader
         :title="t('nav.developer')"
         :crumbs="[t('nav.groups.account'), t('nav.developer')]"
+        :help="t('developer.meta')"
       >
-        <template #meta>
-          <span>{{ t('developer.meta') }}</span>
-        </template>
         <template v-if="data?.tutorialUrl" #actions>
           <NButton secondary @click="openTutorial">
             <template #icon><ExternalLink :size="14" /></template>
@@ -146,9 +144,9 @@ function openTutorial(): void {
                     <NBadge :show="name === 'credit' && creditUnread" dot :offset="[6, 2]">
                       <span class="tab-label__title">{{ t(`developer.tabs.${name}`) }}</span>
                     </NBadge>
-                    <small v-if="name !== 'members'" class="tab-label__sub">{{
+                    <span v-if="name !== 'members' && subtitles[name]" class="tab-label__sub">{{
                       subtitles[name]
-                    }}</small>
+                    }}</span>
                   </span>
                 </NTab>
               </NTabs>
@@ -207,10 +205,9 @@ function openTutorial(): void {
 }
 
 .tab-label {
-  display: grid;
-  justify-items: center;
-  gap: 1px;
-  padding: 2px var(--nw-sp-2);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .tab-label__title {
@@ -218,14 +215,13 @@ function openTutorial(): void {
 }
 
 .tab-label__sub {
-  min-height: 1.4em;
   font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
   transition: color var(--nw-dur) var(--nw-ease);
 }
 
 .developer__tabs :deep(.n-tabs-tab--active) .tab-label__sub {
-  color: var(--nw-primary-hover);
+  color: var(--nw-text-2);
 }
 
 .developer__placeholder {

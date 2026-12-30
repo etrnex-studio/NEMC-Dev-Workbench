@@ -46,10 +46,11 @@ const toContinue = (id: string) =>
 
 <template>
   <PageLayout>
-    <PageHeader :title="t('nav.messages')">
-      <template #meta>
-        <span>{{ t('community.mail.meta') }}</span>
-      </template>
+    <PageHeader
+      :title="t('nav.messages')"
+      :crumbs="[t('nav.groups.system'), t('nav.messages')]"
+      :help="t('community.mail.meta')"
+    >
       <template #actions>
         <NButton size="small" @click="router.push({ name: 'support' })">
           <template #icon><LifeBuoy :size="14" /></template>

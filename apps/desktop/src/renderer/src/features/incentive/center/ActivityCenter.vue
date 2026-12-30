@@ -55,10 +55,10 @@ watch(
         />
         <BannerStrip :items="overview.banners" @open="open" />
       </div>
-      <NCard class="fund" size="small">
+      <div class="fund nw-grad-frame nw-beam-top">
         <div class="fund__head">
           <span>{{ t('incentive.fund.title') }}</span>
-          <NButton text type="primary" size="small" @click="emit('history')">{{
+          <NButton text size="small" class="fund__link" @click="emit('history')">{{
             t('incentive.fund.history')
           }}</NButton>
         </div>
@@ -66,9 +66,8 @@ watch(
           <Coins :size="28" class="fund__icon" />
           <b>{{ formatAmount(overview.monthFund) }}</b>
         </div>
-      </NCard>
+      </div>
     </div>
-    <h3 class="center__title">{{ t('incentive.center.activities') }}</h3>
     <NTabs
       v-if="overview.tags.length"
       :value="tag ?? undefined"
@@ -131,11 +130,28 @@ watch(
   align-content: start;
 }
 
+.fund {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px var(--nw-sp-4);
+  border-radius: var(--nw-radius-lg);
+  overflow: hidden;
+}
+
 .fund__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   color: var(--nw-text-2);
+}
+
+.fund__link {
+  color: var(--nw-text-3);
+}
+
+.fund__link:hover {
+  color: var(--nw-text);
 }
 
 .fund__value {
@@ -149,11 +165,6 @@ watch(
 
 .fund__icon {
   color: var(--nw-warning);
-}
-
-.center__title {
-  margin: var(--nw-sp-2) 0 0;
-  font-size: var(--nw-fs-md);
 }
 
 .center__tags {

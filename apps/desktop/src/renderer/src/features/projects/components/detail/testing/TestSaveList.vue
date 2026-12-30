@@ -9,6 +9,7 @@ import {
   type TestSaveView
 } from '../../../../../../../shared/dto/testing'
 import MarqueeText from '../../../../../components/base/MarqueeText.vue'
+import StatusDot, { type StatusDotTone } from '../../../../../components/base/StatusDot.vue'
 import { useRequest } from '../../../../../composables/use-request'
 import { relativeLabel } from '../../../project-time'
 
@@ -103,13 +104,18 @@ function onMenu(save: TestSaveView, key: string | number): void {
   else emit('remove', save)
 }
 
-const STATE_TONE = { starting: 'info', ready: 'success', unavailable: 'warning' } as const
-const toneOf = (s: TestSaveView) =>
-  s.instance && live(s) ? STATE_TONE[s.instance.state as keyof typeof STATE_TONE] : 'default'
+const STATE_TONE: Readonly<Record<string, StatusDotTone>> = {
+  starting: 'info',
+  ready: 'success',
+  unavailable: 'warning'
+}
+const toneOf = (s: TestSaveView): StatusDotTone =>
+  s.instance && live(s) ? (STATE_TONE[s.instance.state] ?? 'muted') : 'muted'
 
-/** 说明一行：隔离方式、上次运行、开发包版本与一起装载的项目数。 */
+/** 说明一行：游戏模式、隔离方式、上次运行、开发包版本与一起装载的项目数。 */
 const metaOf = (s: TestSaveView): string =>
   [
+    t(`projects.testing.modes.${s.options.gameMode}`),
     t(`projects.testing.isolations.${s.isolation}`),
     relativeLabel(t, s.lastLaunchedAt ?? s.createdAt, Date.now()),
     s.devpackVersion ?? '',
@@ -134,19 +140,17 @@ const metaOf = (s: TestSaveView): string =>
         :style="{ '--i': i }"
       >
         <img v-if="s.iconUrl" :src="s.iconUrl" alt="" class="save__thumb" />
-        <span v-else class="save__thumb save__thumb--empty"><Globe :size="16" /></span>
+        <span v-else class="save__thumb save__thumb--empty"><Globe :size="18" /></span>
         <div class="save__main">
           <div class="save__title">
             <MarqueeText class="save__name" :text="s.name" />
-            <NTag size="tiny" :bordered="false">
-              {{ t(`projects.testing.modes.${s.options.gameMode}`) }}
-            </NTag>
-            <NTag v-if="s.instance && live(s)" size="tiny" :bordered="false" :type="toneOf(s)">
+            <span v-if="s.instance && live(s)" class="save__state">
+              <StatusDot :tone="toneOf(s)" :pulse="s.instance.state === 'starting'" />
               {{ t(`projects.testing.states.${s.instance.state}`) }}
-            </NTag>
-            <NTag v-else-if="!s.worldExists" size="tiny" :bordered="false">
+            </span>
+            <span v-else-if="!s.worldExists" class="save__mode">
               {{ t('projects.testing.notCreated') }}
-            </NTag>
+            </span>
             <NTag
               v-if="s.instance?.errorCount"
               size="tiny"
@@ -190,43 +194,50 @@ const metaOf = (s: TestSaveView): string =>
             </NButton>
           </div>
         </div>
-        <NDropdown
-          trigger="click"
-          :options="menuOf(s)"
-          @select="(key: string | number) => onMenu(s, key)"
-        >
-          <NButton quaternary size="small" :aria-label="t('projects.actions.more')">
-            <template #icon><Ellipsis :size="14" /></template>
-          </NButton>
-        </NDropdown>
-        <div class="save__actions">
-          <template v-if="live(s)">
-            <NButton size="small" :loading="busy === s.id" @click="emit('reload', s, 'scripts')">
-              <template #icon><RotateCw :size="13" /></template>
-              {{ t('projects.testing.reloadScripts') }}
+        <div class="save__controls">
+          <div class="save__actions">
+            <template v-if="live(s)">
+              <NButton size="small" :loading="busy === s.id" @click="emit('reload', s, 'scripts')">
+                <template #icon><RotateCw :size="13" /></template>
+                {{ t('projects.testing.reloadScripts') }}
+              </NButton>
+              <NButton size="small" @click="emit('reload', s, 'resources')">
+                {{ t('projects.testing.reloadResources') }}
+              </NButton>
+              <NButton size="small" @click="emit('logs', s)">
+                <template #icon><FileText :size="13" /></template>
+                {{ t('projects.testing.logs') }}
+              </NButton>
+              <NButton size="small" type="warning" ghost @click="emit('stop', s)">
+                <template #icon><Square :size="12" /></template>
+                {{ t('projects.testing.stop') }}
+              </NButton>
+            </template>
+            <template v-else>
+              <NButton size="small" :loading="busy === s.id" @click="emit('enter', s)">
+                <template #icon><Play :size="13" /></template>
+                {{ t('projects.testing.enter') }}
+              </NButton>
+              <NButton size="small" :loading="busy === s.id" @click="emit('enterSafe', s)">
+                <template #icon><ShieldCheck :size="13" /></template>
+                {{ t('projects.testing.safeLaunch') }}
+              </NButton>
+            </template>
+          </div>
+          <NDropdown
+            trigger="click"
+            :options="menuOf(s)"
+            @select="(key: string | number) => onMenu(s, key)"
+          >
+            <NButton
+              quaternary
+              size="small"
+              class="save__more"
+              :aria-label="t('projects.actions.more')"
+            >
+              <template #icon><Ellipsis :size="14" /></template>
             </NButton>
-            <NButton size="small" @click="emit('reload', s, 'resources')">
-              {{ t('projects.testing.reloadResources') }}
-            </NButton>
-            <NButton size="small" @click="emit('logs', s)">
-              <template #icon><FileText :size="13" /></template>
-              {{ t('projects.testing.logs') }}
-            </NButton>
-            <NButton size="small" type="warning" ghost @click="emit('stop', s)">
-              <template #icon><Square :size="12" /></template>
-              {{ t('projects.testing.stop') }}
-            </NButton>
-          </template>
-          <template v-else>
-            <NButton size="small" :loading="busy === s.id" @click="emit('enter', s)">
-              <template #icon><Play :size="13" /></template>
-              {{ t('projects.testing.enter') }}
-            </NButton>
-            <NButton size="small" :loading="busy === s.id" @click="emit('enterSafe', s)">
-              <template #icon><ShieldCheck :size="13" /></template>
-              {{ t('projects.testing.safeLaunch') }}
-            </NButton>
-          </template>
+          </NDropdown>
         </div>
       </li>
     </ul>
@@ -240,8 +251,9 @@ const metaOf = (s: TestSaveView): string =>
 }
 
 .saves {
+  container-type: inline-size;
   display: grid;
-  gap: var(--nw-sp-1);
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -252,16 +264,21 @@ const metaOf = (s: TestSaveView): string =>
   grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--nw-sp-2) var(--nw-sp-3);
-  padding: var(--nw-sp-2) var(--nw-sp-1);
+  padding: 10px 10px;
+  border-radius: var(--nw-radius-md);
   border-bottom: 1px solid var(--nw-border);
+  transition: background-color var(--nw-dur-fast) var(--nw-ease);
 }
 
 .save:last-child {
   border-bottom: 0;
 }
 
+.save:hover {
+  background: color-mix(in srgb, var(--nw-bg-strong) 45%, transparent);
+}
+
 .save--editing {
-  border-radius: var(--nw-radius-sm);
   background: color-mix(in srgb, var(--nw-primary) 8%, transparent);
 }
 
@@ -275,35 +292,58 @@ const metaOf = (s: TestSaveView): string =>
 .save__thumb--empty {
   display: grid;
   place-items: center;
-  background: var(--nw-bg-raised);
+  border: 1px solid var(--nw-border);
+  background: var(--nw-bg-panel);
   color: var(--nw-text-3);
 }
 
 .save__main {
   display: grid;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
 .save__title {
   display: flex;
   align-items: center;
-  gap: var(--nw-sp-1);
+  gap: var(--nw-sp-2);
   min-width: 0;
 }
 
 .save__name {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   font-weight: 600;
+  color: var(--nw-text);
+}
+
+.save__mode {
+  flex: none;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
+  white-space: nowrap;
+}
+
+.save__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
+  white-space: nowrap;
 }
 
 .save__meta {
   color: var(--nw-text-3);
-  font-size: var(--nw-fs-sm);
+  font-size: var(--nw-fs-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .save__errors {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -325,10 +365,34 @@ const metaOf = (s: TestSaveView): string =>
   font-size: var(--nw-fs-xs);
 }
 
+.save__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--nw-sp-2);
+  flex: none;
+}
+
 .save__actions {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 2 / -1;
+  align-items: center;
   gap: var(--nw-sp-1);
+}
+
+.save__more {
+  flex: none;
+}
+
+@container (max-width: 720px) {
+  .save {
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .save__controls {
+    grid-column: 2 / -1;
+    justify-content: space-between;
+    width: 100%;
+  }
 }
 </style>

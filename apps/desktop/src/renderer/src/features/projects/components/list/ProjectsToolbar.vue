@@ -38,42 +38,46 @@ const searchHints = computed(() => [
 
 <template>
   <div v-nw-reflow class="toolbar">
-    <SearchInput
-      v-model:value="keyword"
-      class="toolbar__search"
-      :placeholder="t('projects.toolbar.search')"
-      :placeholders="searchHints"
-    />
-    <template v-for="f in PROJECT_FILTERS" :key="f">
-      <FilterChip
-        v-if="shown(f)"
-        :label="t(`projects.filters.${f}`)"
-        :count="counts[f]"
-        :active="filter === f"
-        @select="filter = f"
+    <div class="toolbar__filters">
+      <template v-for="f in PROJECT_FILTERS" :key="f">
+        <FilterChip
+          v-if="shown(f)"
+          :label="t(`projects.filters.${f}`)"
+          :count="counts[f]"
+          :active="filter === f"
+          @select="filter = f"
+        />
+      </template>
+    </div>
+    <div class="toolbar__controls">
+      <SearchInput
+        v-model:value="keyword"
+        size="small"
+        class="toolbar__search"
+        :placeholder="t('projects.toolbar.search')"
+        :placeholders="searchHints"
       />
-    </template>
-  </div>
-  <div v-nw-reflow class="toolbar">
-    <span class="toolbar__label">{{ t('projects.toolbar.group') }}</span>
-    <NTabs v-model:value="grouping" type="segment" size="small" class="toolbar__segment">
-      <NTab v-for="g in GROUPINGS" :key="g" :name="g">{{ t(`projects.groupBy.${g}`) }}</NTab>
-    </NTabs>
-    <span class="toolbar__label">{{ t('projects.toolbar.view') }}</span>
-    <NTabs v-model:value="view" type="segment" size="small" class="toolbar__segment">
-      <NTab v-for="v in VIEWS" :key="v.key" :name="v.key">
-        <NTooltip>
-          <template #trigger><component :is="v.icon" :size="14" /></template>
-          {{ t(`projects.views.${v.key}`) }}
-        </NTooltip>
-      </NTab>
-    </NTabs>
-    <label class="toolbar__switch">
-      <NSwitch v-model:value="highlight" size="small" />
-      <span>{{ t('projects.toolbar.highlight') }}</span>
-    </label>
-    <span class="toolbar__grow" />
-    <span class="legend"><i />{{ t('projects.relations.depends') }}</span>
+      <NTabs v-model:value="grouping" type="segment" size="small" class="toolbar__segment">
+        <NTab v-for="g in GROUPINGS" :key="g" :name="g">{{ t(`projects.groupBy.${g}`) }}</NTab>
+      </NTabs>
+      <NTabs v-model:value="view" type="segment" size="small" class="toolbar__segment">
+        <NTab v-for="v in VIEWS" :key="v.key" :name="v.key">
+          <NTooltip>
+            <template #trigger><component :is="v.icon" :size="14" /></template>
+            {{ t(`projects.views.${v.key}`) }}
+          </NTooltip>
+        </NTab>
+      </NTabs>
+      <NTooltip>
+        <template #trigger>
+          <label class="toolbar__switch">
+            <NSwitch v-model:value="highlight" size="small" />
+            <span>{{ t('projects.toolbar.highlight') }}</span>
+          </label>
+        </template>
+        {{ t('projects.relations.depends') }}
+      </NTooltip>
+    </div>
   </div>
 </template>
 
@@ -82,16 +86,26 @@ const searchHints = computed(() => [
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--nw-sp-2) var(--nw-sp-3);
+  padding-bottom: var(--nw-sp-3);
+  border-bottom: 1px solid var(--nw-border);
+}
+
+.toolbar__filters,
+.toolbar__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--nw-sp-2);
 }
 
-.toolbar__search {
-  width: 240px;
+.toolbar__filters {
+  gap: 2px;
 }
 
-.toolbar__label {
-  color: var(--nw-text-3);
-  font-size: var(--nw-fs-sm);
+.toolbar__search {
+  width: 196px;
 }
 
 .toolbar__segment {
@@ -101,28 +115,10 @@ const searchHints = computed(() => [
 .toolbar__switch {
   display: inline-flex;
   align-items: center;
-  gap: var(--nw-sp-2);
-  margin-left: var(--nw-sp-1);
-  font-size: var(--nw-fs-sm);
+  gap: 6px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
+  white-space: nowrap;
   cursor: pointer;
-}
-
-.toolbar__grow {
-  flex: 1;
-}
-
-.legend {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--nw-text-3);
-  font-size: var(--nw-fs-sm);
-}
-
-.legend i {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  background: var(--nw-rel-depends);
 }
 </style>

@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { NButton, NTag } from 'naive-ui'
 import { ExternalLink, Star } from 'lucide-vue-next'
 import type { DocPageView, DocTreeNode } from '../../../../../shared/dto/devdocs'
+import StatusDot from '../../../components/base/StatusDot.vue'
 import type { RenderedDoc } from '../markdown/render'
 
 defineProps<{
@@ -41,9 +42,10 @@ function onClick(event: MouseEvent): void {
       <NTag v-if="page.stale" size="small" type="warning" :bordered="false">
         {{ t('devdocs.stale') }}
       </NTag>
-      <NTag v-if="updated" size="small" type="success" :bordered="false">
+      <span v-if="updated" class="doc__updated">
+        <StatusDot tone="success" />
         {{ t('devdocs.updated') }}
-      </NTag>
+      </span>
       <NButton
         text
         size="small"
@@ -81,15 +83,26 @@ function onClick(event: MouseEvent): void {
 .doc {
   display: grid;
   gap: var(--nw-sp-3);
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
   padding: var(--nw-sp-4) var(--nw-sp-6) 96px;
 }
 
 .doc__meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--nw-sp-2);
   font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
+}
+
+.doc__updated {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--nw-text-2);
 }
 
 .doc__open {
@@ -113,8 +126,8 @@ function onClick(event: MouseEvent): void {
   margin: var(--nw-sp-3) 0 var(--nw-sp-5);
   padding-bottom: var(--nw-sp-4);
   border-bottom: 1px solid var(--nw-border);
-  font-size: 28px;
-  text-align: center;
+  font-size: 26px;
+  text-align: left;
 }
 
 .doc__body :deep(h2) {
@@ -148,7 +161,7 @@ function onClick(event: MouseEvent): void {
 }
 
 .doc__body :deep(a) {
-  color: var(--nw-primary-hover);
+  color: var(--nw-link);
   text-decoration: none;
 }
 

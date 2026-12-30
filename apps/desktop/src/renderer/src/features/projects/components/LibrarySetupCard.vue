@@ -40,6 +40,7 @@ const TIPS = ['tipDisk', 'tipInstall', 'tipExternal'] as const
 <style scoped>
 .setup {
   max-width: 760px;
+  margin: 0 auto;
 }
 
 .setup__body {

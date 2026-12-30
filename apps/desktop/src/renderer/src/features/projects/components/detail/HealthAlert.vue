@@ -26,10 +26,10 @@ function fix(kind: HealthFix): void {
       <p class="health__path">{{ project.path }}</p>
       <div class="health__actions">
         <NButton
-          v-for="kind in fixes"
+          v-for="(kind, i) in fixes"
           :key="kind"
           size="small"
-          type="primary"
+          :type="i === 0 ? 'primary' : 'default'"
           :loading="busy"
           @click="fix(kind)"
         >

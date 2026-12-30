@@ -69,14 +69,16 @@ function toggle(id: string, on: boolean): void {
     <div class="list">
       <ComponentRow v-for="r in rows" :key="r.state.id" :state="r.state">
         <span v-if="results[r.state.id]?.state === 'done'" class="result is-done">
-          <CircleCheck :size="14" />{{ t('projects.platform.done') }}
+          <CircleCheck :size="14" class="result__icon" />
+          <span class="result__text">{{ t('projects.platform.done') }}</span>
         </span>
         <span
           v-else-if="failure(r.state.id)"
           class="result is-failed"
           :title="failure(r.state.id) ?? ''"
         >
-          <CircleAlert :size="14" />{{ failure(r.state.id) }}
+          <CircleAlert :size="14" class="result__icon" />
+          <span class="result__text">{{ failure(r.state.id) }}</span>
         </span>
         <span v-else-if="!r.check.ok" class="reason">{{ r.check.reason }}</span>
         <NCheckbox
@@ -119,6 +121,7 @@ function toggle(id: string, on: boolean): void {
 }
 
 .reason {
+  flex: none;
   max-width: 220px;
   color: var(--nw-text-3);
   font-size: var(--nw-fs-sm);
@@ -127,11 +130,22 @@ function toggle(id: string, on: boolean): void {
 
 .result {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 4px;
   max-width: 240px;
+  min-width: 0;
   overflow: hidden;
   font-size: var(--nw-fs-sm);
+}
+
+.result__icon {
+  flex: none;
+}
+
+.result__text {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

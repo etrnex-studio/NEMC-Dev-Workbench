@@ -80,6 +80,8 @@ const reloading = (busy: TestReloadKind | 'stop' | null): boolean =>
 <style scoped>
 .actions {
   display: flex;
+  flex: none;
+  align-items: center;
   gap: var(--nw-sp-2);
 }
 

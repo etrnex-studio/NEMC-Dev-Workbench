@@ -126,8 +126,8 @@ onMounted(testing.load)
               <NButton
                 v-if="group.known"
                 text
-                type="primary"
                 size="small"
+                class="group-link"
                 @click="openProject(group.id)"
               >
                 {{ t('projects.saves.openProject') }}
@@ -169,5 +169,13 @@ onMounted(testing.load)
 
 .mono {
   font-family: var(--nw-mono);
+}
+
+.group-link {
+  color: var(--nw-text-3);
+}
+
+.group-link:hover {
+  color: var(--nw-text);
 }
 </style>

@@ -61,13 +61,13 @@ const editor = {
   },
   status: {
     online: '已上架',
-    accept: '已审核-通过',
-    reject: '已审核-未通过',
+    accept: '已过审',
+    reject: '未过审',
     reviewing: '审核中',
-    init: '待提交审核',
-    appoint_online: '定时上架中',
-    self_test: '已发布自测环境',
-    processing: '系统处理中'
+    init: '待提审',
+    appoint_online: '已定时',
+    self_test: '自测中',
+    processing: '处理中'
   },
   sections: {
     basic: '基本信息',

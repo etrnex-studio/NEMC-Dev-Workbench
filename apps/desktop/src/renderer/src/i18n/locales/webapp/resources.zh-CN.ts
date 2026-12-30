@@ -43,26 +43,26 @@ const resources = {
   status: {
     combo: {
       online: '已上架',
-      accept: '已审核-通过',
-      reject: '已审核-未通过',
+      accept: '已过审',
+      reject: '未过审',
       reviewing: '审核中',
-      init: '待提交审核'
+      init: '待提审'
     },
     item: {
       online: '已上架',
-      accept: '已审核-通过',
-      reject: '已审核-未通过',
+      accept: '已过审',
+      reject: '未过审',
       reviewing: '审核中',
-      preparing: '系统处理中',
-      init: '待提交审核',
-      self_test: '已发布自测环境',
-      appoint_online: '定时上架中'
+      preparing: '处理中',
+      init: '待提审',
+      self_test: '自测中',
+      appoint_online: '已定时'
     },
-    persona: { online: '已上架', accept: '已审核', reviewing: '审核中', init: '未审核' }
+    persona: { online: '已上架', accept: '已过审', reviewing: '审核中', init: '未审核' }
   },
   types: {
     t1: '地图',
-    t2: 'add_ons',
+    t2: '模组',
     t3: '材质光影',
     t4: '皮肤',
     t5: '礼包',

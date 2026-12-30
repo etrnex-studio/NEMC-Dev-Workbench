@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NCard, NCheckbox, NProgress, NTag, NTooltip } from 'naive-ui'
+import StatusDot from '../../../../components/base/StatusDot.vue'
 import {
   canImport,
   type RowState,
@@ -68,12 +69,13 @@ const rows = computed(() => {
         <div class="row__main">
           <div class="row__head">
             <span class="row__name" :title="row.work.name">{{ row.work.name }}</span>
-            <NTag size="small" :bordered="false">{{ row.work.typeName }}</NTag>
+            <span class="row__type">{{ row.work.typeName }}</span>
             <NTooltip v-if="row.work.hasGit">
               <template #trigger>
-                <NTag size="small" :bordered="false" type="success">
+                <span class="row__git">
+                  <StatusDot tone="success" />
                   {{ t('projects.mcstudio.hasGit') }}
-                </NTag>
+                </span>
               </template>
               {{ t('projects.mcstudio.hasGitHint') }}
             </NTooltip>
@@ -166,11 +168,30 @@ const rows = computed(() => {
   font-weight: 500;
 }
 
+.row__type {
+  flex: none;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
+  white-space: nowrap;
+}
+
+.row__git {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
+  white-space: nowrap;
+}
+
 .row__time {
   margin-left: auto;
   flex: none;
   font-size: var(--nw-fs-sm);
+  font-variant-numeric: tabular-nums;
   color: var(--nw-text-3);
+  white-space: nowrap;
 }
 
 .row__reason,

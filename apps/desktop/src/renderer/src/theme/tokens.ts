@@ -274,6 +274,46 @@ export function naiveTheme(name: ThemeName): NaiveTheme {
   return theme
 }
 
+/** 供主题色卡选择器渲染微缩预览的纯数据映射（由 PALETTES 派生，无额外硬编码色值）。 */
+export interface ThemeSwatch {
+  readonly base: string
+  readonly panel: string
+  readonly raised: string
+  readonly border: string
+  readonly primary: string
+}
+
+export const THEME_SWATCHES: Readonly<Record<ThemeName, ThemeSwatch>> = {
+  dark: {
+    base: PALETTES.dark.colors.bgBase,
+    panel: PALETTES.dark.colors.bgPanel,
+    raised: PALETTES.dark.colors.bgRaised,
+    border: PALETTES.dark.colors.border,
+    primary: PALETTES.dark.colors.primary
+  },
+  slate: {
+    base: PALETTES.slate.colors.bgBase,
+    panel: PALETTES.slate.colors.bgPanel,
+    raised: PALETTES.slate.colors.bgRaised,
+    border: PALETTES.slate.colors.border,
+    primary: PALETTES.slate.colors.primary
+  },
+  light: {
+    base: PALETTES.light.colors.bgBase,
+    panel: PALETTES.light.colors.bgPanel,
+    raised: PALETTES.light.colors.bgRaised,
+    border: PALETTES.light.colors.border,
+    primary: PALETTES.light.colors.primary
+  },
+  moss: {
+    base: PALETTES.moss.colors.bgBase,
+    panel: PALETTES.moss.colors.bgPanel,
+    raised: PALETTES.moss.colors.bgRaised,
+    border: PALETTES.moss.colors.border,
+    primary: PALETTES.moss.colors.primary
+  }
+}
+
 /**
  * 项目默认封面的预设渐变（左上 → 右下），套数与 workspace-core 的 COVER_PRESETS 一致；
  * 没有设置封面时按项目 ID 选一套，名称首字以白色压在上面。

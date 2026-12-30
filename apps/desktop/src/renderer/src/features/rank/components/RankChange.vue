@@ -10,7 +10,7 @@ defineProps<{ trend: 'up' | 'down' | 'same'; n: number | null }>()
     <ArrowUp v-if="trend === 'up'" :size="13" />
     <ArrowDown v-else-if="trend === 'down'" :size="13" />
     <Minus v-else :size="13" />
-    <span v-if="n !== null">{{ n }}</span>
+    <span v-if="trend !== 'same' && n !== null">{{ n }}</span>
   </span>
 </template>
 

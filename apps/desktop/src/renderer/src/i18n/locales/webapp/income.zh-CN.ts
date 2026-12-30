@@ -157,8 +157,8 @@ const income = {
       applying: '结算中',
       pay_success: '已打款',
       pay_fail: '打款失败',
-      need_modify: '结算信息待更正',
-      other: '---'
+      need_modify: '待更正',
+      other: '-'
     },
     actions: {
       start: '开始结算',

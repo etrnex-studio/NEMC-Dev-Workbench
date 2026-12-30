@@ -34,72 +34,107 @@ const path = computed(() => {
 <template>
   <div class="stat nw-grad-frame nw-beam-top nw-pressable">
     <div class="stat__label">
-      <span class="stat__name">
-        <component
-          :is="icon"
-          v-if="icon"
-          :size="16"
-          class="stat__icon"
-          :style="{ color: `var(--nw-${tone ?? 'primary'})` }"
-        />
-        {{ label }}
+      <span class="stat__name" :title="label">
+        <component :is="icon" v-if="icon" :size="14" class="stat__icon" />
+        <span class="stat__label-text">{{ label }}</span>
       </span>
-      <span v-if="hint">{{ hint }}</span>
+      <span v-if="hint" class="stat__hint">{{ hint }}</span>
     </div>
-    <div class="stat__value nw-silk-text">{{ value }}</div>
-    <div v-if="delta" class="stat__delta" :class="{ 'is-down': down }">{{ delta }}</div>
-    <svg
-      v-if="path"
-      viewBox="0 0 100 32"
-      preserveAspectRatio="none"
-      class="stat__spark"
-      aria-hidden="true"
-    >
-      <path :d="path" :style="{ stroke: `var(--nw-${tone ?? 'primary'})` }" pathLength="1" />
-    </svg>
+    <div class="stat__body">
+      <div class="stat__numbers">
+        <div class="stat__value">{{ value }}</div>
+        <div v-if="delta" class="stat__delta" :class="{ 'is-down': down }">{{ delta }}</div>
+      </div>
+      <svg
+        v-if="path"
+        viewBox="0 0 100 32"
+        preserveAspectRatio="none"
+        class="stat__spark"
+        aria-hidden="true"
+      >
+        <path :d="path" :style="{ stroke: `var(--nw-${tone ?? 'primary'})` }" pathLength="1" />
+      </svg>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .stat {
-  display: grid;
-  gap: 4px;
-  padding: 14px var(--nw-sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px var(--nw-sp-4) 12px;
   border-radius: var(--nw-radius-lg);
   overflow: hidden;
 }
 
 .stat__label {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: var(--nw-sp-2);
-  font-size: var(--nw-fs-sm);
-  color: var(--nw-text-2);
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
 }
 
 .stat__name {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.stat__label-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .stat__icon {
   flex: none;
-}
-
-.stat__label span + span {
   color: var(--nw-text-3);
 }
 
+.stat__hint {
+  flex: none;
+  color: var(--nw-text-3);
+  white-space: nowrap;
+}
+
+.stat__body {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--nw-sp-2);
+  min-width: 0;
+}
+
+.stat__numbers {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
 .stat__value {
-  font: 700 24px / 1.3 var(--nw-mono);
-  letter-spacing: 0.3px;
+  font: 600 22px / 1.2 var(--nw-mono);
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
+  color: var(--nw-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .stat__delta {
-  font-size: var(--nw-fs-sm);
+  font-family: var(--nw-mono);
+  font-size: var(--nw-fs-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--nw-success);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .stat__delta.is-down {
@@ -107,15 +142,17 @@ const path = computed(() => {
 }
 
 .stat__spark {
-  width: 100%;
-  height: 32px;
-  margin-top: var(--nw-sp-1);
+  flex: none;
+  width: 68px;
+  height: 26px;
 }
 
 /* 折线从左到右画出 */
 .stat__spark path {
   fill: none;
   stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;

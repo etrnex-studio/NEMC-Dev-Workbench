@@ -2,9 +2,10 @@
 /** 面板顶部：封面、名称与平台状态、路径；“打开项目”“启动编辑”与更多操作（发布 / 绑定平台收入菜单）。 */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NDropdown, NTag } from 'naive-ui'
+import { NButton, NDropdown } from 'naive-ui'
 import { Ellipsis, ExternalLink, ImagePlus, PencilRuler } from 'lucide-vue-next'
 import type { ProjectCard } from '../../../../../../shared/dto/projects'
+import StatusDot, { type StatusDotTone } from '../../../../components/base/StatusDot.vue'
 import { useAppearanceMenu } from '../../composables/use-appearance-menu'
 import { useWorkspace } from '../../composables/use-workspace'
 import { dangerOptions, exportOptions } from '../../project-menu'
@@ -18,6 +19,11 @@ const { t } = useI18n()
 const ws = useWorkspace()
 
 const info = computed(() => platformOf(props.project, ws.platform.value))
+const statusTone = computed<StatusDotTone>(() => {
+  if (!info.value) return 'muted'
+  const raw = STATUS_TONES[info.value.status]
+  return raw === 'success' || raw === 'info' || raw === 'warning' || raw === 'error' ? raw : 'muted'
+})
 const menu = computed(() => [
   ...(props.project.componentIds[0]
     ? [{ key: 'publish', label: t('projects.inspector.publish') }]
@@ -95,23 +101,42 @@ const looks = useAppearanceMenu(
     <div>
       <div class="hero__name">
         <MarqueeText :text="project.name" />
-        <NTag v-if="info" size="small" :bordered="false" :type="STATUS_TONES[info.status]">
+        <span v-if="info" class="hero__status">
+          <StatusDot :tone="statusTone" />
           {{ t(`listing.status.${info.status}`) }}
-        </NTag>
+        </span>
       </div>
       <MarqueeText class="hero__path" :text="project.path" />
     </div>
     <div class="hero__actions">
-      <NButton type="primary" :disabled="project.health !== 'ok'" @click="ws.act(project, 'open')">
+      <NButton
+        size="small"
+        type="primary"
+        class="hero__action"
+        :title="t('projects.actions.openProject')"
+        :disabled="project.health !== 'ok'"
+        @click="ws.act(project, 'open')"
+      >
         <template #icon><ExternalLink :size="14" /></template>
         {{ t('projects.actions.openProject') }}
       </NButton>
-      <NButton :disabled="project.health !== 'ok'" @click="ws.openStudioEditor(project)">
+      <NButton
+        size="small"
+        class="hero__action"
+        :title="t('projects.actions.openStudioEditor')"
+        :disabled="project.health !== 'ok'"
+        @click="ws.openStudioEditor(project)"
+      >
         <template #icon><PencilRuler :size="14" /></template>
         {{ t('projects.actions.openStudioEditor') }}
       </NButton>
       <NDropdown trigger="click" :options="menu" @select="onMenu">
-        <NButton quaternary :aria-label="t('projects.actions.more')">
+        <NButton
+          size="small"
+          quaternary
+          class="hero__more"
+          :aria-label="t('projects.actions.more')"
+        >
           <template #icon><Ellipsis :size="14" /></template>
         </NButton>
       </NDropdown>
@@ -142,10 +167,22 @@ const looks = useAppearanceMenu(
 .hero__name {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--nw-sp-2);
   min-width: 0;
-  font-size: var(--nw-fs-lg);
+  font-size: var(--nw-fs-md);
   font-weight: 600;
+}
+
+.hero__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-size: var(--nw-fs-xs);
+  font-weight: 500;
+  color: var(--nw-text-2);
+  white-space: nowrap;
 }
 
 .hero__path {
@@ -155,7 +192,26 @@ const looks = useAppearanceMenu(
 }
 
 .hero__actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
   gap: var(--nw-sp-2);
+  min-width: 0;
+}
+
+.hero__action {
+  min-width: 0;
+  padding-inline: 10px;
+}
+
+.hero__action :deep(.n-button__content) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero__more {
+  padding-inline: 8px;
 }
 </style>

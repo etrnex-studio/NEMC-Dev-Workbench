@@ -37,15 +37,13 @@ const title = computed(
       t('nav.listing'),
       t(item ? 'editor.page.crumbEdit' : 'editor.page.crumbNew')
     ]"
+    :help="item ? undefined : t('editor.page.newMeta')"
   >
-    <template #meta>
-      <template v-if="item">
-        <NTag size="small" :bordered="false" :type="TAG_TYPE[item.status] ?? 'default'">{{
-          status
-        }}</NTag>
-        <span class="nw-selectable">{{ t('editor.page.itemId', { id: item.itemId }) }}</span>
-      </template>
-      <span v-else>{{ t('editor.page.newMeta') }}</span>
+    <template v-if="item" #meta>
+      <NTag size="small" :bordered="false" :type="TAG_TYPE[item.status] ?? 'default'">{{
+        status
+      }}</NTag>
+      <span class="nw-selectable">{{ t('editor.page.itemId', { id: item.itemId }) }}</span>
     </template>
     <template #actions>
       <NTooltip v-if="env.ctx.demo">

@@ -81,10 +81,8 @@ onMounted(async () => {
     <PageHeader
       :title="t(selfTest ? 'editor.direct.titleSelfTest' : 'editor.direct.title')"
       :crumbs="[t('nav.groups.works'), t('nav.listing')]"
+      :help="t('editor.direct.meta', { name: projectName || projectId })"
     >
-      <template #meta>
-        <span>{{ t('editor.direct.meta', { name: projectName || projectId }) }}</span>
-      </template>
       <template #actions>
         <NButton size="small" @click="back">
           <template #icon><ArrowLeft :size="14" /></template>{{ t('editor.direct.back') }}

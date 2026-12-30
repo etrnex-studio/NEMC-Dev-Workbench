@@ -41,7 +41,8 @@ const enUS: MessageSchema = {
       data: 'Data & Revenue',
       tools: 'Tools',
       plugins: 'Plugin Pages',
-      account: 'Account'
+      account: 'Account',
+      system: 'System'
     },
     webTag: 'Web',
     home: 'Home',

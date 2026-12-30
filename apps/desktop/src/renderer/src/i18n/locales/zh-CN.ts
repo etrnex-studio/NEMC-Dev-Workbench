@@ -43,7 +43,8 @@ const zhCN = {
       data: '数据与收益',
       tools: '工具',
       plugins: '扩展页面',
-      account: '账号'
+      account: '账号',
+      system: '系统'
     },
     webTag: '网页端',
     home: '首页',

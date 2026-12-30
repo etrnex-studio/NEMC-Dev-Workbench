@@ -42,9 +42,11 @@ defineProps<{ item: SourceFlyoutItem | null }>()
   position: fixed;
   z-index: 2000;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   max-width: 360px;
   padding: 7px 12px;
+  overflow: hidden;
   border: 1px solid var(--nw-border-strong);
   border-radius: var(--nw-radius-md);
   background: var(--nw-bg-overlay);
@@ -58,23 +60,31 @@ defineProps<{ item: SourceFlyoutItem | null }>()
   display: flex;
   align-items: center;
   gap: var(--nw-sp-2);
+  min-width: 0;
 }
 
 .flyout__title {
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--nw-fs-sm);
   font-weight: 500;
   line-height: 1.3;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .flyout__sub {
+  min-width: 0;
+  overflow: hidden;
   color: var(--nw-text-3);
   font-size: var(--nw-fs-xs);
   line-height: 1.3;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .flyout__badge {
+  flex: none;
   padding: 1px 6px;
   border-radius: var(--nw-radius-sm);
   background: var(--nw-bg-strong);

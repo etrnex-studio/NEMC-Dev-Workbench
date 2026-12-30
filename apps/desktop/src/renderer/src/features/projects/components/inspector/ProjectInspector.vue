@@ -40,7 +40,13 @@ onBeforeUnmount(
 <template>
   <div class="inspector">
     <div class="inspector__head">
-      <NTabs v-model:value="tab" type="line" size="small" class="inspector__tabs">
+      <NTabs
+        :value="shown"
+        type="line"
+        size="small"
+        class="inspector__tabs"
+        @update:value="(v: InspectorTab) => (tab = v)"
+      >
         <NTab name="detail" :disabled="!project">{{ t('projects.inspector.detail') }}</NTab>
         <NTab name="saves">{{ t('nav.saves') }}</NTab>
       </NTabs>

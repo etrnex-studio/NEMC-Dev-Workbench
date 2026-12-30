@@ -1,10 +1,10 @@
 import { computed, h, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NTag, type DataTableColumns } from 'naive-ui'
+import type { DataTableColumns } from 'naive-ui'
 import { Star } from 'lucide-vue-next'
 import type { CommunitySortOrder, PlayerComment } from '../../../../../shared/dto/community'
 import { formatDateTimeSec } from '../../../lib/date-format'
-import { itemCell, sortState } from './use-feedback-columns'
+import { itemCell, replyStatusCell, sortState } from './use-feedback-columns'
 
 export const COMMENT_TAGS = [0, 10, 20, 30, 40, 50, 60] as const
 
@@ -72,10 +72,7 @@ export function useCommentColumns(order: Ref<CommunitySortOrder | null>) {
       title: t('community.comment.columns.status'),
       key: 'replied',
       width: 96,
-      render: (r) =>
-        h(NTag, { size: 'small', bordered: false, type: r.replied ? 'success' : 'warning' }, () =>
-          t(r.replied ? 'community.comment.replied' : 'community.comment.unreplied')
-        )
+      render: (r) => replyStatusCell(r.replied, t)
     }
   ])
 }

@@ -148,4 +148,13 @@ function onSorter(state: DataTableSortState | null): void {
   border-radius: 50%;
   background: currentColor;
 }
+
+.listing-table :deep(.status-plain) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
+  white-space: nowrap;
+}
 </style>

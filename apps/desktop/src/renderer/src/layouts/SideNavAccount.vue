@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NAvatar, NDropdown } from 'naive-ui'
 import { ChevronDown, UserRound } from 'lucide-vue-next'
+import StatusDot from '../components/base/StatusDot.vue'
 import SessionStateTag from '../components/domain/SessionStateTag.vue'
 import { useSessionStore } from '../stores/session.store'
 import type { SideNavFlyoutItem } from './SideNavFlyout.vue'
@@ -69,10 +70,17 @@ function onHover(event: MouseEvent | FocusEvent): void {
         <b>{{ account?.name ?? t('shell.signedOut') }}</b>
         <span v-if="platformState === 'expired'" class="is-warning">{{ t('shell.relogin') }}</span>
         <span v-else-if="account" class="account__status">
-          <span v-if="account.developerLevel" class="account__level">{{
-            account.developerLevel
-          }}</span>
-          <SessionStateTag :session="account.session" size="tiny" />
+          <StatusDot v-if="platformState === 'active'" tone="success" />
+          <span
+            v-if="account.developerLevel || platformState === 'active'"
+            class="account__level"
+            >{{ account.developerLevel || t('shell.platformStates.active') }}</span
+          >
+          <SessionStateTag
+            v-if="platformState !== 'active'"
+            :session="account.session"
+            size="tiny"
+          />
         </span>
         <span v-else>{{ t('shell.signIn') }}</span>
       </span>
@@ -91,9 +99,9 @@ function onHover(event: MouseEvent | FocusEvent): void {
   height: 46px;
   padding: 0 8px 0 0;
   overflow: hidden;
-  border: 1px solid var(--nw-border);
+  border: 1px solid color-mix(in srgb, var(--nw-border) 78%, transparent);
   border-radius: var(--nw-radius-md);
-  background: color-mix(in srgb, var(--nw-bg-raised) 56%, transparent);
+  background: color-mix(in srgb, var(--nw-bg-raised) 44%, transparent);
   color: var(--nw-text-2);
   text-align: left;
   cursor: pointer;

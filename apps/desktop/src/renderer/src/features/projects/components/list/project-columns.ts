@@ -22,7 +22,7 @@ function projectCell(p: ProjectCard, t: Translate): VNodeChild {
   return h('div', { class: 'pcell' }, [
     h(ProjectCover, { iconUrl: p.iconUrl, name: p.name, type: p.type, size: 32 }),
     h('div', { class: 'pcell__text' }, [
-      h('div', { class: 'pcell__name', title: p.name }, p.name),
+      h('div', { class: 'pcell__name', title: p.name }, [h('span', p.name)]),
       h('div', { class: 'pcell__sub' }, t(typeKey(p.type)))
     ])
   ])
@@ -68,8 +68,9 @@ function relationCell(p: ProjectCard, c: ColumnContext): VNodeChild {
 function gitCell(p: ProjectCard, t: Translate): VNodeChild {
   const git = p.git
   if (!git?.isRepo) return h('span', { class: 'muted' }, t('projects.list.noRepo'))
+  const branch = git.branch ?? t('projects.list.noBranch')
   return h('span', { class: 'gcell' }, [
-    h('span', { class: 'mono' }, git.branch ?? t('projects.list.noBranch')),
+    h('span', { class: 'mono gcell__branch', title: branch }, branch),
     git.changes > 0 ? h('span', { class: 'gcell__dirty' }, `·${git.changes}`) : null
   ])
 }

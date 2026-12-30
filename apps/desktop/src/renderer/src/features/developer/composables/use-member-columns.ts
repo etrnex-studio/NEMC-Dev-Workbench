@@ -16,6 +16,7 @@ import type {
   MemberStatus,
   MemberView
 } from '../../../../../shared/dto/developer'
+import StatusDot from '../../../components/base/StatusDot.vue'
 import type { MemberActions } from './use-member-actions'
 
 type Translate = ReturnType<typeof useI18n>['t']
@@ -43,6 +44,16 @@ export interface MemberHandlers {
 const tag = (type: TagType, text: string) =>
   h(NTag, { size: 'small', bordered: false, type }, () => text)
 
+const plainStatus = (tone: 'success' | 'muted', text: string) =>
+  h(
+    'span',
+    {
+      style:
+        'display:inline-flex;align-items:center;gap:6px;font-size:var(--nw-fs-xs);color:var(--nw-text-2);white-space:nowrap'
+    },
+    [h(StatusDot, { tone }), text]
+  )
+
 function memberCell(m: MemberView) {
   return h('div', { class: 'member-cell' }, [
     // NAvatar 有默认插槽时优先显示文字，有头像时不传插槽
@@ -54,7 +65,9 @@ function memberCell(m: MemberView) {
 }
 
 function authCell(m: MemberView, deadline: string, t: Translate) {
-  const text = tag(AUTH_TYPE[m.authStatus], t(`developer.members.auth.${m.authStatus}`))
+  const label = t(`developer.members.auth.${m.authStatus}`)
+  const text =
+    m.authStatus === 'done' ? plainStatus('success', label) : tag(AUTH_TYPE[m.authStatus], label)
   if (m.authStatus !== 'none' || !deadline) return text
   return h('span', { class: 'member-auth' }, [
     text,
@@ -120,7 +133,12 @@ export function useMemberColumns(view: Ref<MembersView | null>, handlers: Member
       {
         title: t('developer.members.columns.status'),
         key: 'status',
-        render: (m) => tag(STATUS_TYPE[m.status], t(`developer.members.status.${m.status}`))
+        render: (m) => {
+          const label = t(`developer.members.status.${m.status}`)
+          return m.status === 'accepted'
+            ? plainStatus('success', label)
+            : tag(STATUS_TYPE[m.status], label)
+        }
       }
     ]
     if (v.config.authEnabled) {

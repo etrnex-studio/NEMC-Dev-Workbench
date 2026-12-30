@@ -131,13 +131,24 @@ const emit = defineEmits<{
   align-items: center;
   gap: 4px;
   flex: none;
+  max-width: 0;
+  margin-left: -10px;
+  overflow: hidden;
   opacity: 0;
-  transition: opacity var(--nw-dur-fast) var(--nw-ease);
+  pointer-events: none;
+  transition:
+    opacity var(--nw-dur-fast) var(--nw-ease),
+    max-width var(--nw-dur-fast) var(--nw-ease),
+    margin-left var(--nw-dur-fast) var(--nw-ease);
 }
 
 .palette-row.is-active .palette-row__actions,
-.palette-row:hover .palette-row__actions {
+.palette-row:hover .palette-row__actions,
+.palette-row:focus-within .palette-row__actions {
+  max-width: 160px;
+  margin-left: 0;
   opacity: 1;
+  pointer-events: auto;
 }
 
 .palette-row__action {

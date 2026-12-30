@@ -2,10 +2,18 @@
 import {
   MCP_TOOL_GROUPS,
   type McpPermission,
+  type McpRisk,
   type McpToolGroup,
   type McpToolView
 } from '../../../../../shared/dto/mcp'
 import type { PluginDetail, PluginSummary } from '../../../../../shared/dto/plugins'
+
+export const MCP_RISK_TONES: Record<McpRisk, 'default' | 'info' | 'warning' | 'error'> = {
+  read: 'default',
+  local: 'info',
+  write: 'warning',
+  platform: 'error'
+}
 
 export interface PluginToolMeta {
   readonly pluginId: string

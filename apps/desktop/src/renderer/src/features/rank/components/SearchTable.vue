@@ -9,7 +9,6 @@ import { hotRank, rankBadge } from '../composables/hot-cells'
 import { useRequest } from '../../../composables/use-request'
 import { rankApi } from '../rank-api'
 import MiniTrend from './MiniTrend.vue'
-import RankChange from './RankChange.vue'
 import { tableScrollX } from '../../../components/base/table-width'
 
 const { t } = useI18n()
@@ -32,30 +31,36 @@ const columns = computed<DataTableColumns<RankSearchRow>>(() => [
   {
     title: t('analytics.rank.columns.place'),
     key: 'rank',
-    width: 120,
-    render: (r) =>
-      h('span', { class: 'place' }, [
-        rankBadge(r.rank, r.rank < 3),
-        h(RankChange, { trend: r.trend, n: r.rankChange })
-      ])
+    width: 72,
+    align: 'center',
+    render: (r) => rankBadge(r.rank, r.rank <= 3)
   },
-  { title: t('analytics.rank.columns.keyword'), key: 'keyword', minWidth: 160 },
+  {
+    title: t('analytics.rank.columns.keyword'),
+    key: 'keyword',
+    minWidth: 200,
+    ellipsis: { tooltip: true },
+    render: (r) => h('span', { class: 'keyword' }, r.keyword)
+  },
   {
     title: t('analytics.rank.columns.hotRank'),
     key: 'lastRank',
-    width: 100,
+    minWidth: 120,
+    align: 'center',
     render: (r) => hotRank(r.rank, r.lastRank)
   },
   {
     title: t('analytics.rank.columns.trend'),
     key: 'days',
-    width: 160,
+    minWidth: 180,
+    align: 'center',
     render: (r) => h(MiniTrend, { values: r.days })
   },
   {
     title: t('analytics.rank.columns.index'),
     key: 'hotValue',
-    width: 120,
+    minWidth: 130,
+    align: 'right',
     render: (r) => h('span', { class: 'index' }, [h(Flame, { size: 14 }), indexText(r.hotValue)])
   }
 ])
@@ -90,15 +95,9 @@ onMounted(() => void load())
 </template>
 
 <style scoped>
-.search :deep(.place) {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--nw-sp-2);
-}
-
 .search :deep(.rank-no) {
-  min-width: 24px;
   font-family: var(--nw-mono);
+  font-variant-numeric: tabular-nums;
   color: var(--nw-text-2);
 }
 
@@ -107,11 +106,21 @@ onMounted(() => void load())
   font-size: var(--nw-fs-md);
 }
 
+.search :deep(.keyword) {
+  font-weight: 500;
+}
+
+.search :deep(.mini) {
+  margin: 0 auto;
+}
+
 .search :deep(.index) {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--nw-sp-1);
   font-family: var(--nw-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .search :deep(.index svg) {

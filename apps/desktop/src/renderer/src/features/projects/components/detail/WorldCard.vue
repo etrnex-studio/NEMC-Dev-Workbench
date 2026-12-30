@@ -38,7 +38,7 @@ async function create(settings: WorldSettingsInput): Promise<void> {
       />
     </template>
     <template v-if="present" #header-extra>
-      <NButton v-if="readonly" size="small" text type="primary" @click="emit('edit')">
+      <NButton v-if="readonly" size="small" text class="edit-link" @click="emit('edit')">
         <template #icon><Pencil :size="12" /></template>
         {{ t('projects.info.world.edit') }}
       </NButton>
@@ -63,7 +63,7 @@ async function create(settings: WorldSettingsInput): Promise<void> {
         </NButton>
         <NButton
           size="small"
-          type="primary"
+          :type="world.change.value ? 'primary' : 'default'"
           :disabled="!world.change.value || !world.valid.value"
           :loading="world.saving.value"
           @click="world.submit"
@@ -119,6 +119,14 @@ async function create(settings: WorldSettingsInput): Promise<void> {
 
 .muted {
   color: var(--nw-text-3);
+}
+
+.edit-link {
+  color: var(--nw-text-3);
+}
+
+.edit-link:hover {
+  color: var(--nw-text);
 }
 
 /* 设置与世界信息共用一列标签，宽度取最长的标签 */

@@ -27,7 +27,7 @@ const community = {
   },
   feedback: {
     meta: '查看并回复玩家对作品的反馈，导出退款备注，管理评论',
-    tabs: { feedback: '玩家反馈管理', refund: '退款备注导出', comment: '评论管理' },
+    tabs: { feedback: '玩家反馈', refund: '退款备注', comment: '评论' },
     keyword: '输入模组ID、名称',
     typePlaceholder: '请选择筛选类型',
     types: {

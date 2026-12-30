@@ -4,9 +4,8 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PluginPermission } from '@workbench/plugin-contract'
 import { RefreshCw, RotateCcw, Trash2 } from 'lucide-vue-next'
-import { NButton, NCheckbox, NSwitch, NTab, NTabs, NTag, NTooltip } from 'naive-ui'
+import { NButton, NSwitch, NTab, NTabs, NTag, NTooltip } from 'naive-ui'
 import type { PluginDetail } from '../../../../../shared/dto/plugins'
-import AppDialog from '../../../components/base/AppDialog.vue'
 import EmptyState from '../../../components/base/EmptyState.vue'
 import LogTail from '../../../components/base/LogTail.vue'
 import MarqueeText from '../../../components/base/MarqueeText.vue'
@@ -16,6 +15,7 @@ import { PluginViewHost } from '../../../domains/plugins'
 import { stateDotPulse, stateDotTone, stateTagTone } from '../composables/plugins-badges'
 import PluginDetailAlerts from './PluginDetailAlerts.vue'
 import PluginDetailOverview from './PluginDetailOverview.vue'
+import PluginUninstallDialog from './PluginUninstallDialog.vue'
 
 const props = defineProps<{
   detail: PluginDetail
@@ -39,7 +39,6 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const detailTab = ref<'panel' | 'overview' | 'logs'>('overview')
 const uninstallOpen = ref(false)
-const removeData = ref(false)
 
 const hubViews = computed(() =>
   props.detail.views.filter((v) => v.slot === 'plugins-hub' || v.slot === 'tool-window')
@@ -60,6 +59,13 @@ const sourceLabel = computed(() =>
     : t(`plugins.trust.${props.detail.trustLevel}`)
 )
 
+const isAlertState = computed(
+  () =>
+    props.detail.state === 'faulted' ||
+    props.detail.state === 'invalid' ||
+    props.detail.state === 'incompatible'
+)
+
 watch(
   () => [props.detail.id, props.selectedViewId, hubViews.value.length] as const,
   ([, viewId, count]) => {
@@ -69,16 +75,15 @@ watch(
   { immediate: true }
 )
 
-function confirmUninstall(): void {
+function confirmUninstall(removeData: boolean): void {
   uninstallOpen.value = false
-  emit('uninstall', removeData.value)
-  removeData.value = false
+  emit('uninstall', removeData)
 }
 </script>
 
 <template>
   <section class="detail-surface">
-    <header class="detail-head nw-grid-fade">
+    <header class="detail-head">
       <div class="detail-head__left">
         <PluginIcon
           :plugin-id="detail.id"
@@ -90,7 +95,14 @@ function confirmUninstall(): void {
         <div class="detail-head__meta">
           <div class="detail-head__title">
             <MarqueeText :text="detail.name" class="detail-head__name" />
-            <NTag size="small" :bordered="false" :type="stateTagTone(detail.state)">
+            <component
+              :is="isAlertState ? NTag : 'span'"
+              v-bind="
+                isAlertState
+                  ? { size: 'small', bordered: false, type: stateTagTone(detail.state) }
+                  : { class: 'detail-state-plain' }
+              "
+            >
               <span class="detail-state-tag">
                 <StatusDot
                   :tone="stateDotTone(detail.state)"
@@ -99,7 +111,7 @@ function confirmUninstall(): void {
                 />
                 {{ t(`plugins.states.${detail.state}`) }}
               </span>
-            </NTag>
+            </component>
           </div>
           <div class="detail-head__sub">
             <MarqueeText :text="detail.id" class="detail-head__id" />
@@ -241,27 +253,13 @@ function confirmUninstall(): void {
       </div>
     </Transition>
 
-    <AppDialog
+    <PluginUninstallDialog
       :show="uninstallOpen"
-      :title="t('plugins.uninstall.title')"
-      size="sm"
+      :name="detail.name"
+      :busy="busy"
       @close="uninstallOpen = false"
-    >
-      <div class="uninstall-body">
-        <p>{{ t('plugins.uninstall.confirm', { name: detail.name }) }}</p>
-        <NCheckbox v-model:checked="removeData">
-          {{ t('plugins.uninstall.removeData') }}
-        </NCheckbox>
-      </div>
-      <template #action>
-        <div class="uninstall-actions">
-          <NButton @click="uninstallOpen = false">{{ t('common.cancel') }}</NButton>
-          <NButton type="error" :loading="busy" @click="confirmUninstall">
-            {{ t('plugins.actions.uninstall') }}
-          </NButton>
-        </div>
-      </template>
-    </AppDialog>
+      @confirm="confirmUninstall"
+    />
   </section>
 </template>
 
@@ -281,8 +279,7 @@ function confirmUninstall(): void {
   gap: var(--nw-sp-3);
   flex-wrap: wrap;
   padding: var(--nw-sp-5);
-  background:
-    radial-gradient(360px 140px at 0% 0%, var(--nw-aurora-1), transparent 72%), var(--nw-bg-raised);
+  background: var(--nw-bg-raised);
 }
 
 .detail-head__left {
@@ -310,7 +307,8 @@ function confirmUninstall(): void {
   font-weight: 600;
 }
 
-.detail-head__name {
+.detail-head__name,
+.detail-head__id {
   flex: 0 1 auto;
   max-width: 100%;
 }
@@ -319,6 +317,12 @@ function confirmUninstall(): void {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+.detail-state-plain {
+  font-size: var(--nw-fs-xs);
+  font-weight: 400;
+  color: var(--nw-text-2);
 }
 
 .detail-head__sub {
@@ -331,11 +335,6 @@ function confirmUninstall(): void {
   font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
   overflow-wrap: anywhere;
-}
-
-.detail-head__id {
-  flex: 0 1 auto;
-  max-width: 100%;
 }
 
 .detail-head__desc {
@@ -420,21 +419,5 @@ function confirmUninstall(): void {
 
 .detail-host {
   min-height: 360px;
-}
-
-.uninstall-body {
-  display: grid;
-  gap: var(--nw-sp-3);
-}
-
-.uninstall-body p {
-  margin: 0;
-  color: var(--nw-text-2);
-}
-
-.uninstall-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--nw-sp-2);
 }
 </style>

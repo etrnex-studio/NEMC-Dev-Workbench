@@ -156,6 +156,21 @@ html:not([data-ui-selection='free']) .n-tag {
   flex: none;
 }
 
+/* 兜底：弹窗底部直接放按钮时自动右对齐并留间距，防止黏连 */
+.n-modal.n-card > .n-card__action:has(> .n-button) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--nw-sp-2);
+}
+
+/* 开发者模组选择器下拉菜单：撑满选项内容宽，使模组 ID 沿右缘齐整对齐 */
+.nw-dev-item-menu .n-base-select-option__content {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
+
 .n-modal.n-card > .n-card-content {
   flex: 1 1 auto;
   min-height: 0;
@@ -464,41 +479,20 @@ html:not([data-ui-selection='free']) .n-tag {
   position: absolute;
   top: 0;
   left: 0;
-  width: 960px;
-  height: 620px;
-  background-image:
-    linear-gradient(to right, var(--nw-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--nw-grid-line) 1px, transparent 1px),
+  width: 920px;
+  height: 520px;
+  background:
     radial-gradient(
-      620px 300px at 18% 0%,
-      var(--nw-aurora-1) 0%,
-      color-mix(in srgb, var(--nw-aurora-1) 38%, transparent) 40%,
+      600px 260px at 14% 0%,
+      color-mix(in srgb, var(--nw-aurora-1) 62%, transparent) 0%,
+      color-mix(in srgb, var(--nw-aurora-1) 24%, transparent) 44%,
       transparent 80%
     ),
     radial-gradient(
-      520px 260px at 66% 0%,
-      var(--nw-aurora-2) 0%,
-      color-mix(in srgb, var(--nw-aurora-2) 34%, transparent) 42%,
-      transparent 82%
+      480px 220px at 62% 0%,
+      color-mix(in srgb, var(--nw-aurora-2) 52%, transparent) 0%,
+      transparent 78%
     );
-  background-size:
-    32px 32px,
-    32px 32px,
-    100% 100%,
-    100% 100%;
-  background-repeat: repeat, repeat, no-repeat, no-repeat;
-  -webkit-mask-image: radial-gradient(
-    ellipse 96% 96% at 0% 0%,
-    rgba(0, 0, 0, 0.96) 0%,
-    rgba(0, 0, 0, 0.48) 48%,
-    transparent 88%
-  );
-  mask-image: radial-gradient(
-    ellipse 96% 96% at 0% 0%,
-    rgba(0, 0, 0, 0.96) 0%,
-    rgba(0, 0, 0, 0.48) 48%,
-    transparent 88%
-  );
   transform: translateZ(0);
 }
 

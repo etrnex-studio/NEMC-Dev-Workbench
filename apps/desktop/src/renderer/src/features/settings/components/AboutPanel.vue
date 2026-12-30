@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NAlert, NCard, NDataTable, NSpin, NTag, type DataTableColumns } from 'naive-ui'
+import { NAlert, NCard, NDataTable, NSpin, type DataTableColumns } from 'naive-ui'
 import type { LicenseEntry } from '../../../../../shared/dto/app'
 import logoUrl from '../../../assets/logo.svg'
 import { useAbout } from '../composables/use-about'
@@ -43,16 +43,14 @@ const rowProps = (row: LicenseEntry) => ({
         <div class="hero__main">
           <div class="hero__title">
             <h2>{{ PRODUCT }}</h2>
-            <NTag v-if="info" size="small" type="success" :bordered="false" round>
-              {{ `v${info.version}` }}
-            </NTag>
+            <span v-if="info" class="hero__ver mono">{{ `v${info.version}` }}</span>
           </div>
           <p class="hero__tagline">{{ t('settings.about.tagline') }}</p>
         </div>
       </div>
       <InfoRows v-if="info" class="about__meta">
         <InfoRow :label="t('settings.about.license')">
-          <NTag size="small" :bordered="false">{{ LICENSE }}</NTag>
+          <span class="mono">{{ LICENSE }}</span>
         </InfoRow>
         <InfoRow :label="t('settings.about.copyright')">{{ COPYRIGHT }}</InfoRow>
         <InfoRow :label="t('settings.about.runtime')">
@@ -139,6 +137,14 @@ const rowProps = (row: LicenseEntry) => ({
   font-size: var(--nw-fs-xl);
   font-weight: 700;
   color: var(--nw-text);
+}
+
+.hero__ver {
+  padding: 2px 8px;
+  border: 1px solid var(--nw-border);
+  border-radius: var(--nw-radius-sm);
+  background: var(--nw-bg-panel);
+  color: var(--nw-text-2);
 }
 
 .hero__tagline {

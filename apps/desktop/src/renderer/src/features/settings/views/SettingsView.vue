@@ -33,34 +33,45 @@ const tab = computed({
 
 <template>
   <PageLayout>
-    <PageHeader :title="t('nav.settings')" />
-    <NTabs v-model:value="tab" type="line" class="tabs">
-      <NTab v-for="key in TABS" :key="key" :name="key" :tab="t(`settings.tabs.${key}`)" />
-    </NTabs>
-    <!-- 标签页内容按需加载，切换时淡入；不用 NTabs 的 animated（它在内容加载前量高并裁剪） -->
-    <Transition name="nw-page" mode="out-in">
-      <div v-if="tab === 'general'" key="general" class="general">
-        <GeneralPanel />
-        <LibraryCard @changed="libraryRevision += 1" />
-        <StorageCard :revision="libraryRevision" />
-      </div>
-      <div v-else-if="tab === 'tools'" key="tools" class="general">
-        <McdkCard />
-        <McdkOptionsCard />
-        <TracyCard />
-        <PythonEnvCard />
-        <DevPacksCard />
-      </div>
-      <div v-else-if="tab === 'vcs'" key="vcs" class="general">
-        <GitCard />
-        <GithubCard />
-      </div>
-      <AboutPanel v-else key="about" />
-    </Transition>
+    <div class="settings-page">
+      <PageHeader
+        :title="t('nav.settings')"
+        :crumbs="[t('nav.groups.system'), t('nav.settings')]"
+      />
+      <NTabs v-model:value="tab" type="line" class="tabs">
+        <NTab v-for="key in TABS" :key="key" :name="key" :tab="t(`settings.tabs.${key}`)" />
+      </NTabs>
+      <!-- 标签页内容按需加载，切换时淡入；不用 NTabs 的 animated（它在内容加载前量高并裁剪） -->
+      <Transition name="nw-page" mode="out-in">
+        <div v-if="tab === 'general'" key="general" class="general">
+          <GeneralPanel />
+          <LibraryCard @changed="libraryRevision += 1" />
+          <StorageCard :revision="libraryRevision" />
+        </div>
+        <div v-else-if="tab === 'tools'" key="tools" class="general">
+          <McdkCard />
+          <McdkOptionsCard />
+          <TracyCard />
+          <PythonEnvCard />
+          <DevPacksCard />
+        </div>
+        <div v-else-if="tab === 'vcs'" key="vcs" class="general">
+          <GitCard />
+          <GithubCard />
+        </div>
+        <AboutPanel v-else key="about" />
+      </Transition>
+    </div>
   </PageLayout>
 </template>
 
 <style scoped>
+.settings-page {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
 .tabs {
   margin-bottom: var(--nw-sp-4);
 }

@@ -20,8 +20,10 @@ const props = withDefaults(
     preset?: number
     /** 背景图；为空时用 Mesh 预设封面。 */
     backgroundUrl?: string
+    /** 隐藏左下角类型微标（卡片正文已展示包类型时避免重复）。 */
+    hideType?: boolean
   }>(),
-  { preset: 0, backgroundUrl: '' }
+  { preset: 0, backgroundUrl: '', hideType: false }
 )
 const { t } = useI18n()
 const tone = ref<string | null>(null)
@@ -73,7 +75,7 @@ const typeLabel = computed(() => t(typeKey(props.type)))
       :preset="preset"
       :size="56"
     />
-    <span class="art__type">
+    <span v-if="!hideType" class="art__type">
       <component :is="typeIcon" :size="12" />
       <span>{{ typeLabel }}</span>
     </span>
@@ -199,7 +201,7 @@ const typeLabel = computed(() => t(typeKey(props.type)))
   border-radius: 5px;
   background: rgba(12, 15, 20, 0.74);
   color: rgba(244, 247, 251, 0.92);
-  font-size: 11px;
+  font-size: var(--nw-fs-xs);
   font-weight: 500;
   line-height: 1;
 }

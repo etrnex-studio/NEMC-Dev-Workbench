@@ -96,11 +96,13 @@ const rowProps = (row: ProjectCard) => ({
   display: flex;
   align-items: center;
   gap: var(--nw-sp-1);
+  min-width: 0;
   font-weight: 600;
 }
 
 .ptable :deep(.pcell__name > span:first-child),
 .ptable :deep(.pcell__path) {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -112,9 +114,24 @@ const rowProps = (row: ProjectCard) => ({
   font-size: 12px;
 }
 
+.ptable :deep(.gcell) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ptable :deep(.gcell__branch) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ptable :deep(.gcell__dirty) {
+  flex: none;
   margin-left: 4px;
   color: var(--nw-warning);
+  white-space: nowrap;
 }
 
 .ptable :deep(.mono) {

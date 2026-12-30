@@ -2,11 +2,12 @@
 /** Tracy Profiler：查看 Native 性能分析的完整时间线（可选）。版本锁定为 0.11.1，可下载或手动指定。 */
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NAlert, NButton, NCard, NProgress, NSpin, NTag } from 'naive-ui'
+import { NAlert, NButton, NCard, NProgress, NTag } from 'naive-ui'
 import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
 import InfoRow from '../../../components/base/InfoRow.vue'
 import InfoRows from '../../../components/base/InfoRows.vue'
+import StatusDot from '../../../components/base/StatusDot.vue'
 import { formatBytes } from '../../../components/base/format-bytes'
 import { useTracy } from '../composables/use-tracy'
 import { toolsApi } from '../tools-api'
@@ -36,14 +37,15 @@ onMounted(tracy.load)
       />
     </template>
     <template #header-extra>
-      <NTag v-if="s" size="small" :type="TONES[s.state]" :bordered="false">
+      <span v-if="s && s.state !== 'invalid'" class="state-plain">
+        <StatusDot :tone="s.state === 'found' ? 'success' : 'muted'" />
+        {{ t(`settings.tracy.states.${s.state}`) }}
+      </span>
+      <NTag v-else-if="s" size="small" :type="TONES[s.state]" :bordered="false">
         {{ t(`settings.tracy.states.${s.state}`) }}
       </NTag>
     </template>
     <AsyncReveal :ready="s !== null">
-      <template #placeholder>
-        <div class="loading"><NSpin size="small" /></div>
-      </template>
       <div v-if="s" class="body">
         <NAlert v-if="s.state === 'missing'" type="info" :show-icon="false">
           {{ t('settings.tracy.missingHint', { version: s.version }) }}
@@ -114,10 +116,12 @@ onMounted(tracy.load)
 </template>
 
 <style scoped>
-.loading {
-  display: flex;
+.state-plain {
+  display: inline-flex;
   align-items: center;
-  min-height: 48px;
+  gap: 6px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
 }
 
 .body {

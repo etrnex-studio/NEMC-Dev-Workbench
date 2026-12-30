@@ -59,8 +59,10 @@ const openRemote = (): void => void (remotePage.value && projectsApi.openExterna
     </div>
     <div v-else class="repo">
       <div class="repo__head">
-        <span class="chip"
-          ><GitBranch :size="13" />{{ git.branch ?? t('projects.detail.git.noBranch') }}</span
+        <span class="chip" :title="git.branch ?? ''"
+          ><GitBranch :size="13" class="chip__icon" /><span class="ellipsis">{{
+            git.branch ?? t('projects.detail.git.noBranch')
+          }}</span></span
         >
         <span v-if="git.remote" class="sync" :title="t('projects.detail.git.sync')">
           <ArrowUp :size="12" />{{ git.ahead }} <ArrowDown :size="12" />{{ git.behind }}
@@ -76,11 +78,11 @@ const openRemote = (): void => void (remotePage.value && projectsApi.openExterna
         {{ t('projects.detail.git.nested', { root: git.root ?? '' }) }}
       </p>
       <div class="commit">
-        <GitCommitHorizontal :size="14" class="muted" />
+        <GitCommitHorizontal :size="14" class="muted commit__icon" />
         <template v-if="git.lastCommit">
           <span class="mono hash">{{ git.lastCommit.hash.slice(0, 7) }}</span>
           <MarqueeText class="subject" :text="git.lastCommit.subject" />
-          <span class="muted">{{ commitTime }}</span>
+          <span class="muted commit__time">{{ commitTime }}</span>
         </template>
         <span v-else class="muted">{{ t('projects.detail.git.noCommits') }}</span>
       </div>
@@ -129,7 +131,7 @@ const openRemote = (): void => void (remotePage.value && projectsApi.openExterna
           <template #icon><Upload :size="14" /></template>
           {{ t('projects.detail.git.publish') }}
         </NButton>
-        <NButton v-else-if="needsGithub" size="small" text type="primary" @click="toSettings">
+        <NButton v-else-if="needsGithub" size="small" text class="github-link" @click="toSettings">
           {{ t('projects.detail.git.githubLogin') }}
         </NButton>
       </div>
@@ -166,6 +168,9 @@ const openRemote = (): void => void (remotePage.value && projectsApi.openExterna
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
   padding: 1px 8px;
   border-radius: 10px;
   background: var(--nw-bg-strong);
@@ -173,25 +178,49 @@ const openRemote = (): void => void (remotePage.value && projectsApi.openExterna
   font-size: var(--nw-fs-sm);
 }
 
+.chip__icon,
+.commit__icon {
+  flex: none;
+}
+
 .sync {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  flex: none;
   color: var(--nw-text-2);
   font-size: var(--nw-fs-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .remote {
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 100%;
   margin-left: auto;
 }
 
+.remote :deep(.n-button__content) {
+  min-width: 0;
+  overflow: hidden;
+}
+
 .hash {
+  flex: none;
+  white-space: nowrap;
   color: var(--nw-primary-hover);
 }
 
 .subject {
   flex: 1;
+  min-width: 0;
+}
+
+.commit__time {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .files {
@@ -252,6 +281,14 @@ const openRemote = (): void => void (remotePage.value && projectsApi.openExterna
 
 .muted {
   color: var(--nw-text-3);
+}
+
+.github-link {
+  color: var(--nw-text-3);
+}
+
+.github-link:hover {
+  color: var(--nw-text);
 }
 
 .actions {

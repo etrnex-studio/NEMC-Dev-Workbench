@@ -10,14 +10,14 @@ export default {
     },
     group: '分组',
     view: '视图',
-    highlight: '高亮关联项目'
+    highlight: '高亮关联'
   },
   filters: {
     all: '全部',
-    update: '可发布更新',
-    review: '审核与处理中',
-    todo: '待提交 / 未通过',
-    unbound: '未绑定平台',
+    update: '可更新',
+    review: '审核中',
+    todo: '待处理',
+    unbound: '未绑定',
     related: '有关联',
     attention: '需处理'
   },
@@ -47,13 +47,13 @@ export default {
     modified: '修改'
   },
   card: {
-    updatable: '可更新 {v}',
-    unbound: '未绑定平台',
-    statusUnknown: '平台状态未知',
+    updatable: '可更新',
+    unbound: '未绑定',
+    statusUnknown: '状态未知',
     depends: '依赖 {n}',
     dependents: '被依赖 {n}',
     noRelations: '无关联项目',
-    missingDeps: '缺少前置 {n}'
+    missingDeps: '缺前置 {n}'
   },
   inspector: {
     detail: '项目详情',
@@ -76,8 +76,8 @@ export default {
     notJoined: '未加入',
     unboundHint: '尚未绑定平台组件。绑定后可以在这里查看审核状态与版本。',
     relations: '关系',
-    noRelations: '暂无关联。可以在项目详情的概览中添加前置，manifest 中声明的依赖也会自动识别。',
-    dependsOn: '依赖于',
+    noRelations: '暂无前置依赖',
+    dependsOn: '依赖',
     dependsOnHint: '本项目使用了',
     dependedBy: '被依赖',
     dependedByHint: '使用了本项目',

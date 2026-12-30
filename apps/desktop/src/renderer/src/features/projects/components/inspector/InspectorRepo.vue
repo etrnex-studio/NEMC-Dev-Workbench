@@ -31,9 +31,9 @@ const statusClass = (s: string): string => (s === '??' ? 'is-a' : `is-${s.toLowe
             <span class="branch"
               ><GitBranch :size="12" class="branch__icon" /><MarqueeText :text="git.branch ?? '-'"
             /></span>
-            <b v-if="git.ahead" class="ahead">{{ `↑${git.ahead}` }}</b>
-            <span v-if="git.behind" class="muted">{{ `↓${git.behind}` }}</span>
-            <span v-if="git.changes" class="muted">
+            <b v-if="git.ahead" class="ahead stat">{{ `↑${git.ahead}` }}</b>
+            <span v-if="git.behind" class="muted stat">{{ `↓${git.behind}` }}</span>
+            <span v-if="git.changes" class="muted stat">
               · {{ t('projects.inspector.changes', { n: git.changes }) }}
             </span>
           </template>
@@ -55,8 +55,11 @@ const statusClass = (s: string): string => (s === '??' ? 'is-a' : `is-${s.toLowe
         </template>
         <dt>{{ t('projects.inspector.manifest') }}</dt>
         <dd>
-          <span class="mono">{{ detail.version ?? '-' }}</span>
-          <span class="muted">· {{ packs || t('projects.detail.packs.empty') }}</span>
+          <span class="mono stat">{{ detail.version ?? '-' }}</span>
+          <MarqueeText
+            class="muted packs"
+            :text="`· ${packs || t('projects.detail.packs.empty')}`"
+          />
         </dd>
       </dl>
       <div v-if="files.length" class="files">
@@ -75,12 +78,14 @@ const statusClass = (s: string): string => (s === '??' ? 'is-a' : `is-${s.toLowe
 .desc {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
   gap: 9px 12px;
   margin: 0;
 }
 
 .desc dt {
   color: var(--nw-text-3);
+  white-space: nowrap;
 }
 
 .desc dd {
@@ -95,12 +100,24 @@ const statusClass = (s: string): string => (s === '??' ? 'is-a' : `is-${s.toLowe
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex: 0 1 auto;
   min-width: 0;
   font-family: var(--nw-mono);
 }
 
 .branch__icon {
   flex: none;
+}
+
+.stat {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.packs {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .ahead {
@@ -132,7 +149,7 @@ const statusClass = (s: string): string => (s === '??' ? 'is-a' : `is-${s.toLowe
   height: 18px;
   border-radius: 4px;
   font-family: var(--nw-mono);
-  font-size: 11px;
+  font-size: var(--nw-fs-xs);
   font-weight: 600;
 }
 

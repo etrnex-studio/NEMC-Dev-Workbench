@@ -87,6 +87,8 @@ onMounted(load)
 .log__meta {
   color: var(--nw-text-3);
   font-size: var(--nw-fs-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .log__name {

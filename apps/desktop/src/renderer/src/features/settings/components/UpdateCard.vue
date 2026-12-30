@@ -3,7 +3,8 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { NAlert, NButton, NCard, NProgress, NSpin, NSwitch, NTag } from 'naive-ui'
+import { NAlert, NButton, NCard, NProgress, NSwitch, NTag } from 'naive-ui'
+import { ArrowRight } from 'lucide-vue-next'
 import {
   releaseChannelOf,
   type UpdateReleaseChannel,
@@ -13,6 +14,7 @@ import AsyncReveal from '../../../components/base/AsyncReveal.vue'
 import CardTitle from '../../../components/base/CardTitle.vue'
 import InfoRow from '../../../components/base/InfoRow.vue'
 import InfoRows from '../../../components/base/InfoRows.vue'
+import StatusDot from '../../../components/base/StatusDot.vue'
 import { useUpdates } from '../composables/use-updates'
 
 defineProps<{ version: string | null }>()
@@ -61,8 +63,11 @@ const target = computed(() => {
 const canCheck = computed(() =>
   ['idle', 'available', 'not-available', 'error'].includes(s.value?.state ?? '')
 )
-/** 每个区域一个主按钮：有新版本或已下载时，主按钮是下载或重启。 */
-const checkPrimary = computed(() => canCheck.value && s.value?.state !== 'available')
+const isQuietState = computed(() =>
+  ['idle', 'not-available', 'unsupported'].includes(s.value?.state ?? '')
+)
+/** 仅在尚未检查或失败时突出“检查更新”，已是最新时保持克制默认按钮。 */
+const checkPrimary = computed(() => s.value?.state === 'idle' || s.value?.state === 'error')
 </script>
 
 <template>
@@ -71,14 +76,15 @@ const checkPrimary = computed(() => canCheck.value && s.value?.state !== 'availa
       <CardTitle :title="t('settings.updates.title')" :help="t('settings.updates.help')" />
     </template>
     <template #header-extra>
-      <NTag v-if="tag" size="small" :type="tag[1]" :bordered="false">
+      <span v-if="tag && isQuietState" class="state-plain">
+        <StatusDot :tone="s?.state === 'not-available' ? 'success' : 'muted'" />
+        {{ t(`settings.updates.states.${tag[0]}`) }}
+      </span>
+      <NTag v-else-if="tag" size="small" :type="tag[1]" :bordered="false">
         {{ t(`settings.updates.states.${tag[0]}`) }}
       </NTag>
     </template>
     <AsyncReveal :ready="s !== null">
-      <template #placeholder>
-        <div class="loading"><NSpin size="small" /></div>
-      </template>
       <div v-if="s" class="body">
         <NAlert v-if="s.state === 'unsupported'" type="info" :show-icon="false">
           {{ t(`settings.updates.unsupported.${s.reason}`) }}
@@ -129,9 +135,11 @@ const checkPrimary = computed(() => canCheck.value && s.value?.state !== 'availa
               <NButton
                 text
                 size="small"
-                type="primary"
+                icon-placement="right"
+                class="tools-link"
                 @click="void router.replace({ name: 'settings', query: { tab: 'tools' } })"
               >
+                <template #icon><ArrowRight :size="13" /></template>
                 {{ t('settings.updates.goToTools') }}
               </NButton>
             </div>
@@ -177,10 +185,12 @@ const checkPrimary = computed(() => canCheck.value && s.value?.state !== 'availa
 </template>
 
 <style scoped>
-.loading {
-  display: flex;
+.state-plain {
+  display: inline-flex;
   align-items: center;
-  min-height: 48px;
+  gap: 6px;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-2);
 }
 
 .body {
@@ -220,5 +230,14 @@ const checkPrimary = computed(() => canCheck.value && s.value?.state !== 'availa
   align-items: center;
   gap: var(--nw-sp-2);
   min-width: 0;
+}
+
+.tools-link {
+  color: var(--nw-link);
+}
+
+.tools-link:hover {
+  color: var(--nw-link);
+  text-decoration: underline;
 }
 </style>

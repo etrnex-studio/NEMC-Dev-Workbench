@@ -99,9 +99,9 @@ function saveCustomPath(agent: McpAgentView, customPath: string | null): void {
     <template #summary>
       <template v-if="mcp.agents.value">
         <span>{{ t('mcp.agents.summary', summary) }}</span>
-        <NTag v-if="summary.markedCli" size="tiny" :bordered="false" type="success">
-          {{ t('mcp.agents.markedCliCount', { n: summary.markedCli }) }}
-        </NTag>
+        <span v-if="summary.markedCli" class="summary-meta">
+          {{ `· ${t('mcp.agents.markedCliCount', { n: summary.markedCli })}` }}
+        </span>
         <NTag v-if="summary.outdated" size="tiny" :bordered="false" type="warning">
           {{ t('mcp.agents.outdatedCount', { n: summary.outdated }) }}
         </NTag>
@@ -255,6 +255,10 @@ function saveCustomPath(agent: McpAgentView, customPath: string | null): void {
 .empty-hint {
   margin: var(--nw-sp-2) 0;
   font-size: var(--nw-fs-sm);
+  color: var(--nw-text-3);
+}
+
+.summary-meta {
   color: var(--nw-text-3);
 }
 </style>

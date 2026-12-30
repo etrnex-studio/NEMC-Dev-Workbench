@@ -22,7 +22,7 @@ import RecentWorks from '../components/RecentWorks.vue'
 import { useHome } from '../composables/use-home'
 import { useSquareLink } from '../composables/use-square-link'
 
-const STAT_TONES = ['primary', 'info', 'purple', 'cyan']
+const STAT_TONES = ['primary', 'primary', 'info', 'info']
 // 钻石收益与下载数各用一个图标（工作台自绘，不用网页端的素材）
 const statIcon = (key: string) => (key.includes('Diamond') ? GemIcon : DownloadCountIcon)
 const COUNTER_ROUTES: Readonly<Record<string, { name: string; query?: Record<string, string> }>> = {
@@ -64,11 +64,14 @@ function openCounter(key: string): void {
 
       <section class="home__data">
         <div class="home__head">
-          <h3>{{ t('home.dataTitle') }}</h3>
+          <div class="home__head-left">
+            <h3>{{ t('home.dataTitle') }}</h3>
+            <span class="home__head-hint">{{ t('home.dataHint') }}</span>
+          </div>
           <NButton
             text
-            type="primary"
             size="small"
+            class="home__more"
             icon-placement="right"
             @click="router.push({ name: 'analytics' })"
           >
@@ -83,9 +86,11 @@ function openCounter(key: string): void {
             class="nw-rise"
             :style="{ '--i': i + 2 }"
             :label="s.label"
+            :hint="s.hint"
             :value="s.value"
             :delta="s.delta"
             :down="s.down"
+            :trend="s.trend"
             :tone="STAT_TONES[i]"
             :icon="statIcon(s.key)"
           />
@@ -160,9 +165,30 @@ function openCounter(key: string): void {
   gap: var(--nw-sp-3);
 }
 
+.home__head-left {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--nw-sp-2);
+}
+
 .home__head h3 {
   margin: 0;
-  font-size: var(--nw-fs-md);
+  font-size: var(--nw-fs-sm);
+  font-weight: 600;
+}
+
+.home__head-hint {
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
+}
+
+.home__more {
+  color: var(--nw-text-3);
+  font-size: var(--nw-fs-xs);
+}
+
+.home__more:hover {
+  color: var(--nw-text);
 }
 
 /* 固定四列：最小窗口下每格约 190px，不会出现 3 + 1 的孤行 */

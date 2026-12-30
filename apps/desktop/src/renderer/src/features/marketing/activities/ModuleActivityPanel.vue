@@ -31,13 +31,6 @@ const isNew = (a: Times) =>
   !signEnded(a) && a.beginAt !== null && a.beginAt > Date.now() - THIRTY_DAYS
 const signClosed = computed(() => (detail.data.value ? signEnded(detail.data.value) : true))
 
-const pageCount = computed(() => Math.max(1, Math.ceil((list.data.value?.total ?? 0) / 10)))
-
-function turn(step: number): void {
-  page.value += step
-  void list.load()
-}
-
 async function open(a: ReviewActivityItem): Promise<void> {
   if (a.outerLink) return void (await activitiesApi.openExternal(a.outerLink))
   detailId.value = a.id
@@ -106,15 +99,6 @@ onMounted(async () => {
       />
     </template>
     <template v-else-if="list.data.value">
-      <div class="review__pager">
-        <NButton size="small" :disabled="page <= 1" @click="turn(-1)">{{
-          t('marketing.moduleActivity.prev')
-        }}</NButton>
-        <NButton size="small" :disabled="page >= pageCount" @click="turn(1)">{{
-          t('marketing.moduleActivity.next')
-        }}</NButton>
-      </div>
-      <h3 class="review__title">{{ t('marketing.tabs.moduleActivity') }}</h3>
       <NCard v-if="!list.data.value.items.length">
         <EmptyState :title="t('marketing.moduleActivity.none')" />
       </NCard>
@@ -126,9 +110,9 @@ onMounted(async () => {
         :style="{ '--i': i }"
         @click="open(a)"
       >
-        <span v-if="isNew(a)" class="review__new">{{ t('marketing.moduleActivity.new') }}</span>
         <div class="review__head">
-          <b>{{ a.name }}</b>
+          <span v-if="isNew(a)" class="review__new">{{ t('marketing.moduleActivity.new') }}</span>
+          <b :title="a.name">{{ a.name }}</b>
           <span class="review__meta">{{
             `${formatDate(a.beginAt)} - ${formatDate(a.endAt)}`
           }}</span>
@@ -176,11 +160,6 @@ onMounted(async () => {
   gap: var(--nw-sp-3);
 }
 
-.review__pager {
-  display: flex;
-  justify-content: space-between;
-}
-
 .review__card {
   position: relative;
   display: grid;
@@ -200,32 +179,49 @@ onMounted(async () => {
 }
 
 .review__new {
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  padding: 2px 8px;
-  border-radius: var(--nw-radius-lg) 0 var(--nw-radius-md) 0;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--nw-radius-sm);
   background: var(--nw-warning);
   color: var(--nw-on-primary);
   font-size: var(--nw-fs-xs);
   font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .review__head {
   display: flex;
   align-items: center;
   gap: var(--nw-sp-3);
+  min-width: 0;
   font-size: var(--nw-fs-md);
 }
 
+.review__head b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review__head :deep(.n-tag) {
+  flex: none;
+  white-space: nowrap;
+}
+
 .review__state {
+  flex: none;
   margin-left: auto;
   pointer-events: none;
 }
 
 .review__meta {
+  flex: none;
   font-size: var(--nw-fs-sm);
+  font-variant-numeric: tabular-nums;
   color: var(--nw-text-3);
+  white-space: nowrap;
 }
 
 .review__body {

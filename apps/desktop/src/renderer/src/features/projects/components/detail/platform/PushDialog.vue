@@ -172,6 +172,7 @@ function submit(): void {
 }
 
 .reason {
+  flex: none;
   max-width: 220px;
   color: var(--nw-text-3);
   font-size: var(--nw-fs-sm);
@@ -179,6 +180,7 @@ function submit(): void {
 }
 
 .mode {
+  flex: none;
   width: 150px;
 }
 

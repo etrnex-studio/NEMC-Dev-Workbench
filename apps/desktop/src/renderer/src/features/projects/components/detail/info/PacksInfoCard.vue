@@ -218,6 +218,8 @@ async function add(input: { kind: PackKind; name: string; folder: string }): Pro
 <style scoped>
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--nw-sp-2);
 }
 
@@ -276,12 +278,19 @@ async function add(input: { kind: PackKind; name: string; folder: string }): Pro
   min-width: 0;
 }
 
+.pack__head :deep(.n-tag),
+.pack__head :deep(.n-button) {
+  flex: none;
+  white-space: nowrap;
+}
+
 .pack__random {
   flex: none;
   margin-left: auto;
 }
 
 .pack__uuid {
+  min-width: 0;
   color: var(--nw-text-3);
   font-size: var(--nw-fs-xs);
 }

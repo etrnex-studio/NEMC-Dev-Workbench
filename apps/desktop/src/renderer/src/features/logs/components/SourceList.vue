@@ -64,17 +64,19 @@ function timeOf(ms: number): string {
                 </template>
                 {{ t(`logs.states.${s.state}`) }}
               </NTooltip>
-              <span class="item__name">{{ s.saveName }}</span>
+              <span class="item__name" :title="s.saveName">{{ s.saveName }}</span>
               <span v-if="s.errorCount" class="item__errors">{{ s.errorCount }}</span>
               <span class="item__time">{{ timeOf(s.startedAt) }}</span>
-              <span
-                v-if="!isLive(s)"
-                class="item__close"
-                role="button"
-                :aria-label="t('logs.dismiss')"
-                @click.stop="emit('dismiss', s.id)"
-              >
-                <X :size="12" />
+              <span class="item__slot">
+                <span
+                  v-if="!isLive(s)"
+                  class="item__close"
+                  role="button"
+                  :aria-label="t('logs.dismiss')"
+                  @click.stop="emit('dismiss', s.id)"
+                >
+                  <X :size="12" />
+                </span>
               </span>
             </button>
           </section>
@@ -156,11 +158,11 @@ function timeOf(ms: number): string {
 }
 
 .item {
-  display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) auto auto 14px;
+  display: flex;
   align-items: center;
   gap: var(--nw-sp-2);
   width: 100%;
+  min-width: 0;
   padding: 6px var(--nw-sp-2);
   border: 0;
   border-radius: var(--nw-radius-md);
@@ -186,37 +188,67 @@ function timeOf(ms: number): string {
 }
 
 .item__icon {
+  flex: none;
   color: var(--nw-text-3);
 }
 
 .item__name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .item__errors {
+  flex: none;
   padding: 0 6px;
   border-radius: 9px;
   background: color-mix(in srgb, var(--nw-error) 22%, transparent);
   color: var(--nw-error);
   font-size: var(--nw-fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .item__time {
+  flex: none;
   color: var(--nw-text-3);
   font-size: var(--nw-fs-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.item__slot {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
 }
 
 .item__close {
-  display: inline-flex;
-  visibility: hidden;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--nw-radius-sm);
   color: var(--nw-text-3);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--nw-dur-fast) var(--nw-ease),
+    color var(--nw-dur-fast) var(--nw-ease);
 }
 
-.item:hover .item__close {
-  visibility: visible;
+.item:hover .item__close,
+.item:focus-within .item__close {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.item__close:hover {
+  color: var(--nw-text);
 }
 
 .sider__foot {
@@ -257,6 +289,7 @@ function timeOf(ms: number): string {
 }
 
 .dot {
+  flex: none;
   width: 8px;
   height: 8px;
   margin: 0 3px;

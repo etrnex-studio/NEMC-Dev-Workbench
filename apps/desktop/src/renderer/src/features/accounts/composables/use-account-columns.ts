@@ -47,6 +47,7 @@ export function useAccountColumns(actions: AccountActions, activeId: Ref<string 
     {
       title: t('accounts.columns.account'),
       key: 'name',
+      minWidth: 180,
       render: (a) => accountCell(a, a.id === activeId.value, t)
     },
     {
@@ -80,6 +81,7 @@ export function useAccountColumns(actions: AccountActions, activeId: Ref<string 
     {
       title: '',
       key: 'actions',
+      width: 240,
       align: 'right',
       render: (a) =>
         h(

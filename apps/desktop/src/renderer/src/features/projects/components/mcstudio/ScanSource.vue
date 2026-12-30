@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 扫描来源：官方工作站的下载目录与检测方式，可以另选目录或重新扫描。 */
 import { useI18n } from 'vue-i18n'
-import { NButton, NCard, NTag } from 'naive-ui'
+import { NButton, NCard } from 'naive-ui'
 import { FolderOpen, RefreshCw } from 'lucide-vue-next'
 import type { McStudioScanView } from '../../../../../../shared/dto/projects'
 
@@ -17,9 +17,9 @@ const { t } = useI18n()
         <span class="source__label">{{ t('projects.mcstudio.root') }}</span>
         <span class="source__path">{{ scan.root }}</span>
       </div>
-      <NTag size="small" :bordered="false">
+      <span class="source__detected">
         {{ t(`projects.mcstudio.detectedBy.${scan.detectedBy}`) }}
-      </NTag>
+      </span>
       <div class="source__actions">
         <NButton size="small" :loading="scanning" @click="emit('rescan')">
           <template #icon><RefreshCw :size="14" /></template>
@@ -57,6 +57,12 @@ const { t } = useI18n()
 .source__path {
   font-family: var(--nw-mono);
   overflow-wrap: anywhere;
+}
+
+.source__detected {
+  flex: none;
+  font-size: var(--nw-fs-xs);
+  color: var(--nw-text-3);
 }
 
 .source__actions {

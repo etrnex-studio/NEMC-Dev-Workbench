@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 存储：测试存档与运行日志的默认位置（默认资源库，可迁移），各类占用与清理；测试存档在项目里逐个删除。 */
-import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NCard, NTag, useDialog } from 'naive-ui'
 import type { StorageCategory } from '../../../../../shared/dto/storage'
@@ -20,6 +20,27 @@ const props = defineProps<{ revision: number }>()
 const storage = useStorage()
 watch(() => props.revision, storage.load)
 const CATEGORIES: readonly StorageCategory[] = ['saves', 'logs', 'cache', 'appLogs', 'toolkits']
+const CATEGORY_TONES: Readonly<Record<StorageCategory, string>> = {
+  saves: 'var(--nw-primary)',
+  toolkits: 'var(--nw-info)',
+  cache: 'var(--nw-warning)',
+  logs: 'var(--nw-purple)',
+  appLogs: 'var(--nw-cyan)'
+}
+const totalBytes = computed(() => {
+  const usage = storage.overview.value?.usage
+  if (!usage) return 0
+  return CATEGORIES.reduce((sum, c) => sum + usage[c], 0)
+})
+const barSegments = computed(() => {
+  const usage = storage.overview.value?.usage
+  if (!usage || totalBytes.value <= 0) return []
+  return CATEGORIES.filter((c) => usage[c] > 0).map((c) => ({
+    key: c,
+    color: CATEGORY_TONES[c],
+    pct: Math.max((usage[c] / totalBytes.value) * 100, 2)
+  }))
+})
 /** 不在这里清理的类别与它们的说明。 */
 const NOTES: Partial<Record<StorageCategory, string>> = {
   saves: 'settings.storage.savesNote',
@@ -47,11 +68,18 @@ onBeforeUnmount(toolsApi.onTestingChanged(() => void storage.load()))
       <CardTitle :title="t('settings.storage.title')" :help="t('settings.storage.help')" />
     </template>
     <template #header-extra>
-      <NTag v-if="storage.overview.value" size="small" :bordered="false">
-        {{
-          t(storage.overview.value.custom ? 'settings.storage.custom' : 'settings.storage.library')
-        }}
-      </NTag>
+      <div class="header-extra">
+        <span v-if="storage.overview.value" class="total-bytes">
+          {{ formatBytes(totalBytes) }}
+        </span>
+        <NTag v-if="storage.overview.value" size="small" :bordered="false">
+          {{
+            t(
+              storage.overview.value.custom ? 'settings.storage.custom' : 'settings.storage.library'
+            )
+          }}
+        </NTag>
+      </div>
     </template>
     <AsyncReveal :ready="storage.overview.value !== null || storage.needsLibrary.value">
       <p v-if="storage.needsLibrary.value" class="desc">{{ t('settings.storage.needsLibrary') }}</p>
@@ -81,9 +109,18 @@ onBeforeUnmount(toolsApi.onTestingChanged(() => void storage.load()))
             </NButton>
           </div>
         </div>
+        <div v-if="barSegments.length" class="usage-bar" aria-hidden="true">
+          <span
+            v-for="seg in barSegments"
+            :key="seg.key"
+            class="usage-bar__seg"
+            :style="{ flexGrow: seg.pct, background: seg.color }"
+          />
+        </div>
         <ul class="usage">
           <li v-for="c in CATEGORIES" :key="c" class="usage__row">
             <span class="usage__name">
+              <i class="usage__dot" :style="{ background: CATEGORY_TONES[c] }" aria-hidden="true" />
               {{ t(`settings.storage.categories.${c}`) }}
               <HelpTip v-if="NOTES[c]" :text="t(NOTES[c] ?? '')" />
             </span>
@@ -129,9 +166,37 @@ onBeforeUnmount(toolsApi.onTestingChanged(() => void storage.load()))
   gap: var(--nw-sp-2);
 }
 
+.header-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nw-sp-2);
+}
+
+.total-bytes {
+  font-family: var(--nw-mono);
+  font-size: var(--nw-fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--nw-text-2);
+}
+
+.usage-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--nw-bg-sunken);
+}
+
+.usage-bar__seg {
+  min-width: 4px;
+  transition: flex-grow var(--nw-dur) var(--nw-ease);
+}
+
 .usage {
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 4px var(--nw-sp-5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -139,20 +204,36 @@ onBeforeUnmount(toolsApi.onTestingChanged(() => void storage.load()))
 
 .usage__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px auto;
+  grid-template-columns: minmax(0, 1fr) 76px max-content;
   align-items: center;
-  gap: var(--nw-sp-3);
+  gap: var(--nw-sp-2);
   min-height: 28px;
 }
 
 .usage__size {
   font-family: var(--nw-mono);
+  font-size: var(--nw-fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--nw-text-2);
   text-align: right;
+  white-space: nowrap;
 }
 
 .usage__name {
   display: inline-flex;
   align-items: center;
-  gap: var(--nw-sp-1);
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--nw-fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
 }
 </style>

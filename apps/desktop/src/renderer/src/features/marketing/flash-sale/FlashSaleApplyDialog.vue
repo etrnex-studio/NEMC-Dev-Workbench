@@ -2,9 +2,10 @@
 /** 周末秒杀申请：从这一周可申请的日期中选择，按模组 ID 精确查找手机版作品，校验后选择数量。 */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NForm, NFormItem, NInput, NInputNumber, NSelect, NTag, useDialog } from 'naive-ui'
+import { NButton, NForm, NFormItem, NInputNumber, NSelect, NSpin, NTag, useDialog } from 'naive-ui'
 import type { FlashSaleCalendar, FlashSaleItemCheck } from '../../../../../shared/dto/marketing'
 import { useRequest } from '../../../composables/use-request'
+import DeveloperItemSelect from '../../../domains/listing/components/DeveloperItemSelect.vue'
 import { parseYmd } from '../format'
 import { flashSaleApi } from './flash-sale-api'
 import AppDialog from '../../../components/base/AppDialog.vue'
@@ -18,8 +19,9 @@ const { run } = useRequest()
 const selectedDate = ref<string | null>(null)
 const itemId = ref('')
 const check = ref<FlashSaleItemCheck | null>(null)
+const checking = ref(false)
 const quantity = ref(1000)
-let timer: ReturnType<typeof setTimeout> | undefined
+let lookupToken = 0
 
 const dateOptions = computed(() =>
   (props.days ?? []).map((d) => ({ label: parseYmd(d).label, value: d }))
@@ -27,15 +29,21 @@ const dateOptions = computed(() =>
 const eligible = computed(() => check.value !== null && check.value.ineligibility === null)
 const complete = computed(() => Boolean(selectedDate.value) && eligible.value)
 
-watch(itemId, (value) => {
+watch(itemId, async (value) => {
+  const current = ++lookupToken
   check.value = null
-  clearTimeout(timer)
-  // 与网页端一致：停止输入 700 毫秒后再查询
-  if (/^\d+$/.test(value))
-    timer = setTimeout(
-      async () => (check.value = (await run(() => flashSaleApi.findItem(value))) ?? null),
-      700
-    )
+  const trimmed = value.trim()
+  if (!/^\d+$/.test(trimmed)) {
+    checking.value = false
+    return
+  }
+  checking.value = true
+  try {
+    const found = (await run(() => flashSaleApi.findItem(trimmed))) ?? null
+    if (current === lookupToken) check.value = found
+  } finally {
+    if (current === lookupToken) checking.value = false
+  }
 })
 
 watch(
@@ -96,14 +104,14 @@ function submit(): void {
         />
       </NFormItem>
       <NFormItem :label="t('marketing.flashSale.itemId')" required>
-        <NInput
-          v-model:value="itemId"
+        <DeveloperItemSelect
+          v-model="itemId"
           :placeholder="t('marketing.flashSale.itemIdPlaceholder')"
-          clearable
         />
       </NFormItem>
       <NFormItem :label="t('marketing.flashSale.item')">
-        <div v-if="check" class="item">
+        <NSpin v-if="checking" size="small" />
+        <div v-else-if="check" class="item">
           <div class="item__cover">
             <img v-if="check.item.coverUrl" :src="check.item.coverUrl" alt="" />
           </div>

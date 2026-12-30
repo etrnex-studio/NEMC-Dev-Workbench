@@ -51,8 +51,16 @@ const { t } = useI18n()
   font-size: var(--nw-fs-sm);
 }
 
+.row :deep(.n-tag),
+.row :deep(.n-checkbox) {
+  flex: none;
+  white-space: nowrap;
+}
+
 .row__muted {
+  flex: none;
   color: var(--nw-text-3);
   font-size: var(--nw-fs-sm);
+  white-space: nowrap;
 }
 </style>

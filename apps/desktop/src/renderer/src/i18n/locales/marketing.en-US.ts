@@ -141,7 +141,7 @@ const marketing: MessageSchema['marketing'] = {
     date: 'Date',
     datePlaceholder: 'Choose a sale date',
     itemId: 'Mod ID',
-    itemIdPlaceholder: 'Enter a mod ID',
+    itemIdPlaceholder: 'Search mod name or enter a mod ID',
     item: 'Mod details',
     itemName: 'Mod',
     appliedAt: 'Applied',

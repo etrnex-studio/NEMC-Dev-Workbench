@@ -140,7 +140,7 @@ const isAlertState = computed(
 .plugin-row__version {
   flex: none;
   font-family: var(--nw-mono);
-  font-size: 11px;
+  font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
 }
 
@@ -157,7 +157,7 @@ const isAlertState = computed(
   align-items: center;
   gap: 5px;
   margin-top: 1px;
-  font-size: 11px;
+  font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
   min-width: 0;
 }

@@ -100,8 +100,7 @@ function dispatchAction(key: string | number): void {
   <article
     class="card"
     :class="{
-      'is-active nw-grad-frame nw-beam-top':
-        Boolean(agent.cli?.marked) || agent.status === 'installed',
+      'is-active nw-grad-frame nw-beam-top': Boolean(agent.cli?.isDefault),
       'is-outdated': agent.status === 'outdated'
     }"
   >
@@ -181,8 +180,8 @@ function dispatchAction(key: string | number): void {
       <NButton
         v-if="primaryAction"
         size="small"
-        :type="primaryAction.primary ? 'primary' : 'default'"
-        :secondary="primaryAction.primary"
+        :type="agent.status === 'outdated' ? 'primary' : 'default'"
+        :secondary="agent.status === 'outdated'"
         :disabled="primaryAction.disabled"
         :loading="busy"
         @click="dispatchAction(primaryAction.key)"
@@ -289,10 +288,8 @@ function dispatchAction(key: string | number): void {
 .card__rows {
   display: grid;
   gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--nw-border);
-  border-radius: var(--nw-radius-md);
-  background: var(--nw-bg-panel);
+  padding-top: var(--nw-sp-2);
+  border-top: 1px solid var(--nw-border);
 }
 
 .card__row {
@@ -343,12 +340,19 @@ function dispatchAction(key: string | number): void {
   border-top: 1px solid var(--nw-border);
 }
 
+.card__foot :deep(.n-button) {
+  flex: none;
+  white-space: nowrap;
+}
+
 .card__state {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
   font-size: var(--nw-fs-xs);
   color: var(--nw-text-3);
+  white-space: nowrap;
 }
 
 .card__state.is-success {

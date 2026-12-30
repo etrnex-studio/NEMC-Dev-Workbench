@@ -2,9 +2,10 @@
 /** 协作成员管理：说明、本地搜索、本人核心开关、添加成员与成员表（account-center.md §8）。 */
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCard, NCheckbox, NDataTable, NInput, NInputGroup } from 'naive-ui'
+import { NButton, NCheckbox, NDataTable } from 'naive-ui'
 import { UserPlus } from 'lucide-vue-next'
 import type { MemberView } from '../../../../../shared/dto/developer'
+import SearchInput from '../../../components/base/SearchInput.vue'
 import { useLoader } from '../../../composables/use-request'
 import { useMemberActions } from '../composables/use-member-actions'
 import { useMemberColumns } from '../composables/use-member-columns'
@@ -21,7 +22,6 @@ const { t } = useI18n()
 const list = useLoader(() => developerApi.members())
 const view = computed(() => list.data.value)
 const keyword = ref('')
-const applied = ref('')
 const page = ref(1)
 const adding = ref(false)
 const editing = ref<MemberView | null>(null)
@@ -31,8 +31,9 @@ const columns = useMemberColumns(view, { actions, permission: (m) => (editing.va
 
 const full = computed(() => (view.value?.count ?? 0) >= LIMIT)
 const members = computed(() => view.value?.members ?? [])
+const query = computed(() => keyword.value.trim())
 const rows = computed(() =>
-  members.value.filter((m) => !applied.value || m.nickname.includes(applied.value))
+  members.value.filter((m) => !query.value || m.nickname.includes(query.value))
 )
 const pagination = computed(() => ({
   page: page.value,
@@ -42,21 +43,14 @@ const pagination = computed(() => ({
   onUpdatePage: (p: number) => (page.value = p)
 }))
 
-/** 搜索只在已取回的列表中按昵称包含过滤，不请求接口。 */
-function applySearch(): void {
-  applied.value = keyword.value.trim()
+function onSearchUpdate(next: string): void {
+  keyword.value = next
   page.value = 1
-}
-
-function clearSearch(): void {
-  keyword.value = ''
-  applySearch()
 }
 
 function locate(nickname: string): void {
   adding.value = false
-  keyword.value = nickname
-  applySearch()
+  onSearchUpdate(nickname)
 }
 
 function closePermission(): void {
@@ -74,34 +68,27 @@ onMounted(() => void list.load())
 
 <template>
   <div class="members">
-    <NCard class="nw-rise" :style="{ '--i': 0 }">
-      <div class="toolbar">
-        <NInputGroup class="toolbar__search">
-          <NInput
-            v-model:value="keyword"
-            :maxlength="16"
-            clearable
-            :placeholder="t('developer.members.searchPlaceholder')"
-            @keyup.enter="applySearch"
-            @clear="clearSearch"
-          />
-          <NButton @click="applySearch">{{ t('developer.members.search') }}</NButton>
-        </NInputGroup>
-        <NCheckbox
-          :checked="view?.selfCore ?? false"
-          :disabled="!view"
-          @update:checked="actions.toggleSelfCore"
-          >{{ t('developer.members.selfCore') }}</NCheckbox
-        >
-        <span class="toolbar__spacer" />
-        <span v-if="full" class="toolbar__limit">{{ t('developer.members.limit') }}</span>
-        <NButton type="primary" :disabled="full || !view" @click="adding = true">
-          <template #icon><UserPlus :size="14" /></template>
-          {{ t('developer.members.add') }}
-        </NButton>
-      </div>
-    </NCard>
-    <NCard class="table nw-rise" :style="{ '--i': 1 }">
+    <div class="toolbar nw-rise" :style="{ '--i': 0 }">
+      <SearchInput
+        :value="keyword"
+        class="toolbar__search"
+        :placeholder="t('developer.members.searchPlaceholder')"
+        @update:value="onSearchUpdate"
+      />
+      <NCheckbox
+        :checked="view?.selfCore ?? false"
+        :disabled="!view"
+        @update:checked="actions.toggleSelfCore"
+        >{{ t('developer.members.selfCore') }}</NCheckbox
+      >
+      <span class="toolbar__spacer" />
+      <span v-if="full" class="toolbar__limit">{{ t('developer.members.limit') }}</span>
+      <NButton type="primary" :disabled="full || !view" @click="adding = true">
+        <template #icon><UserPlus :size="14" /></template>
+        {{ t('developer.members.add') }}
+      </NButton>
+    </div>
+    <div class="table nw-rise" :style="{ '--i': 1 }">
       <NDataTable
         :columns="columns"
         :scroll-x="tableScrollX(columns)"
@@ -113,11 +100,11 @@ onMounted(() => void list.load())
       >
         <template #empty>
           <span class="table__empty">{{
-            applied ? t('developer.members.noMatch') : t('developer.members.empty')
+            query ? t('developer.members.noMatch') : t('developer.members.empty')
           }}</span>
         </template>
       </NDataTable>
-    </NCard>
+    </div>
     <AddMemberDialog
       :show="adding"
       :existing="members.map((m) => m.nickname)"
@@ -149,7 +136,7 @@ onMounted(() => void list.load())
 }
 
 .toolbar__search {
-  width: 320px;
+  width: 240px;
 }
 
 .toolbar__spacer {
