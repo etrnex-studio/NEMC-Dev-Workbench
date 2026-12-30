@@ -1,6 +1,6 @@
 # 开发环境搭建
 
-> 状态：生效 · 更新：2026-11-26
+> 状态：生效 · 更新：2026-12-28
 
 ## 1. 运行时
 
@@ -10,7 +10,7 @@
 | pnpm | 12.23.0                             | 安装在 Node 26 的环境中；版本由 `package.json` 的 `packageManager` 字段固定 |
 | Git  | 2.50+                               | 在系统 PATH 中；工作台的版本控制功能同样使用系统 Git（ADR-0015）            |
 
-开发与打包以 Windows 为主：CI 在 Windows 上运行，开发测试与开发包只支持 Windows。
+开发与打包以 Windows 为主：CI 在 Windows 上运行，开发测试与开发包只支持 Windows。`apps/desktop` 刻意将 `@types/node` 固定在 `^24`（根目录工具链使用 `^26`），以对齐 Electron 45 内置的 Node 24 运行时，避免主进程与预加载脚本误用 Node 26 新增 API。
 
 ### 让当前终端使用 Node 26
 
