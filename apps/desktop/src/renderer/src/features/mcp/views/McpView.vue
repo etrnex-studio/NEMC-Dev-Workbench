@@ -24,8 +24,10 @@ const revision = ref(0)
       <McpCallsCard :calls="server.overview.value?.calls ?? null" />
       <McpToolsCard
         :unrestricted="server.overview.value?.unrestricted ?? false"
+        :exposure-mode="server.overview.value?.exposureMode ?? 'compact'"
         :busy="server.busy.value"
         @toggle-unrestricted="(v) => void server.setUnrestricted(v)"
+        @switch-compact="() => void server.setExposureMode('compact')"
       />
     </div>
   </PageLayout>

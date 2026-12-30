@@ -117,6 +117,7 @@ export default {
   },
   tools: {
     title: 'Tools and permissions',
+    builtinSectionTitle: 'Built-in workbench tools',
     help: 'Allow: runs directly. Ask: confirm each call in a workbench dialog. Off: the agent cannot see the tool. Platform writes and restricted high-risk tools can only ask or be off unless "Force unlock permissions" is enabled.\nChanges apply immediately and connected agents are told the tool list changed.',
     reset: 'Restore defaults',
     resetConfirm: 'Restore the default permission of every tool.',
@@ -172,6 +173,19 @@ export default {
     defaultDenyNote:
       'Plugin tools default to "Off" and are never auto-enabled by global "Force unlock permissions". Set a tool to "Allow" or "Ask" above (when "Force unlock permissions" is enabled, "Ask" also runs without a confirmation popup).',
     empty: 'No enabled plugins currently provide MCP tools'
+  },
+  pluginsSection: {
+    title: 'Plugin MCP',
+    summary: '{plugins} plugins · {total} tools ({enabled} enabled)',
+    pluginGroupSummary: '{groups} groups · {total} tools · allow {allow} · ask {ask} · off {deny}',
+    enabledOnly: 'Enabled only',
+    denyAll: 'Disable all',
+    ungrouped: 'Other',
+    coreTag: 'Core',
+    emptyEnabled: 'No plugin MCP tools are currently enabled',
+    fullModeBanner:
+      'Full exposure mode is active with {count} plugin tools enabled, which may exceed external client tool limits. Consider switching to Compact routing.',
+    switchCompact: 'Switch to compact mode'
   },
   risks: {
     read: 'Read only',
