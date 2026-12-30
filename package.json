@@ -19,6 +19,8 @@
     "lint:fix": "eslint . --fix",
     "lint:comments": "node tools/lint/check-comments.ts",
     "lint:wording": "node tools/lint/check-wording.ts",
+    "lint:docs": "node tools/lint/check-docs.ts",
+    "lint:exemptions": "node tools/lint/check-size-exemptions.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "codegen": "node tools/codegen/generate-endpoints.ts",
@@ -27,7 +29,7 @@
     "coverage:endpoints:check": "node tools/codegen/endpoint-coverage.ts --check",
     "deps:check": "depcruise apps packages tools --config .dependency-cruiser.cjs",
     "knip": "knip",
-    "check": "pnpm lint && pnpm lint:comments && pnpm lint:wording && pnpm format:check && pnpm version:check && pnpm typecheck && pnpm codegen:check && pnpm coverage:endpoints:check && pnpm deps:check && pnpm knip && pnpm test",
+    "check": "pnpm lint && pnpm lint:comments && pnpm lint:wording && pnpm lint:docs && pnpm lint:exemptions && pnpm format:check && pnpm version:check && pnpm typecheck && pnpm codegen:check && pnpm coverage:endpoints:check && pnpm deps:check && pnpm knip && pnpm test",
     "brand:icon": "node tools/brand/icon.ts",
     "version:set": "node tools/release/set-version.ts",
     "version:check": "node tools/release/set-version.ts --check"

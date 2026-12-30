@@ -1,15 +1,20 @@
 # AGENTS.md —— Agent 协作入口
 
-> 状态：生效 · 更新：2026-11-26
+> 状态：生效 · 更新：2026-12-28
 
-本文是所有 Agent（Claude Code、Codex 等）的仓库级入口。开始工作前按顺序阅读：
+本文是所有 Agent（Claude Code、Codex 等）的仓库级入口。默认先掌握本文硬规则，再按当前任务查阅对应文档，不必每次通读全仓文档。
 
-1. [docs/project/vision.md](docs/project/vision.md)：项目目标、范围与非目标。
-2. [docs/architecture/overview.md](docs/architecture/overview.md)：进程模型、包边界、会话与安全基线；[source-layout.md](docs/architecture/source-layout.md)：目录编排与依赖规则（写代码前必读）。
-3. [docs/conventions/engineering.md](docs/conventions/engineering.md)：代码、测试与依赖规范。
-4. [docs/conventions/platform-safety.md](docs/conventions/platform-safety.md)：平台交互硬规则（**必读**）。
-5. 做界面相关工作前必读 [组件规范](docs/ui/design-system.md)：页面只能使用已登记的组件，新元素要先登记。
-6. 按任务需要查阅：[文档规范](docs/conventions/documentation.md)、[Git 流程](docs/conventions/git-workflow.md)、[信息架构](docs/ui/information-architecture.md)、[项目模型](docs/architecture/project-model.md)、[ADR](docs/project/decisions/README.md)、[开发环境搭建](docs/dev/setup.md)。
+### 按任务阅读路由
+
+| 当前任务                                          | 必读文档                                                                                                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 了解项目定位、范围与历史决策                      | [项目愿景](docs/project/vision.md)、[ADR 索引](docs/project/decisions/README.md)                                                                 |
+| 编写或重构代码、调整目录与 IPC                    | [架构总览](docs/architecture/overview.md)、[目录编排与模块边界](docs/architecture/source-layout.md)、[工程规范](docs/conventions/engineering.md) |
+| 涉及平台接口、上传、登录或审核动作                | [平台安全规则](docs/conventions/platform-safety.md)（**必读**）                                                                                  |
+| 修改工作台通用界面与主题                          | [组件规范](docs/ui/design-system.md)、[信息架构](docs/ui/information-architecture.md)                                                            |
+| 修改编辑器平台（JSON UI / 模型动画 / Agent 面板） | [编辑器平台](docs/architecture/studio-editor.md)、[编辑器组件规范](docs/ui/studio-editor-components.md)                                          |
+| 涉及本地项目、开发测试、开发包、审查、MCP 或插件  | 按域查阅 [文档索引](docs/README.md) 对应篇目                                                                                                     |
+| 更新文档、Git 提交或配置本地环境                  | [文档规范](docs/conventions/documentation.md)、[Git 流程](docs/conventions/git-workflow.md)、[开发环境搭建](docs/dev/setup.md)                   |
 
 本机存在 `docs/internal/` 时（维护者本机，不入库），先读 `docs/internal/README.md` 与 `docs/internal/agents.local.md`：前者是内部文档的索引（平台协议知识库、路线图与计划、评估与验证记录、本机环境），后者是本机的补充规则。
 
@@ -53,7 +58,7 @@
 ```bash
 pnpm install
 pnpm dev          # 桌面端开发模式
-pnpm check        # 提交前必跑：lint、注释与禁用词体检、格式、类型、代码生成与端点覆盖、依赖边界、未使用代码、测试
+pnpm check        # 提交前必跑：lint、注释/禁用词/文档/豁免体检、格式、版本、类型、代码生成与端点覆盖、依赖边界、未使用代码、测试
 pnpm build        # 构建全部包（同时检查第三方许可白名单）
 pnpm --filter @workbench/desktop dist:dir   # 本地打包（不生成安装器）
 ```
