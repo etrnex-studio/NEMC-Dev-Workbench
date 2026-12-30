@@ -1,5 +1,7 @@
 /** MCP 模块的外部依赖：都由组合根注入，模块本身不直接监听端口、不碰剪贴板与窗口。 */
+import type { PluginMcpToolTier, PluginTrustLevel } from '@workbench/plugin-contract'
 import type { Result } from '@workbench/shared'
+import type { PluginInstallSourceKind } from '../../../shared/dto/plugins'
 import type { ListenLocal } from '../../infra/http-listener'
 import type { JsonStore } from '../../infra/json-store'
 import type { Logger } from '../../infra/logger'
@@ -16,6 +18,15 @@ export interface McpPluginToolDescriptor {
   readonly description: string
   readonly risk: 'read' | 'local' | 'write'
   readonly inputSchema: Record<string, unknown>
+  readonly pluginName?: string
+  readonly pluginTrustLevel?: PluginTrustLevel
+  readonly pluginSourceKind?: PluginInstallSourceKind
+  readonly pluginHasGroups?: boolean
+  readonly pluginGroupId?: string
+  readonly pluginGroupTitle?: string
+  readonly pluginGroupDescription?: string
+  readonly pluginGroupOrder?: number
+  readonly pluginTier?: PluginMcpToolTier
 }
 
 export interface McpPluginsPort {

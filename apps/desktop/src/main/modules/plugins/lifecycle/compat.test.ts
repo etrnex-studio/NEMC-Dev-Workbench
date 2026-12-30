@@ -19,8 +19,8 @@ function baseManifest(over: Partial<PluginManifest> = {}): PluginManifest {
 }
 
 describe('checkManifestCompatibility', () => {
-  it('校验 pluginApi 版本契约（1.1.0 向后兼容 ^1.0.0，阻断更高次/主版本）', () => {
-    expect(PLUGIN_CONTRACT_VERSION).toBe('1.1.0')
+  it('校验 pluginApi 版本契约（1.2.0 向后兼容 ^1.0.0 与 ^1.1.0，阻断更高次/主版本）', () => {
+    expect(PLUGIN_CONTRACT_VERSION).toBe('1.2.0')
     expect(
       checkManifestCompatibility(baseManifest({ engines: { pluginApi: '^1.0.0' } }), {
         platform: 'win32',
@@ -33,7 +33,13 @@ describe('checkManifestCompatibility', () => {
         workbenchVersion: '0.3.1-beta'
       }).compatible
     ).toBe(true)
-    const tooNew = checkManifestCompatibility(baseManifest({ engines: { pluginApi: '^1.2.0' } }), {
+    expect(
+      checkManifestCompatibility(baseManifest({ engines: { pluginApi: '^1.2.0' } }), {
+        platform: 'win32',
+        workbenchVersion: '0.3.1-beta'
+      }).compatible
+    ).toBe(true)
+    const tooNew = checkManifestCompatibility(baseManifest({ engines: { pluginApi: '^1.3.0' } }), {
       platform: 'win32',
       workbenchVersion: '0.3.1-beta'
     })

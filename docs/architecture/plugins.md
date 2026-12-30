@@ -1,8 +1,8 @@
 # 插件系统
 
-> 状态：生效 · 更新：2026-12-15
+> 状态：生效 · 更新：2026-12-30
 >
-> 决策记录见 [ADR-0033](../project/decisions/0033-plugin-system.md)，开发测试联动细节见 [开发测试](dev-testing.md)。
+> 决策记录见 [ADR-0033](../project/decisions/0033-plugin-system.md)、[ADR-0036](../project/decisions/0036-plugin-mcp-grouping-and-anti-explosion.md)，开发测试联动细节见 [开发测试](dev-testing.md)。
 
 ## 1. 目标与边界
 
@@ -25,7 +25,7 @@
 
 ## 2. 共享契约与清单校验
 
-`@workbench/plugin-contract` 对外提供统一冻结契约（`PLUGIN_CONTRACT_VERSION = '1.1.0'`、`PLUGIN_SCHEMA_VERSION = 1`）：
+`@workbench/plugin-contract` 对外提供统一冻结契约（`PLUGIN_CONTRACT_VERSION = '1.2.0'`、`PLUGIN_SCHEMA_VERSION = 1`，完全向后兼容 `^1.0.0` 与 `^1.1.0` 插件清单）：
 
 1. **清单校验器（`validatePluginManifest(raw)`）与版本兼容性（`lifecycle/compat.ts`）**：
    - `id`：kebab-case 标识（`^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$`）；`name`：非空且不超过 64 字符；`version`：标准 SemVer。
@@ -34,7 +34,7 @@
    - `icon`：可选 `PluginIconManifest`（相对包内光栅图标路径 `path`，或 `gradientPreset` + `label`）。
    - `activationEvents`：显式事件枚举，包含 `onCommand:<id>`、`onView:<viewId>`（覆盖 `plugins-hub` / `project-tab` / `tool-window` / `editor-dock` / `editor-domain` / `sidebar-page`）、`onProjectOpen`、`onBeforeTestLaunch`、`onMcpTool:<name>`、`onEditorDomain:<domain>`、`onStartup`，拒绝滥用无意义通配符 `*`。
    - `permissions`：按 `<domain>:<action>` 声明（`testing:packs`、`testing:mcdk-dll`、`testing:mcdk-bridge`、`testing:mcdk-execute`、`testing:window-style`、`testing:options-txt`、`sidecar:spawn`、`network:github`、`network:http`、`fs:project-read`、`fs:data`、`mcp:tools`、`editor:slots`、`ui:webview`、`platform:read`〔中风险〕、`platform:write`〔高风险〕、`platform:publish`〔高风险〕）。
-   - `contributes`：按需声明 `commands`、`views`（支持 `declarative` 与 `iframe`；`slot` 枚举 `PLUGIN_VIEW_SLOTS` 包含 `'plugins-hub' | 'project-tab' | 'tool-window' | 'editor-dock' | 'editor-domain' | 'sidebar-page'`，其中 `'sidebar-page'` 支持可选排序权重 `order`〔缺省 `100`〕与局部图标路径 `icon`）、`packs`（含 `worldStateImpact: 'none' | 'ephemeral' | 'mutating'`）、`mcdk`（DLL 路径、`injectionMode: 'config' | 'env'`、SHA256、版本范围、多 ABI `variants`、白名单 `windowStyle`、`optionsTxt`）、`sidecar`、`sharedTools`、`mcpTools`（仅允许 `read | local | write` 风险，禁止 `platform`）与 `editor`（`domains` 与 `dockTabs`）。
+   - `contributes`：按需声明 `commands`、`views`（支持 `declarative` 与 `iframe`；`slot` 枚举 `PLUGIN_VIEW_SLOTS` 包含 `'plugins-hub' | 'project-tab' | 'tool-window' | 'editor-dock' | 'editor-domain' | 'sidebar-page'`，其中 `'sidebar-page'` 支持可选排序权重 `order`〔缺省 `100`〕与局部图标路径 `icon`）、`packs`（含 `worldStateImpact: 'none' | 'ephemeral' | 'mutating'`）、`mcdk`（DLL 路径、`injectionMode: 'config' | 'env'`、SHA256、版本范围、多 ABI `variants`、白名单 `windowStyle`、`optionsTxt`）、`sidecar`、`sharedTools`、`mcpToolGroups`（可选，最多 `8` 项，`id` 须匹配 `/^[a-z0-9][a-z0-9_-]{0,31}$/`，标题 1–40 字符）、`mcpTools`（最多 `32` 项、插件内 `name` 唯一，仅允许 `read | local | write` 风险并禁止 `platform`，可选 `group` 引用已声明子分组，可选 `tier: 'core' | 'extended'` 且单插件最多 `4` 个 `core` 工具）与 `editor`（`domains` 与 `dockTabs`，其中 `domains[].mcpScopes` 可选最多 `4` 项，仅允许引用自身 `plugin:<selfId>` 或 `plugin:<selfId>:<declaredGroupId>`）。
    - `resources.memoryMb`：Tier 1 堆内存申请，默认 `96`，合法范围 `64..256`。
 2. **版本化 JSON-RPC v1 信封与项目资产接口（`PluginProjectsApi`）**：
    - 消息格式为 `{ v: 1, id, kind: 'request' | 'response' | 'event', capability, method, payload }`。
@@ -199,6 +199,7 @@ stateDiagram-v2
 - **Studio 编辑器插槽**：
   - `EditorWindowState` 携带已启用插件的 `pluginDomains` 与 `pluginDockPanels`，并在 `plugins:changed` 时由 `studio-editor.service.ts` `refreshPluginSlots()` 主动刷新已打开编辑器窗口；`EditorDomainBar` 动态追加自定义域按钮切换至 `features/studio-editor/components/PluginEditorHost.vue`；`JsonUiDockSlot` 与 `ModelAnimDockSlot` 通过 `STUDIO_PLUGIN_SLOTS_KEY`（`plugin-slots.ts`）与 `features/studio-editor/components/PluginDockTabs.vue` 在四停靠槽位挂载插件面板且不破坏原有 `useDockLayout` 持久化。
 - **插件 MCP 工具（`group: 'plugins'`）**：
-  - `MCP_TOOL_GROUPS` 末尾新增 `'plugins'` 分组；工具名统一规范化为 `plugin_<sanitizedPluginId>_<toolName>`（超过 64 字符时附 8 位 SHA256 哈希截断以符合 MCP 工具名长度上限），不得与内置工具重名，且不写入静态 `tools/**/*.tools.ts`（由 `modules/mcp/mcp.plugins.ts` 的 `buildPluginMcpTools` 与 `mcp.host.ts` 的 `ToolHost.refresh()` 随启动加载与 `plugins:changed` 刷新并广播 `notifications/tools/list_changed`，通过 `McpTool.rawInputSchema` 与 `validateJsonSchema` 校验参数）。
-  - **严格默认停用**：`mcp.permissions.ts` 的 `defaultPermissionOf` 对 `group === 'plugins'` 工具恒返回 `'deny'`（不因 `read` / `local` 风险或开启 `unrestricted` 而自动启用）；仅当用户显式将其设为 `'allow'` 或 `'ask'` 后才对 Agent 暴露，且开启全局 `unrestricted` 时与其他未停用工具一致跳过主界面确认弹窗。
+  - `MCP_TOOL_GROUPS` 末尾包含 `'plugins'` 分组；工具名统一规范化为 `plugin_<sanitizedPluginId>_<toolName>`（超过 64 字符时附 8 位 SHA256 哈希截断以符合 MCP 工具名长度上限），不得与内置工具重名，且不写入静态 `tools/**/*.tools.ts`（由 `modules/mcp/mcp.plugins.ts` 的 `buildPluginMcpTools` 与 `mcp.host.ts` 的 `ToolHost.refresh()` 随启动加载与 `plugins:changed` 刷新并广播 `notifications/tools/list_changed`，通过 `McpTool.rawInputSchema` 与 `validateJsonSchema` 校验参数）。
+  - **宿主只读归属注入与分组防爆炸**：`createMcpPluginsAdapter` 与 `bootstrap-mcp.ts` 从宿主 `PersistedPluginRecord` 和已校验清单只读注入插件名称、信任等级、安装来源、分组元数据与 `core / extended` 分级；会话支持 `?scope=plugin:<id>` 与 `?scope=plugin:<id>:<group>` 精确直出，裸 `?scope=plugins` 在已启用插件工具超过 16 个时仅直出最多 16 个 `core` 入口，`workbench_tools_discover({ group: 'plugins' })` 默认返回按插件聚合的目录摘要再按 `plugin`/`subGroup` 分页下钻。
+  - **严格默认停用与权限键不变性**：`mcp.permissions.ts` 的 `defaultPermissionOf` 对 `group === 'plugins'` 工具恒返回 `'deny'`（不因 `read` / `local` 风险或开启 `unrestricted` 而自动启用）；`userData/mcp.json` 权限键固定为规范化完整工具名，插件升级增改 `mcpToolGroups` 或移动工具子分组不会丢失或绕过既有授权；仅当用户显式将其设为 `'allow'` 或 `'ask'` 后才对 Agent 暴露，且开启全局 `unrestricted` 时与其他未停用工具一致跳过主界面确认弹窗。
   - **Prompt Injection 围栏**：工具描述自动附加 `[插件工具 · <pluginId>]` 标识，返回文本经 `wrapUntrustedPluginOutput` 包裹不可信插件数据隔离边界。

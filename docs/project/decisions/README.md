@@ -1,6 +1,6 @@
 # 架构决策记录（ADR）
 
-> 状态：生效 · 更新：2026-12-27
+> 状态：生效 · 更新：2026-12-30
 
 重要且难以撤回的技术选择记录在这里。模板与写法见 [文档规范 §3](../../conventions/documentation.md#3-adr)。
 
@@ -35,9 +35,10 @@
 | [0027](0027-renderer-domains.md)                                | 渲染进程的共享业务层 domains/                                      | 已接受                                                                          | 2026-11-27 |
 | [0028](0028-studio-editor-platform.md)                          | 编辑器平台（多窗口合页分页）与首批 JSON UI Design                  | 已接受                                                                          | 2026-12-01 |
 | [0029](0029-agent-tools-and-editor-chat.md)                     | Agent 工具页、本机 CLI 登记与编辑器动态设计工具                    | 已接受                                                                          | 2026-12-02 |
-| [0030](0030-mcp-scoped-routing.md)                              | MCP 会话级分面暴露、双全局元工具与编辑域隔离                       | 已接受                                                                          | 2026-12-03 |
+| [0030](0030-mcp-scoped-routing.md)                              | MCP 会话级分面暴露、双全局元工具与编辑域隔离                       | 已接受（插件命名空间作用域与目录发现增补见 0036）                               | 2026-12-03 |
 | [0031](0031-project-structure-and-import.md)                    | 标准项目文件结构解析与导入流程收敛                                 | 已接受                                                                          | 2026-12-03 |
 | [0032](0032-devpacks-download-and-worker.md)                    | ModPC 开发包公开渠道下载、Worker 异步管线与安全清理护栏            | 已接受                                                                          | 2026-12-15 |
-| [0033](0033-plugin-system.md)                                   | 插件系统架构、务实信任模型、零后端分发与开发测试集成               | 已接受                                                                          | 2026-12-15 |
+| [0033](0033-plugin-system.md)                                   | 插件系统架构、务实信任模型、零后端分发与开发测试集成               | 已接受（插件 MCP 分组契约与防工具爆炸增补见 0036）                              | 2026-12-15 |
 | [0034](0034-design-system-v3-architectural-flat.md)             | Design System v3：建筑级精密扁平美学体系、短卡顶光规则与卡片规整化 | 已采纳                                                                          | 2026-12-17 |
 | [0035](0035-ui-minimalist-typography-and-header-unification.md) | 简约信息密度、统一左对齐页头与锋利微光焦点规范                     | 已采纳                                                                          | 2026-12-27 |
+| [0036](0036-plugin-mcp-grouping-and-anti-explosion.md)          | 插件 MCP 分组契约、命名空间作用域与防工具爆炸                      | 已接受                                                                          | 2026-12-30 |

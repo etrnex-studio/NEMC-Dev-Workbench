@@ -92,6 +92,9 @@ export interface PluginMcpBindingView {
   readonly description: string
   readonly risk: 'read' | 'local' | 'write'
   readonly permission: 'allow' | 'ask' | 'deny'
+  readonly group?: string
+  readonly groupTitle?: string
+  readonly tier?: 'core' | 'extended'
 }
 
 export interface PluginEditorSlotView {

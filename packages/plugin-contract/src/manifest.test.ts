@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { PLUGIN_CONTRACT_VERSION, PLUGIN_SCHEMA_VERSION, validatePluginManifest } from './index'
+import {
+  PLUGIN_CONTRACT_VERSION,
+  PLUGIN_MAX_EDITOR_DOMAIN_MCP_SCOPES,
+  PLUGIN_MAX_MCP_CORE_TOOLS,
+  PLUGIN_MAX_MCP_TOOLS,
+  PLUGIN_MAX_MCP_TOOL_GROUPS,
+  PLUGIN_SCHEMA_VERSION,
+  validatePluginManifest
+} from './index'
 
 const VALID_SHA256 = 'a'.repeat(64)
 
@@ -20,8 +28,12 @@ function baseManifest(): Record<string, unknown> {
 
 describe('validatePluginManifest', () => {
   it('导出版本常量并接受合法的 worker 清单', () => {
-    expect(PLUGIN_CONTRACT_VERSION).toBe('1.1.0')
+    expect(PLUGIN_CONTRACT_VERSION).toBe('1.2.0')
     expect(PLUGIN_SCHEMA_VERSION).toBe(1)
+    expect(PLUGIN_MAX_MCP_TOOL_GROUPS).toBe(8)
+    expect(PLUGIN_MAX_MCP_TOOLS).toBe(32)
+    expect(PLUGIN_MAX_MCP_CORE_TOOLS).toBe(4)
+    expect(PLUGIN_MAX_EDITOR_DOMAIN_MCP_SCOPES).toBe(4)
     const res = validatePluginManifest(baseManifest())
     expect(res.ok).toBe(true)
     expect(
@@ -240,5 +252,231 @@ describe('validatePluginManifest', () => {
       }
     }
     expect(validatePluginManifest(badIconPath).ok).toBe(false)
+  })
+
+  it('向后兼容不含 mcpToolGroups / group / tier 的旧版 mcpTools 清单，并支持 v1.2 分组、分级与 mcpScopes', () => {
+    const legacyV11 = {
+      ...baseManifest(),
+      engines: { pluginApi: '^1.1.0' },
+      contributes: {
+        mcpTools: [
+          {
+            name: 'capture_frame',
+            title: '截帧',
+            description: '截取当前测试画面',
+            risk: 'read',
+            inputSchema: { type: 'object', properties: {} }
+          }
+        ]
+      }
+    }
+    expect(validatePluginManifest(legacyV11).ok).toBe(true)
+
+    const v12 = {
+      ...baseManifest(),
+      engines: { pluginApi: '^1.2.0' },
+      contributes: {
+        views: [
+          { id: 'director', title: '导演台', slot: 'editor-domain', renderer: 'declarative' }
+        ],
+        mcpToolGroups: [
+          { id: 'camera', title: '镜头与机位', description: '管理关键帧镜头轨迹' },
+          { id: 'export_v2', title: '导出' }
+        ],
+        mcpTools: [
+          {
+            name: 'shot_start',
+            title: '开始拍摄',
+            description: '启动机位拍摄',
+            risk: 'local',
+            group: 'camera',
+            tier: 'core',
+            inputSchema: { type: 'object', properties: {} }
+          },
+          {
+            name: 'shot_export',
+            title: '导出镜头',
+            description: '导出镜头序列',
+            risk: 'write',
+            group: 'export_v2',
+            tier: 'extended',
+            inputSchema: { type: 'object', properties: {} }
+          },
+          {
+            name: 'diag_ping',
+            title: '健康探针',
+            description: '未声明 group 的独立工具',
+            risk: 'read',
+            inputSchema: { type: 'object', properties: {} }
+          }
+        ],
+        editor: {
+          domains: [
+            {
+              id: 'cinema',
+              title: 'Cinema',
+              viewId: 'director',
+              mcpScopes: ['plugin:nemc-cinema', 'plugin:nemc-cinema:camera']
+            }
+          ]
+        }
+      }
+    }
+    expect(validatePluginManifest(v12).ok).toBe(true)
+  })
+
+  it('拒绝超过配额的 mcpToolGroups / mcpTools / core 工具与重复名称/分组', () => {
+    const makeTool = (i: number, extra: Record<string, unknown> = {}) => ({
+      name: `tool_${i}`,
+      title: `工具 ${i}`,
+      description: `描述 ${i}`,
+      risk: 'read',
+      inputSchema: { type: 'object' },
+      ...extra
+    })
+
+    // 超过 8 个分组
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        contributes: {
+          mcpToolGroups: Array.from({ length: 9 }, (_, i) => ({ id: `g${i}`, title: `组${i}` }))
+        }
+      }).ok
+    ).toBe(false)
+
+    // 超过 32 个工具
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        contributes: {
+          mcpTools: Array.from({ length: 33 }, (_, i) => makeTool(i))
+        }
+      }).ok
+    ).toBe(false)
+
+    // 超过 4 个 core 工具
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        contributes: {
+          mcpTools: Array.from({ length: 5 }, (_, i) => makeTool(i, { tier: 'core' }))
+        }
+      }).ok
+    ).toBe(false)
+
+    // duplicate group id
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        contributes: {
+          mcpToolGroups: [
+            { id: 'cam', title: '镜头 A' },
+            { id: 'cam', title: '镜头 B' }
+          ]
+        }
+      }).ok
+    ).toBe(false)
+
+    // duplicate tool name
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        contributes: {
+          mcpTools: [makeTool(1), makeTool(1)]
+        }
+      }).ok
+    ).toBe(false)
+  })
+
+  it('拒绝非法分组 ID、悬空 tool.group、非法 tier 及越权 editor.domains[].mcpScopes', () => {
+    const badGroupIds = ['a:b', 'a,b', '..', 'Cam', '_other', '__other__', 'a'.repeat(33), '']
+    for (const badId of badGroupIds) {
+      expect(
+        validatePluginManifest({
+          ...baseManifest(),
+          contributes: { mcpToolGroups: [{ id: badId, title: '组' }] }
+        }).ok
+      ).toBe(false)
+    }
+
+    // title 含换行或超 40 字符、description 超 160 字符
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        contributes: { mcpToolGroups: [{ id: 'cam', title: '镜头\n注入' }] }
+      }).ok
+    ).toBe(false)
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        contributes: { mcpToolGroups: [{ id: 'cam', title: 'x'.repeat(41) }] }
+      }).ok
+    ).toBe(false)
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        contributes: { mcpToolGroups: [{ id: 'cam', title: '镜头', description: 'd'.repeat(161) }] }
+      }).ok
+    ).toBe(false)
+
+    // 悬空 tool.group（未声明 mcpToolGroups 或引用不存在分组）
+    const toolWithGroup = {
+      name: 'shot',
+      title: '拍摄',
+      description: '拍摄镜头',
+      risk: 'read',
+      group: 'missing',
+      inputSchema: { type: 'object' }
+    }
+    expect(
+      validatePluginManifest({ ...baseManifest(), contributes: { mcpTools: [toolWithGroup] } }).ok
+    ).toBe(false)
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        contributes: { mcpToolGroups: [{ id: 'cam', title: '镜头' }], mcpTools: [toolWithGroup] }
+      }).ok
+    ).toBe(false)
+
+    // 非法 tier
+    expect(
+      validatePluginManifest({
+        ...baseManifest(),
+        contributes: { mcpTools: [{ ...toolWithGroup, group: undefined, tier: 'vip' }] }
+      }).ok
+    ).toBe(false)
+
+    // 越权或重复 mcpScopes
+    const badScopesList = [
+      ['platform'],
+      ['plugins'],
+      ['plugin:other-plugin'],
+      ['plugin:nemc-cinema:undeclared'],
+      ['plugin:nemc-cinema', 'plugin:nemc-cinema'],
+      [
+        'plugin:nemc-cinema',
+        'plugin:nemc-cinema:g1',
+        'plugin:nemc-cinema:g2',
+        'plugin:nemc-cinema:g3',
+        'plugin:nemc-cinema:g4'
+      ]
+    ]
+    for (const mcpScopes of badScopesList) {
+      expect(
+        validatePluginManifest({
+          ...baseManifest(),
+          contributes: {
+            mcpToolGroups: [
+              { id: 'g1', title: 'G1' },
+              { id: 'g2', title: 'G2' },
+              { id: 'g3', title: 'G3' },
+              { id: 'g4', title: 'G4' }
+            ],
+            editor: { domains: [{ id: 'cinema', title: 'Cinema', viewId: 'v1', mcpScopes }] }
+          }
+        }).ok
+      ).toBe(false)
+    }
   })
 })

@@ -57,15 +57,22 @@ function buildMcpBindingViews(
   manifest: PluginManifest,
   permissions: Readonly<Record<string, 'allow' | 'ask' | 'deny'>> = {}
 ): PluginMcpBindingView[] {
+  const groupTitleById = new Map(
+    (manifest.contributes?.mcpToolGroups ?? []).map((g) => [g.id, g.title])
+  )
   return (manifest.contributes?.mcpTools ?? []).map((t) => {
     const toolName = normalizePluginMcpToolName(pluginId, t.name)
+    const groupTitle = t.group ? groupTitleById.get(t.group) : undefined
     return {
       toolName,
       rawName: t.name,
       title: t.title,
       description: t.description,
       risk: t.risk,
-      permission: permissions[toolName] ?? 'deny'
+      permission: permissions[toolName] ?? 'deny',
+      ...(t.group ? { group: t.group } : {}),
+      ...(groupTitle ? { groupTitle } : {}),
+      tier: t.tier ?? 'extended'
     }
   })
 }

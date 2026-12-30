@@ -5,6 +5,8 @@ import type { McpPermission } from '../../../shared/dto/mcp'
 import type { Logger } from '../../infra/logger'
 import { createApprovals } from './mcp.approval'
 import { createToolHost } from './mcp.host'
+import { buildPluginMcpTools } from './mcp.plugins'
+import type { McpPluginToolDescriptor } from './mcp.ports'
 import { defineTool } from './tools'
 
 const silent: Logger = { debug() {}, info() {}, warn() {}, error() {} }
@@ -279,5 +281,119 @@ describe('分面暴露与双元工具', () => {
     expect(record).toHaveBeenLastCalledWith(
       expect.objectContaining({ tool: 'reply', outcome: 'ok' })
     )
+  })
+
+  it('防工具爆炸：10 插件 100 工具在 compact 仅直出 4 项，命名空间 scope 精确过滤，裸 scope=plugins 限 16 个 core', () => {
+    const projectsTool = defineTool({
+      name: 'projects_list',
+      group: 'projects',
+      risk: 'read',
+      title: '项目列表',
+      description: '列出项目',
+      input: {},
+      run: async () => ok([])
+    })
+    const descriptors: McpPluginToolDescriptor[] = []
+    const pluginIds = [
+      'alpha',
+      'beta',
+      'gamma',
+      'delta',
+      'epsilon',
+      'zeta',
+      'eta',
+      'theta',
+      'iota',
+      'kappa'
+    ]
+    for (const pid of pluginIds) {
+      for (let i = 0; i < 10; i++) {
+        descriptors.push({
+          name: `plugin_${pid}_t${i}`,
+          pluginId: pid,
+          pluginName: pid.toUpperCase(),
+          pluginHasGroups: pid === 'beta',
+          ...(pid === 'beta'
+            ? {
+                pluginGroupId: i < 4 ? 'g1' : 'g2',
+                pluginGroupTitle: i < 4 ? '分组 1' : '分组 2',
+                pluginGroupOrder: i < 4 ? 0 : 1
+              }
+            : {}),
+          pluginTier: i === 0 ? 'core' : 'extended',
+          title: `${pid} tool ${i}`,
+          description: `desc ${i}`,
+          risk: 'read',
+          inputSchema: { type: 'object', properties: {} }
+        })
+      }
+    }
+    const host = createToolHost({
+      tools: [statusTool, projectsTool, uiTool],
+      dynamicTools: () =>
+        buildPluginMcpTools(
+          { listDynamicTools: () => descriptors, callDynamicTool: async () => ok('ok') },
+          new Set(['workbench_status', 'projects_list', 'studio_ui_inspect'])
+        ),
+      permission: () => 'allow',
+      exposureMode: () => 'compact',
+      approvals: createApprovals({
+        changed: () => undefined,
+        focus: () => undefined,
+        timeoutMs: 1000,
+        limit: 2
+      }),
+      identity: async () => null,
+      ctx: { call: vi.fn() as never },
+      record: vi.fn(),
+      logger: silent
+    })
+
+    // compact 无 scope：精确 4 个工具
+    expect(host.list({ client: null, protocolVersion: null }).map((t) => t.name)).toEqual([
+      'workbench_status',
+      'projects_list',
+      'workbench_tools_discover',
+      'workbench_tool_invoke'
+    ])
+
+    // scope=plugin:alpha：仅 alpha 的 10 个工具 + 2 元工具
+    const alphaList = host
+      .list({
+        client: null,
+        protocolVersion: null,
+        query: { mode: 'compact', scope: 'plugin:alpha' }
+      })
+      .map((t) => t.name)
+    expect(alphaList).toHaveLength(12)
+    expect(alphaList.slice(0, 10).every((n) => n.startsWith('plugin_alpha_'))).toBe(true)
+
+    // scope=plugin:beta:g1：仅 beta 的 g1 4 个工具 + 2 元工具
+    const betaG1 = host
+      .list({
+        client: null,
+        protocolVersion: null,
+        query: { mode: 'compact', scope: 'plugin:beta:g1' }
+      })
+      .map((t) => t.name)
+    expect(betaG1).toEqual([
+      'plugin_beta_t0',
+      'plugin_beta_t1',
+      'plugin_beta_t2',
+      'plugin_beta_t3',
+      'workbench_tools_discover',
+      'workbench_tool_invoke'
+    ])
+
+    // 裸 scope=plugins：100 个工具（10 core + 90 extended）仅直出 10 core + 2 元工具
+    const barePlugins = host
+      .list({
+        client: null,
+        protocolVersion: null,
+        query: { mode: 'compact', scope: 'plugins' }
+      })
+      .map((t) => t.name)
+    expect(barePlugins).toHaveLength(12)
+    expect(barePlugins.slice(0, 10).every((n) => n.endsWith('_t0'))).toBe(true)
   })
 })

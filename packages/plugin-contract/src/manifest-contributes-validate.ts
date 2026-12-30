@@ -1,4 +1,9 @@
 /** 插件清单 contributes 字段各子段校验器，供 manifest-validate 调用。 */
+import {
+  validateEditorDomainMcpScopes,
+  validateMcpToolGroups,
+  validateMcpTools
+} from './manifest-mcp-validate'
 import { validateDeclarativeNode } from './ui-schema-validate'
 import {
   isFiniteNumber,
@@ -28,7 +33,6 @@ const PACK_KINDS = new Set(['behavior', 'resource'])
 const PACK_IMPACTS = new Set(['none', 'ephemeral', 'mutating'])
 const MCDK_MODES = new Set(['config', 'env'])
 const MCDK_ARCHES = new Set(['x64', 'x86', 'arm64'])
-const MCP_RISKS = new Set(['read', 'local', 'write'])
 const EDITOR_DOMAINS = new Set(['jsonui', 'model_anim', '*'])
 const WINDOW_STYLE_KEYS = new Set([
   'alwaysOnTop',
@@ -251,32 +255,13 @@ function validateSharedTools(raw: unknown, issues: ManifestValidationIssue[]): v
   })
 }
 
-function validateMcpTools(raw: unknown, issues: ManifestValidationIssue[]): void {
-  if (raw === undefined) return
-  if (!Array.isArray(raw)) {
-    pushIssue(issues, 'contributes.mcpTools', 'mcpTools 必须为数组')
-    return
-  }
-  raw.forEach((tool, idx) => {
-    const p = `contributes.mcpTools[${idx}]`
-    if (
-      !isRecord(tool) ||
-      !isNonEmptyString(tool['name']) ||
-      !isNonEmptyString(tool['description'])
-    ) {
-      pushIssue(issues, p, 'MCP 工具必须包含 name 与 description')
-      return
-    }
-    if (typeof tool['risk'] !== 'string' || !MCP_RISKS.has(tool['risk'])) {
-      pushIssue(issues, `${p}.risk`, '插件 MCP 工具风险仅允许 read、local 或 write')
-    }
-    if (!isRecord(tool['inputSchema']) || tool['inputSchema']['type'] !== 'object') {
-      pushIssue(issues, `${p}.inputSchema`, 'inputSchema 必须为 object 类型 JSON Schema')
-    }
-  })
-}
-
-function validateEditor(raw: unknown, issues: ManifestValidationIssue[]): void {
+function validateEditor(input: {
+  readonly raw: unknown
+  readonly pluginId: string | undefined
+  readonly declaredGroupIds: ReadonlySet<string>
+  readonly issues: ManifestValidationIssue[]
+}): void {
+  const { raw, pluginId, declaredGroupIds, issues } = input
   if (raw === undefined) return
   if (!isRecord(raw)) {
     pushIssue(issues, 'contributes.editor', 'editor 必须为对象')
@@ -287,7 +272,15 @@ function validateEditor(raw: unknown, issues: ManifestValidationIssue[]): void {
       const p = `contributes.editor.domains[${idx}]`
       if (!isRecord(d) || !isNonEmptyString(d['id']) || !isNonEmptyString(d['viewId'])) {
         pushIssue(issues, p, '编辑器域声明必须包含 id 与 viewId')
+        return
       }
+      validateEditorDomainMcpScopes({
+        raw: d['mcpScopes'],
+        path: p,
+        pluginId,
+        declaredGroupIds,
+        issues
+      })
     })
   }
   if (!Array.isArray(raw['dockTabs'])) return
@@ -306,7 +299,11 @@ function validateEditor(raw: unknown, issues: ManifestValidationIssue[]): void {
   })
 }
 
-export function validateContributes(raw: unknown, issues: ManifestValidationIssue[]): void {
+export function validateContributes(
+  raw: unknown,
+  issues: ManifestValidationIssue[],
+  pluginId?: string
+): void {
   if (raw === undefined) return
   if (!isRecord(raw)) {
     pushIssue(issues, 'contributes', 'contributes 必须为对象')
@@ -318,6 +315,7 @@ export function validateContributes(raw: unknown, issues: ManifestValidationIssu
   validateMcdk(raw['mcdk'], issues)
   validateSidecar(raw['sidecar'], issues)
   validateSharedTools(raw['sharedTools'], issues)
-  validateMcpTools(raw['mcpTools'], issues)
-  validateEditor(raw['editor'], issues)
+  const declaredGroupIds = validateMcpToolGroups(raw['mcpToolGroups'], issues)
+  validateMcpTools(raw['mcpTools'], declaredGroupIds, issues)
+  validateEditor({ raw: raw['editor'], pluginId, declaredGroupIds, issues })
 }

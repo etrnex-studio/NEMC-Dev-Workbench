@@ -36,6 +36,32 @@ export function permissionOf(
   return value && choicesOf(tool, unrestricted).includes(value) ? value : defaultPermissionOf(tool)
 }
 
+function pluginGroupMetaOf(tool: McpTool): Partial<McpToolView> {
+  return {
+    ...(tool.pluginHasGroups !== undefined ? { pluginHasGroups: tool.pluginHasGroups } : {}),
+    ...(tool.pluginGroupId !== undefined ? { pluginGroupId: tool.pluginGroupId } : {}),
+    ...(tool.pluginGroupTitle !== undefined ? { pluginGroupTitle: tool.pluginGroupTitle } : {}),
+    ...(tool.pluginGroupDescription !== undefined
+      ? { pluginGroupDescription: tool.pluginGroupDescription }
+      : {}),
+    ...(tool.pluginGroupOrder !== undefined ? { pluginGroupOrder: tool.pluginGroupOrder } : {}),
+    ...(tool.pluginTier !== undefined ? { pluginTier: tool.pluginTier } : {})
+  }
+}
+
+function pluginToolMetaOf(tool: McpTool): Partial<McpToolView> {
+  if (tool.group !== 'plugins') return {}
+  return {
+    title: tool.title,
+    description: tool.pluginRawDescription ?? tool.description,
+    ...(tool.pluginId !== undefined ? { pluginId: tool.pluginId } : {}),
+    ...(tool.pluginName !== undefined ? { pluginName: tool.pluginName } : {}),
+    ...(tool.pluginTrustLevel !== undefined ? { pluginTrustLevel: tool.pluginTrustLevel } : {}),
+    ...(tool.pluginSourceKind !== undefined ? { pluginSourceKind: tool.pluginSourceKind } : {}),
+    ...pluginGroupMetaOf(tool)
+  }
+}
+
 export const toolViewOf = (
   tool: McpTool,
   saved: Readonly<Record<string, McpPermission>>,
@@ -47,5 +73,6 @@ export const toolViewOf = (
   restricted: isRestricted(tool),
   permission: permissionOf(tool, saved, unrestricted),
   choices: choicesOf(tool, unrestricted),
-  defaultPermission: defaultPermissionOf(tool)
+  defaultPermission: defaultPermissionOf(tool),
+  ...pluginToolMetaOf(tool)
 })

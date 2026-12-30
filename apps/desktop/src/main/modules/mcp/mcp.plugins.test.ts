@@ -34,6 +34,15 @@ describe('插件 MCP 工具权限、JSON Schema 与安全围栏', () => {
           {
             name: 'plugin_demo_read',
             pluginId: 'demo',
+            pluginName: 'Demo 插件',
+            pluginTrustLevel: 'verified',
+            pluginSourceKind: 'market',
+            pluginHasGroups: true,
+            pluginGroupId: 'inspect',
+            pluginGroupTitle: '检查工具',
+            pluginGroupDescription: '只读检查',
+            pluginGroupOrder: 0,
+            pluginTier: 'core',
             title: '读取',
             description: '读取状态',
             risk: 'read',
@@ -46,11 +55,24 @@ describe('插件 MCP 工具权限、JSON Schema 与安全围栏', () => {
     )[0]
     expect(fullTool).toBeDefined()
     if (!fullTool) return
+    expect(fullTool.description).toBe('[插件工具 · demo] 读取状态')
     expect(toolViewOf(fullTool, {}, true)).toMatchObject({
       group: 'plugins',
       permission: 'deny',
       defaultPermission: 'deny',
-      choices: ['allow', 'ask', 'deny']
+      choices: ['allow', 'ask', 'deny'],
+      title: '读取',
+      description: '读取状态',
+      pluginId: 'demo',
+      pluginName: 'Demo 插件',
+      pluginTrustLevel: 'verified',
+      pluginSourceKind: 'market',
+      pluginHasGroups: true,
+      pluginGroupId: 'inspect',
+      pluginGroupTitle: '检查工具',
+      pluginGroupDescription: '只读检查',
+      pluginGroupOrder: 0,
+      pluginTier: 'core'
     })
   })
 

@@ -1,5 +1,6 @@
 /** 工具的定义方式：zod 描述参数（同时生成 JSON Schema），run 经进程内的 IPC 路由完成工作。 */
 import { z } from 'zod'
+import type { PluginMcpToolTier, PluginTrustLevel } from '@workbench/plugin-contract'
 import { isOk, type Failure, type Result } from '@workbench/shared'
 import {
   errorResult,
@@ -9,6 +10,7 @@ import {
   type ToolResult
 } from '@workbench/mcp-server'
 import type { McpRisk, McpToolGroup } from '../../../../shared/dto/mcp'
+import type { PluginInstallSourceKind } from '../../../../shared/dto/plugins'
 import type { CallRoute } from '../../../ipc/router'
 
 export interface ToolContext {
@@ -45,6 +47,18 @@ export interface McpTool {
   readonly schema: z.ZodObject
   /** 外部动态工具直接提供的 JSON Schema（优先于 Zod schema 导出描述）。 */
   readonly rawInputSchema?: Record<string, unknown>
+  /** 仅插件动态工具由宿主从已校验清单与安装记录只读注入。 */
+  readonly pluginRawDescription?: string
+  readonly pluginId?: string
+  readonly pluginName?: string
+  readonly pluginTrustLevel?: PluginTrustLevel
+  readonly pluginSourceKind?: PluginInstallSourceKind
+  readonly pluginHasGroups?: boolean
+  readonly pluginGroupId?: string
+  readonly pluginGroupTitle?: string
+  readonly pluginGroupDescription?: string
+  readonly pluginGroupOrder?: number
+  readonly pluginTier?: PluginMcpToolTier
   run(args: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutput>
 }
 

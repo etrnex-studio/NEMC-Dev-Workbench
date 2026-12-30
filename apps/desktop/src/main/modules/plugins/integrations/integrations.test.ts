@@ -207,12 +207,18 @@ describe('跨模块适配器与 IPC 路由集成', () => {
           windowStyle: { alwaysOnTop: true, size: { width: 1280, height: 720 } },
           optionsTxt: { gfx_vsync: 0 }
         },
+        mcpToolGroups: [
+          { id: 'camera', title: '镜头控制', description: '管理关键帧机位' },
+          { id: 'export', title: '导出流程' }
+        ],
         mcpTools: [
           {
             name: 'start-shot',
             title: 'Start Shot',
             description: 'Start camera shot',
             risk: 'local',
+            group: 'camera',
+            tier: 'core',
             inputSchema: {
               type: 'object',
               properties: { name: { type: 'string' } },
@@ -221,7 +227,14 @@ describe('跨模块适配器与 IPC 路由集成', () => {
           }
         ],
         editor: {
-          domains: [{ id: 'cinema', title: 'Cinema', viewId: 'panel' }],
+          domains: [
+            {
+              id: 'cinema',
+              title: 'Cinema',
+              viewId: 'panel',
+              mcpScopes: ['plugin:cinema-cap:camera']
+            }
+          ],
           dockTabs: [
             {
               id: 'keyframes',
@@ -311,11 +324,28 @@ describe('跨模块适配器与 IPC 路由集成', () => {
     const detail = await callRoute('plugins:get', { pluginId: 'cinema-cap' })
     expect(isOk(detail)).toBe(true)
     if (isOk(detail)) {
-      expect(detail.value.mcpTools[0]?.permission).toBe('allow')
+      expect(detail.value.mcpTools[0]).toMatchObject({
+        permission: 'allow',
+        group: 'camera',
+        groupTitle: '镜头控制',
+        tier: 'core'
+      })
     }
     const mcpTools = mod.mcpPort.listDynamicMcpTools()
     expect(mcpTools).toHaveLength(1)
-    expect(mcpTools[0]?.toolName).toBe('plugin_cinema_cap_start_shot')
+    expect(mcpTools[0]).toMatchObject({
+      toolName: 'plugin_cinema_cap_start_shot',
+      pluginId: 'cinema-cap',
+      pluginName: 'Cinema Cap',
+      pluginTrustLevel: 'local',
+      pluginSourceKind: 'archive',
+      pluginHasGroups: true,
+      pluginGroupId: 'camera',
+      pluginGroupTitle: '镜头控制',
+      pluginGroupDescription: '管理关键帧机位',
+      pluginGroupOrder: 0,
+      pluginTier: 'core'
+    })
     const mcpRes = await mod.mcpPort.callDynamicMcpTool('cinema-cap', 'start-shot', {
       name: 'intro'
     })
@@ -323,6 +353,7 @@ describe('跨模块适配器与 IPC 路由集成', () => {
 
     const slots = mod.editorPort.listEditorSlots()
     expect(slots.domains).toHaveLength(1)
+    expect(slots.domains[0]?.mcpScopes).toEqual(['plugin:cinema-cap:camera'])
     expect(slots.dockPanels[0]?.renderer).toBe('iframe')
     expect(mod.editorPort.listCommands()).toHaveLength(1)
 

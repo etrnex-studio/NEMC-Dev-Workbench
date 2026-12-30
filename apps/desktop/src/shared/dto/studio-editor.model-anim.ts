@@ -10,6 +10,7 @@ export interface StudioEditorPluginDomainSpec {
   readonly iconName?: string
   readonly viewId: string
   readonly renderer: 'declarative' | 'iframe'
+  readonly mcpScopes?: readonly string[]
 }
 
 export interface StudioEditorPluginDockSpec {

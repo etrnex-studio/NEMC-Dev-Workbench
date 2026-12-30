@@ -36,6 +36,17 @@ function adaptPluginsPort(port: McpPluginsPort | undefined): McpDeps['plugins'] 
       port.listDynamicMcpTools().map((t) => ({
         name: t.toolName,
         pluginId: t.pluginId,
+        pluginName: t.pluginName,
+        pluginTrustLevel: t.pluginTrustLevel,
+        pluginSourceKind: t.pluginSourceKind,
+        pluginHasGroups: t.pluginHasGroups,
+        ...(t.pluginGroupId !== undefined ? { pluginGroupId: t.pluginGroupId } : {}),
+        ...(t.pluginGroupTitle !== undefined ? { pluginGroupTitle: t.pluginGroupTitle } : {}),
+        ...(t.pluginGroupDescription !== undefined
+          ? { pluginGroupDescription: t.pluginGroupDescription }
+          : {}),
+        ...(t.pluginGroupOrder !== undefined ? { pluginGroupOrder: t.pluginGroupOrder } : {}),
+        pluginTier: t.pluginTier,
         title: t.title,
         description: t.description,
         risk: t.risk,
