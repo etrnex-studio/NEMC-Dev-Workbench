@@ -4,9 +4,10 @@ import {
   isPython27,
   parsePipShow,
   parsePylintVersion,
-  parsePythonVersion,
-  sameMinor
+  parsePylintVersions,
+  parsePythonVersion
 } from './python-env.probe'
+import { pylintModule } from './python-env.modules'
 
 describe('python environment parsing', () => {
   it('reads the interpreter version printed by the probe code', () => {
@@ -20,15 +21,27 @@ describe('python environment parsing', () => {
     expect(isPython27('3.12.1')).toBe(false)
   })
 
-  it('reads the pylint version from --version, with or without -m', () => {
+  it('reads both pylint and astroid versions from --version, with or without -m', () => {
     const python = 'Python 2.7.18 (v2.7.18:8d21aa21f2, Apr 20 2020) [MSC v.1500 64 bit (AMD64)]'
-    expect(parsePylintVersion(`pylint 1.9.5, \nastroid 1.6.6\n${python}\n`)).toBe('1.9.5')
-    expect(parsePylintVersion(`__main__.py 1.9.5, \r\nastroid 1.6.6\r\n${python}\r\n`)).toBe(
-      '1.9.5'
-    )
-    expect(parsePylintVersion('pylint 1.7.6\nastroid 1.5.3\n')).toBe('1.7.6')
-    expect(parsePylintVersion('astroid 1.6.6\n')).toBeNull()
-    expect(parsePylintVersion('No module named pylint')).toBeNull()
+    expect(parsePylintVersions(`pylint 1.9.3, \nastroid 1.6.5\n${python}\n`)).toEqual({
+      pylint: '1.9.3',
+      astroid: '1.6.5'
+    })
+    expect(parsePylintVersions(`__main__.py 1.9.5, \r\nastroid 1.6.6\r\n${python}\r\n`)).toEqual({
+      pylint: '1.9.5',
+      astroid: '1.6.6'
+    })
+    expect(parsePylintVersions('pylint 1.8.2\nastroid 1.6.5\n')).toEqual({
+      pylint: '1.8.2',
+      astroid: '1.6.5'
+    })
+    expect(parsePylintVersions('pylint 1.9.3, \nastroid 1\n')).toEqual({
+      pylint: '1.9.3',
+      astroid: null
+    })
+    expect(parsePylintVersion(`pylint 1.9.3, \nastroid 1.6.5\n${python}\n`)).toBe('1.9.3')
+    expect(parsePylintVersions('astroid 1.6.5\n')).toBeNull()
+    expect(parsePylintVersions('No module named pylint')).toBeNull()
   })
 
   it('reads the version line of pip show', () => {
@@ -46,10 +59,42 @@ describe('python environment parsing', () => {
     expect(parsePipShow('')).toBeNull()
   })
 
-  it('compares major and minor only', () => {
-    expect(sameMinor('1.9.4', '1.9.5')).toBe(true)
-    expect(sameMinor('1.8.4', '1.9.5')).toBe(false)
-    expect(sameMinor('1.10.0', '1.1.0')).toBe(false)
+  it('requires exact pylint 1.9.3 and astroid 1.6.5 calibration match', () => {
+    expect(
+      pylintModule({ kind: 'found', version: '1.9.3', astroidVersion: '1.6.5' })
+    ).toMatchObject({
+      state: 'installed',
+      version: '1.9.3',
+      astroidVersion: '1.6.5',
+      target: '1.9.3',
+      targetAstroid: '1.6.5'
+    })
+    expect(pylintModule({ kind: 'found', version: '1.9.3', astroidVersion: null })).toMatchObject({
+      state: 'installed',
+      version: '1.9.3',
+      astroidVersion: null
+    })
+    expect(
+      pylintModule({ kind: 'found', version: '1.9.5', astroidVersion: '1.6.6' })
+    ).toMatchObject({
+      state: 'outdated',
+      version: '1.9.5',
+      astroidVersion: '1.6.6'
+    })
+    expect(
+      pylintModule({ kind: 'found', version: '1.8.2', astroidVersion: '1.6.5' })
+    ).toMatchObject({
+      state: 'outdated',
+      version: '1.8.2',
+      astroidVersion: '1.6.5'
+    })
+    expect(
+      pylintModule({ kind: 'found', version: '1.9.3', astroidVersion: '1.6.6' })
+    ).toMatchObject({
+      state: 'outdated',
+      version: '1.9.3',
+      astroidVersion: '1.6.6'
+    })
   })
 
   it('lists interpreters from both py launcher formats', () => {

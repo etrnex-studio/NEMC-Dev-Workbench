@@ -43,8 +43,62 @@ describe('planOf', () => {
       lint: false,
       info: { state: 'partial', reason: 'no_sdk' }
     })
-    const ready = planOf(pythonStatus({}, { pylint: 'outdated' }), 2)
-    expect(ready).toMatchObject({ run: true, lint: true, info: { state: 'ran', reason: null } })
+    const ready = planOf(
+      pythonStatus({}, { pylint: 'outdated', pylintVersion: '1.9.5', astroidVersion: '1.6.6' }),
+      2
+    )
+    expect(ready).toMatchObject({
+      run: true,
+      lint: true,
+      info: {
+        state: 'ran',
+        reason: null,
+        pylintVersion: '1.9.5',
+        astroidVersion: '1.6.6',
+        expectedPylintVersion: '1.9.3',
+        expectedAstroidVersion: '1.6.5',
+        versionMismatch: true
+      }
+    })
+  })
+
+  it('按精确校准规则标记 pylint 与 astroid 的版本对齐状态', () => {
+    expect(planOf(pythonStatus(), 2).info).toMatchObject({
+      pylintVersion: '1.9.3',
+      astroidVersion: '1.6.5',
+      expectedPylintVersion: '1.9.3',
+      expectedAstroidVersion: '1.6.5',
+      versionMismatch: false
+    })
+    for (const [pylintVersion, astroidVersion] of [
+      ['1.9.5', '1.6.6'],
+      ['1.8.2', '1.6.5'],
+      ['1.9.3', '1.6.6']
+    ] as const) {
+      expect(
+        planOf(pythonStatus({}, { pylint: 'outdated', pylintVersion, astroidVersion }), 2).info
+      ).toMatchObject({
+        state: 'ran',
+        pylintVersion,
+        astroidVersion,
+        expectedPylintVersion: '1.9.3',
+        expectedAstroidVersion: '1.6.5',
+        versionMismatch: true
+      })
+    }
+    expect(
+      planOf(
+        pythonStatus(
+          { state: 'incomplete' },
+          { pylint: 'outdated', pylintVersion: '1.9.5', astroidVersion: '1.6.6', sdk: 'missing' }
+        ),
+        2
+      ).info
+    ).toMatchObject({
+      state: 'partial',
+      reason: 'no_sdk',
+      versionMismatch: true
+    })
   })
 })
 
@@ -61,8 +115,8 @@ function fakeLauncher(respond: (config: LauncherConfig) => unknown, code = 0) {
 
 const scanned = (config: LauncherConfig, extra: object = {}) => ({
   python: '2.7.18',
-  pylint: '1.9.5',
-  astroid: '1.6.6',
+  pylint: '1.9.3',
+  astroid: '1.6.5',
   files: config.files.map(() => ({ error: null, syntax: null, names: [], imports: [] })),
   ...extra
 })
@@ -93,7 +147,15 @@ describe('运行启动脚本', () => {
     const deps = reviewDeps(root, { status: pythonStatus(), run })
     const result = await createReviewService(deps).start(P1)
     if (!isOk(result)) throw new Error(result.message)
-    expect(result.value.python).toMatchObject({ state: 'ran', pylintVersion: '1.9.5', files: 1 })
+    expect(result.value.python).toMatchObject({
+      state: 'ran',
+      pylintVersion: '1.9.3',
+      astroidVersion: '1.6.5',
+      expectedPylintVersion: '1.9.3',
+      expectedAstroidVersion: '1.6.5',
+      versionMismatch: false,
+      files: 1
+    })
     const pylint = result.value.findings.find((f) => f.rule === 'pylint')
     expect(pylint).toMatchObject({
       severity: 'error',
@@ -111,6 +173,37 @@ describe('运行启动脚本', () => {
       'behavior_pack/scripts/modMain.py'
     ])
     expect(existsSync(work)).toBe(false)
+  })
+
+  it('启动脚本回报非校准版本时记录 astroidVersion 与 versionMismatch 为 true', async () => {
+    const cases: readonly [string, string][] = [
+      ['1.9.5', '1.6.6'],
+      ['1.8.2', '1.6.5'],
+      ['1.9.3', '1.6.6']
+    ]
+    for (const [pylint, astroid] of cases) {
+      const run = fakeLauncher((config) =>
+        scanned(config, { pylint, astroid, lint: { state: 'ran', messages: [] } })
+      )
+      const result = await createReviewService(
+        reviewDeps(root, {
+          status: pythonStatus(
+            {},
+            { pylint: 'outdated', pylintVersion: pylint, astroidVersion: astroid }
+          ),
+          run
+        })
+      ).start(P1)
+      if (!isOk(result)) throw new Error(result.message)
+      expect(result.value.python).toMatchObject({
+        state: 'ran',
+        pylintVersion: pylint,
+        astroidVersion: astroid,
+        expectedPylintVersion: '1.9.3',
+        expectedAstroidVersion: '1.6.5',
+        versionMismatch: true
+      })
+    }
   })
 
   it('pylint 没能运行（找不到存根）时为 partial / no_sdk，其余结果保留', async () => {

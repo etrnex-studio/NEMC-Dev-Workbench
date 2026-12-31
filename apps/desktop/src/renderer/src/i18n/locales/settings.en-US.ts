@@ -95,20 +95,26 @@ export default {
       'The Python found is {version}; Python 2.7 is required. Install 2.7.x or choose its python.exe.',
     invalidHint:
       'The chosen file cannot run as Python. Choose another one or use automatic detection.',
+    outdatedHint:
+      'Installed version differs from calibrated target {target}; review results may vary.',
     path: 'Interpreter',
     sourceHint: 'Source: {source}',
     sources: { custom: 'Chosen manually', auto: 'Detected automatically' },
     version: 'Version',
     moduleStates: {
       installed: 'Installed',
-      outdated: '{version} recommended',
+      outdated: 'Align to {version}',
+      outdatedAstroid: 'Align astroid {version}',
       missing: 'Not installed',
       unknown: 'Unknown',
       running: 'Installing'
     },
     install: 'Install',
+    align: 'Align version',
     update: 'Update',
+    switchTo: 'Switch to {version}',
     confirmPinned: 'Install {name} {version} with the pip of {path}.',
+    confirmAlign: 'Use pip from {path} to switch {name} to {target}.',
     confirmLatest: 'Install the latest {name} with the pip of {path}.',
     confirmPip: 'Run ensurepip with {path} to install pip.',
     installed: '{name} installed',

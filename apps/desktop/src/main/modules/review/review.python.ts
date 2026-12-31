@@ -14,7 +14,7 @@ import {
   type PackageReview,
   type ReviewFinding
 } from '@workbench/workspace-core'
-import type { PythonEnvStatus } from '../../../shared/dto/python-env'
+import { PYLINT_CALIBRATION, type PythonEnvStatus } from '../../../shared/dto/python-env'
 import type { ReviewPythonInfo } from '../../../shared/dto/review'
 import { removeTemp } from '../../infra/fs-tree'
 import type { ProcessResult } from '../../infra/process-runner'
@@ -47,24 +47,60 @@ const usable = (status: PythonEnvStatus, id: 'pylint' | 'sdk') => {
   return module && (module.state === 'installed' || module.state === 'outdated') ? module : null
 }
 
-/** 由 Python 环境的检测结果决定怎样运行：没有 2.7 时跳过，缺少 pylint 或存根时只做不需要它们的检查。 */
-export function planOf(status: PythonEnvStatus, files: number): Plan {
+function isVersionMismatch(pylintVersion: string | null, astroidVersion: string | null): boolean {
+  if (!pylintVersion) return false
+  return (
+    pylintVersion !== PYLINT_CALIBRATION.pylint ||
+    (astroidVersion !== null && astroidVersion !== PYLINT_CALIBRATION.astroid)
+  )
+}
+
+function baseInfoOf(status: PythonEnvStatus, files: number) {
   const pylint = usable(status, 'pylint')
   const sdk = usable(status, 'sdk')
-  const base = {
-    pythonVersion: status.pythonVersion,
-    pylintVersion: pylint?.version ?? null,
-    sdkVersion: sdk?.version ?? null,
-    files
+  return {
+    pylint,
+    sdk,
+    base: {
+      pythonVersion: status.pythonVersion,
+      pylintVersion: pylint?.version ?? null,
+      astroidVersion: pylint?.astroidVersion ?? null,
+      expectedPylintVersion: PYLINT_CALIBRATION.pylint,
+      expectedAstroidVersion: PYLINT_CALIBRATION.astroid,
+      sdkVersion: sdk?.version ?? null,
+      files
+    }
   }
-  if (files === 0) return { run: false, info: { ...base, state: 'skipped', reason: 'no_scripts' } }
+}
+
+/** 由 Python 环境的检测结果决定怎样运行：没有 2.7 时跳过，缺少 pylint 或存根时只做不需要它们的检查。 */
+export function planOf(status: PythonEnvStatus, files: number): Plan {
+  const { pylint, sdk, base } = baseInfoOf(status, files)
+  if (files === 0) {
+    return {
+      run: false,
+      info: { ...base, versionMismatch: false, state: 'skipped', reason: 'no_scripts' }
+    }
+  }
   // ready、incomplete 都已确认是 2.7
   if (status.state !== 'ready' && status.state !== 'incomplete') {
-    return { run: false, info: { ...base, state: 'skipped', reason: 'no_python' } }
+    return {
+      run: false,
+      info: { ...base, versionMismatch: false, state: 'skipped', reason: 'no_python' }
+    }
   }
   const reason = !pylint ? 'no_pylint' : !sdk ? 'no_sdk' : null
   const state = reason ? 'partial' : 'ran'
-  return { run: true, lint: !reason, info: { ...base, state, reason } }
+  return {
+    run: true,
+    lint: !reason,
+    info: {
+      ...base,
+      versionMismatch: isVersionMismatch(base.pylintVersion, base.astroidVersion),
+      state,
+      reason
+    }
+  }
 }
 
 const cancelled = (): Result<never> => fail('invalid', '已取消', { code: 'review_cancelled' })
@@ -73,7 +109,10 @@ const cancelled = (): Result<never> => fail('invalid', '已取消', { code: 'rev
 function skippedBy(plan: RunPlan, result: ProcessResult | null): PythonRun {
   const reason =
     result?.error === 'timeout' ? 'timeout' : result?.error === 'not_found' ? 'no_python' : 'failed'
-  return { info: { ...plan.info, state: 'skipped', reason }, findings: [] }
+  return {
+    info: { ...plan.info, state: 'skipped', reason, versionMismatch: false },
+    findings: []
+  }
 }
 
 /** pylint 没能运行时的原因：缺少 pylint、缺少存根，或运行中出错。 */
@@ -85,10 +124,16 @@ export function lintReason(error: string | null): 'no_pylint' | 'no_sdk' | 'lint
 }
 
 function infoOf(plan: RunPlan, output: LauncherOutput): ReviewPythonInfo {
-  const info = {
+  const pylintVersion = output.pylint ?? plan.info.pylintVersion
+  const astroidVersion = output.astroid ?? plan.info.astroidVersion ?? null
+  const info: ReviewPythonInfo = {
     ...plan.info,
     pythonVersion: output.python ?? plan.info.pythonVersion,
-    pylintVersion: output.pylint ?? plan.info.pylintVersion
+    pylintVersion,
+    astroidVersion,
+    expectedPylintVersion: PYLINT_CALIBRATION.pylint,
+    expectedAstroidVersion: PYLINT_CALIBRATION.astroid,
+    versionMismatch: isVersionMismatch(pylintVersion, astroidVersion)
   }
   if (output.lint.state !== 'failed') return info
   return { ...info, state: 'partial', reason: lintReason(output.lint.error) }

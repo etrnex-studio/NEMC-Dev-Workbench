@@ -1,6 +1,6 @@
 # 模拟审查
 
-> 状态：生效 · 更新：2026-12-03
+> 状态：生效 · 更新：2026-12-31
 
 模拟审查在本地按推断的机审流程检查**推送时会上传的包**：直接基于与推送打包共用的上传视图投影（`planProjectUpload`）在内存中构造上传树并逐阶段检查，仅在需要运行 Python 2.7 检查时按需物化 `.py` 脚本。它是 [ADR-0012](../project/decisions/0012-client-scope-and-copy.md) 的例外，边界见 [ADR-0025](../project/decisions/0025-machine-review-simulation.md)：规则集中在一个随应用发布的数据文件里，每条都有出处；结果只说明本地检查发现了什么，不代表能通过机审。
 
@@ -104,6 +104,7 @@ E1101、E1102、E1111 本地 pylint 1.9 会报、机审确认不报（A），运
 ### 6.1 运行
 
 - Python 环境来自设置 › 开发套件的“Python 环境”（`python-env` 模块经端口提供检测结果）：没有可用的 Python 2.7 时为 `skipped`（`no_python`）；是 2.7 但缺少 pylint 或存根 `mc-netease-sdk` 时为 `partial`（`no_pylint`、`no_sdk`），只做语法、名字与导入；pylint 运行中出错也是 `partial`（`lint_failed`）；包里没有 `.py` 时为 `skipped`（`no_scripts`）。
+- 校准版本为 `pylint 1.9.3 + astroid 1.6.5`（精确匹配）：实测机审会在嵌套 lambda 场景触发 pylint `#2274` 对应的 `E0602`（该问题在 pylint `1.9.4` 提交 `a499ab28` 修复，A + B），由此将平台机审的 pylint 版本范围收敛为 `1.8.0–1.9.3`，本地取该范围内最高版本 `1.9.3` 及配套 `astroid 1.6.5` 作为校准目标。安装其他版本时在 `PythonModule` 标为 `outdated`、在 `ReviewPythonInfo` 记录 `astroidVersion`、`expectedPylintVersion`、`expectedAstroidVersion` 与 `versionMismatch`，仅作提示，不阻止模拟审查运行。
 - 经 Python 环境的隔离运行（`python-env` 服务的 `runIsolated`）执行 `python -E -B review_launcher.py <配置.json>`：与检测相同，新建的空临时目录作为工作目录，`PYLINTRC`、`PYLINTHOME` 指向它，不用 `-s`；10 分钟超时，取消时结束进程。
 - 脚本检查没能完成时**只跳过这一部分**，其他阶段的结果照常保存：超时为 `skipped`（`timeout`），解释器不见了为 `skipped`（`no_python`），启动脚本以非 0 退出或输出无法识别为 `skipped`（`failed`），原因写进应用日志。只有取消会让整次审查以 `review_cancelled` 结束。
 - 启动脚本里单个文件出错（读不了、路径含系统代码页表示不了的字符、解析时的意外）只记为这个文件的错误，结果里报一条警告 `script-unchecked`（参数 `reason`，路径问题为 `path_encoding`），其余文件照常检查；嵌套过深导致解析器出错（`MemoryError`）按语法错误报告，打包时的 `compile()` 同样会失败。
@@ -125,7 +126,7 @@ E1101、E1102、E1111 本地 pylint 1.9 会报、机审确认不报（A），运
 
 ## 7. 差异表
 
-机审环境的存根不是 PyPI `mc-netease-sdk` 的任何一个版本（A + B）。差异表按那次逐行导入白名单的机审返回反推（A），同一份数据既用来修正存根副本，又用来标记结果（`ReviewFinding.gap`，界面文案 `review.gaps.<id>`）。用最新版 `mc-netease-sdk` 加差异表，本地 pylint 1.9.5 + astroid 1.6.6 的结果与那次返回逐条一致（行、消息编号与原文）。
+机审环境的存根不是 PyPI `mc-netease-sdk` 的任何一个版本（A + B）。差异表按那次逐行导入白名单的机审返回反推（A），同一份数据既用来修正存根副本，又用来标记结果（`ReviewFinding.gap`，界面文案 `review.gaps.<id>`）。用最新版 `mc-netease-sdk` 加差异表，本地校准环境 `pylint 1.9.3 + astroid 1.6.5` 的结果与那次返回逐条一致（行、消息编号与原文）。
 
 存根副本的修正：
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ProjectPackView, WorldInfoView } from '../../../../../../../shared/dto/projects'
 import type { PythonEnvStatus, PythonModule } from '../../../../../../../shared/dto/python-env'
-import { packageSummary, pythonReadiness, reviewBlocker } from './review-run'
+import type { ReviewPythonInfo } from '../../../../../../../shared/dto/review'
+import { formatPythonMismatch, packageSummary, pythonReadiness, reviewBlocker } from './review-run'
 
 const pack = (kind: 'behavior' | 'resource'): ProjectPackView => ({
   path: kind,
@@ -23,13 +24,19 @@ const world = (path: string | null, levelName: string | null = '世界'): WorldI
   packs: []
 })
 
-const module = (id: 'pylint' | 'sdk', state: PythonModule['state']): PythonModule => ({
+const module = (
+  id: 'pylint' | 'sdk',
+  state: PythonModule['state'],
+  extra: Partial<PythonModule> = {}
+): PythonModule => ({
   id,
   name: id === 'sdk' ? 'mc-netease-sdk' : 'pylint',
-  version: state === 'missing' ? null : '1.0',
+  version: state === 'missing' ? null : id === 'pylint' ? '1.9.3' : '3.10',
   state,
   error: null,
-  target: null
+  target: id === 'pylint' ? '1.9.3' : null,
+  ...(id === 'pylint' ? { astroidVersion: '1.6.5', targetAstroid: '1.6.5' } : {}),
+  ...extra
 })
 
 const status = (
@@ -74,17 +81,93 @@ describe('packageSummary', () => {
 })
 
 describe('pythonReadiness', () => {
-  it('没有 2.7 时跳过全部脚本检查，缺模块时列出模块，齐全时列出版本', () => {
+  it('没有 2.7 时跳过全部脚本检查，缺模块时列出模块，齐全且对齐时列出版本', () => {
     expect(pythonReadiness(status('missing'))).toEqual({ kind: 'noPython' })
     expect(pythonReadiness(status('invalid'))).toEqual({ kind: 'noPython' })
     expect(
       pythonReadiness(
-        status('incomplete', [module('pylint', 'outdated'), module('sdk', 'unknown')])
+        status('incomplete', [
+          module('pylint', 'outdated', { version: '1.9.5', astroidVersion: '1.6.6' }),
+          module('sdk', 'unknown')
+        ])
       )
     ).toEqual({ kind: 'noModules', names: ['mc-netease-sdk'] })
     expect(pythonReadiness(status('ready'))).toEqual({
       kind: 'ready',
-      versions: 'Python 2.7.18 · pylint 1.0 · mc-netease-sdk 1.0'
+      versions: 'Python 2.7.18 · pylint 1.9.3 / astroid 1.6.5 · mc-netease-sdk 3.10'
     })
+  })
+
+  it('pylint 或 astroid 未对齐时返回 outdated（非阻塞）并给出简洁目标版本', () => {
+    const mismatched = status('ready', [
+      module('pylint', 'outdated', { version: '1.9.5', astroidVersion: '1.6.6' }),
+      module('sdk', 'installed')
+    ])
+    expect(pythonReadiness(mismatched)).toEqual({
+      kind: 'outdated',
+      versions: 'Python 2.7.18 · pylint 1.9.5 / astroid 1.6.6 · mc-netease-sdk 3.10',
+      target: '1.9.3 / 1.6.5'
+    })
+
+    const astroidOnly = status('ready', [
+      module('pylint', 'outdated', { version: '1.9.3', astroidVersion: '1.6.6' }),
+      module('sdk', 'installed')
+    ])
+    expect(pythonReadiness(astroidOnly)).toEqual({
+      kind: 'outdated',
+      versions: 'Python 2.7.18 · pylint 1.9.3 / astroid 1.6.6 · mc-netease-sdk 3.10',
+      target: '1.9.3 / 1.6.5'
+    })
+  })
+})
+
+describe('formatPythonMismatch', () => {
+  const basePython: ReviewPythonInfo = {
+    state: 'ran',
+    reason: null,
+    pythonVersion: '2.7.18',
+    pylintVersion: '1.9.3',
+    astroidVersion: '1.6.5',
+    expectedPylintVersion: '1.9.3',
+    expectedAstroidVersion: '1.6.5',
+    versionMismatch: false,
+    sdkVersion: '3.10',
+    files: 5
+  }
+
+  it('未标记 versionMismatch 或历史结果不含该字段时返回 null', () => {
+    expect(formatPythonMismatch(basePython)).toBeNull()
+    expect(
+      formatPythonMismatch({
+        state: 'ran',
+        reason: null,
+        pythonVersion: '2.7.18',
+        pylintVersion: '1.9.5',
+        sdkVersion: '3.10',
+        files: 5
+      })
+    ).toBeNull()
+  })
+
+  it('标记 versionMismatch 时返回目标 pylint / astroid 版本文本', () => {
+    expect(
+      formatPythonMismatch({
+        ...basePython,
+        pylintVersion: '1.9.5',
+        astroidVersion: '1.6.6',
+        versionMismatch: true
+      })
+    ).toBe('pylint 1.9.3 / astroid 1.6.5')
+
+    expect(
+      formatPythonMismatch({
+        ...basePython,
+        pylintVersion: '1.8.2',
+        astroidVersion: null,
+        expectedPylintVersion: null,
+        expectedAstroidVersion: null,
+        versionMismatch: true
+      })
+    ).toBe('pylint 1.9.3 / astroid 1.6.5')
   })
 })

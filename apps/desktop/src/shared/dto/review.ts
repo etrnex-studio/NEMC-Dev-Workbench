@@ -26,6 +26,10 @@ export interface ReviewPythonInfo {
     | null
   readonly pythonVersion: string | null
   readonly pylintVersion: string | null
+  readonly astroidVersion?: string | null
+  readonly expectedPylintVersion?: string | null
+  readonly expectedAstroidVersion?: string | null
+  readonly versionMismatch?: boolean
   readonly sdkVersion: string | null
   /** 检查的 .py 文件数。 */
   readonly files: number

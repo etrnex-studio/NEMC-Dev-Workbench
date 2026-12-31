@@ -16,7 +16,9 @@ export default {
       'No usable Python 2.7: the review skips the syntax, name, import, forbidden call and pylint checks',
     noModules:
       '{names} not available: the review only checks syntax, names, imports and forbidden calls, and skips pylint',
+    pythonOutdated: '{versions} · align to {target}',
     toSettings: 'Go to Settings › Dev toolkits',
+    toSettingsAlign: 'Align in Settings',
     last: 'Last review',
     never: 'Not reviewed yet',
     start: 'Start review',
@@ -50,6 +52,8 @@ export default {
     archive: 'Archive',
     archiveValue: '{files} files · {size} · took {seconds} s',
     scripts: 'Script checks',
+    versionMismatch:
+      'Environment differs from calibrated target ({expected}); some findings may vary.',
     show: 'Show',
     all: 'All {n}',
     firstFailing: 'The platform may stop here',

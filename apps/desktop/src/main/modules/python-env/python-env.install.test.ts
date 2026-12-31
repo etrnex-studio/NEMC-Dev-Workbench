@@ -6,9 +6,10 @@ import { fail, isOk } from '@workbench/shared'
 import type { ProcessResult, ProcessRunner, StreamingRunner } from '../../infra/process-runner'
 import { createPythonEnvService, type PythonEnvDeps } from './python-env.service'
 
+const PYLINT_193 = 'pylint 1.9.3, \nastroid 1.6.5\n'
 const PYLINT_195 = 'pylint 1.9.5, \nastroid 1.6.6\n'
 const SDK = 'mc-netease-sdk'
-const PYLINT_ARGS = ['-E', '-u', '-m', 'pip', 'install', 'pylint==1.9.5', 'astroid==1.6.6']
+const PYLINT_ARGS = ['-E', '-u', '-m', 'pip', 'install', 'pylint==1.9.3', 'astroid==1.6.5']
 const SDK_ARGS = ['-E', '-u', '-m', 'pip', 'install', '--upgrade', SDK]
 
 function result(code: number | null, extra: Partial<ProcessResult> = {}): ProcessResult {
@@ -63,15 +64,18 @@ describe('python module install', () => {
     let rcfile = false
     stream.mockImplementationOnce(async (_file, _args, options) => {
       rcfile = existsSync(join(options?.cwd ?? '', 'pylintrc'))
-      options?.onStdout?.('Collecting pylint==1.9.5')
+      options?.onStdout?.('Collecting pylint==1.9.3')
       options?.onOutput?.('DEPRECATION: Python 2.7 reached the end of its life')
-      state.pylint = PYLINT_195
+      state.pylint = PYLINT_193
       return result(0)
     })
     const done = await service.install('pylint')
     expect(isOk(done) && done.value.modules[0]).toMatchObject({
       state: 'installed',
-      version: '1.9.5'
+      version: '1.9.3',
+      astroidVersion: '1.6.5',
+      target: '1.9.3',
+      targetAstroid: '1.6.5'
     })
     const { file, args, options, cwd } = callOf(stream, 0)
     expect(file).toBe(python)
@@ -85,12 +89,36 @@ describe('python module install', () => {
     expect(existsSync(cwd)).toBe(false)
     const lines = output.mock.calls.map(([line]) => line)
     expect(lines[0]).toMatch(
-      /^> .*python\.exe"? -E -u -m pip install pylint==1\.9\.5 astroid==1\.6\.6$/
+      /^> .*python\.exe"? -E -u -m pip install pylint==1\.9\.3 astroid==1\.6\.5$/
     )
     expect(lines.slice(1)).toEqual([
-      'Collecting pylint==1.9.5',
+      'Collecting pylint==1.9.3',
       'DEPRECATION: Python 2.7 reached the end of its life'
     ])
+  })
+
+  it('aligns an outdated pylint 1.9.5 + astroid 1.6.6 environment to 1.9.3 + 1.6.5', async () => {
+    const { service, stream, state } = await setup()
+    state.pylint = PYLINT_195
+    state.sdk = '3.10.0.81573'
+    const before = await service.status()
+    expect(before.state).toBe('ready')
+    expect(before.modules[0]).toMatchObject({
+      state: 'outdated',
+      version: '1.9.5',
+      astroidVersion: '1.6.6'
+    })
+    stream.mockImplementationOnce(async () => {
+      state.pylint = PYLINT_193
+      return result(0)
+    })
+    const aligned = await service.install('pylint')
+    expect(isOk(aligned) && aligned.value.modules[0]).toMatchObject({
+      state: 'installed',
+      version: '1.9.3',
+      astroidVersion: '1.6.5'
+    })
+    expect(callOf(stream, 0).args).toEqual(PYLINT_ARGS)
   })
 
   it('installs or updates the stub package to the latest version, without a pin', async () => {

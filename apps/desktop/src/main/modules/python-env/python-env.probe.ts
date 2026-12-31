@@ -20,7 +20,7 @@ export interface Interpreter {
 
 /** 一个模块的探测结果：版本、没有安装、没有 pip，或其他失败（输出的最后一行）。 */
 export type ModuleProbe =
-  | { readonly kind: 'found'; readonly version: string }
+  | { readonly kind: 'found'; readonly version: string; readonly astroidVersion?: string | null }
   | { readonly kind: 'absent' }
   | { readonly kind: 'noPip' }
   | { readonly kind: 'failed'; readonly error: string | null }
@@ -66,21 +66,31 @@ export const isPython27 = (version: string): boolean => version.startsWith('2.7.
 
 const DOTTED = /\d+(?:\.\d+)+/
 
-/** `--version` 的输出：`pylint 1.9.5,`（经 -m 运行时为 `__main__.py 1.9.5,`），下一行 `astroid 1.6.6`。 */
-export function parsePylintVersion(output: string): string | null {
+export interface PylintVersions {
+  readonly pylint: string
+  readonly astroid: string | null
+}
+
+/** `--version` 的输出：`pylint 1.9.3,`（经 -m 运行时为 `__main__.py 1.9.3,`），下一行 `astroid 1.6.5`。 */
+export function parsePylintVersions(output: string): PylintVersions | null {
   const lines = output.split(/\r?\n/).map((line) => line.trim())
   const at = lines.findIndex((line) => /^astroid\s+\d/.test(line))
-  return at < 1 ? null : (DOTTED.exec(lines[at - 1] ?? '')?.[0] ?? null)
+  if (at < 1) return null
+  const pylint = DOTTED.exec(lines[at - 1] ?? '')?.[0] ?? null
+  if (!pylint) return null
+  const astroid = DOTTED.exec(lines[at] ?? '')?.[0] ?? null
+  return { pylint, astroid }
+}
+
+/** 只取 pylint 版本号；保持既有调用方兼容。 */
+export function parsePylintVersion(output: string): string | null {
+  return parsePylintVersions(output)?.pylint ?? null
 }
 
 /** `pip show` 的 `Version: 1.2.3` 行。 */
 export function parsePipShow(output: string): string | null {
   return /^Version:[ \t]*(\S+)[ \t]*\r?$/m.exec(output)?.[1] ?? null
 }
-
-/** 主次版本相同（1.9.x 与 1.9.5）。 */
-export const sameMinor = (a: string, b: string): boolean =>
-  a.split('.').slice(0, 2).join('.') === b.split('.').slice(0, 2).join('.')
 
 export async function pythonVersionOf({ run, path, dir }: Interpreter): Promise<string | null> {
   const result = await run(path, [ISOLATED, '-c', VERSION_CODE], {
@@ -135,8 +145,10 @@ const runModule = ({ run, path, dir }: Interpreter, args: readonly string[]) =>
 /** 显式指定空配置并隔离环境变量，见 isolatedEnv。 */
 export async function pylintOf(py: Interpreter): Promise<ModuleProbe> {
   const result = await runModule(py, ['pylint', `--rcfile=${py.dir.rcfile}`, '--version'])
-  const version = result.code === 0 ? parsePylintVersion(result.stdout) : null
-  if (version) return { kind: 'found', version }
+  const parsed = result.code === 0 ? parsePylintVersions(result.stdout) : null
+  if (parsed) {
+    return { kind: 'found', version: parsed.pylint, astroidVersion: parsed.astroid }
+  }
   if (noModule('pylint').test(outputOf(result))) return { kind: 'absent' }
   return { kind: 'failed', error: lastLine(result) }
 }

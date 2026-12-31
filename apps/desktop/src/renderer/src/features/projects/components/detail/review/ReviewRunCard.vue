@@ -68,7 +68,20 @@ const toSettings = (): void => void router.push({ name: 'settings', query: { tab
         <span v-if="!pythonLoaded" class="muted">{{ t('review.run.pythonChecking') }}</span>
         <span v-else-if="!readiness" class="muted">{{ t('review.run.pythonUnknown') }}</span>
         <span v-else-if="readiness.kind === 'ready'">{{ readiness.versions }}</span>
-        <template v-else>
+        <div v-else-if="readiness.kind === 'outdated'" class="python-warn">
+          <span class="warning">
+            {{
+              t('review.run.pythonOutdated', {
+                versions: readiness.versions,
+                target: readiness.target
+              })
+            }}
+          </span>
+          <NButton text type="primary" class="link" @click="toSettings">
+            {{ t('review.run.toSettingsAlign') }}
+          </NButton>
+        </div>
+        <div v-else class="python-warn">
           <span class="warning">
             {{
               readiness.kind === 'noPython'
@@ -79,7 +92,7 @@ const toSettings = (): void => void router.push({ name: 'settings', query: { tab
           <NButton text type="primary" class="link" @click="toSettings">
             {{ t('review.run.toSettings') }}
           </NButton>
-        </template>
+        </div>
       </InfoRow>
       <InfoRow :label="t('review.run.last')">
         <span v-if="last && counts">
@@ -139,6 +152,13 @@ const toSettings = (): void => void router.push({ name: 'settings', query: { tab
 
 .error {
   color: var(--nw-error);
+}
+
+.python-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--nw-sp-1) var(--nw-sp-2);
 }
 
 .link {

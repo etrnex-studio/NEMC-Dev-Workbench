@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ReviewFinding, ReviewResult } from '../../../../../shared/dto/review'
 import { fakeCall, runTool } from '../__fixtures__/fake-call'
+import { projectReview } from './review.tools'
 
 const finding = (severity: ReviewFinding['severity'], rule: string): ReviewFinding => ({
   rule,
@@ -29,6 +30,10 @@ const result: ReviewResult = {
     reason: null,
     pythonVersion: '2.7.18',
     pylintVersion: '1.9.5',
+    astroidVersion: '1.6.6',
+    expectedPylintVersion: '1.9.3',
+    expectedAstroidVersion: '1.6.5',
+    versionMismatch: true,
     sdkVersion: '3.10.0.81573',
     files: 3
   },
@@ -37,13 +42,26 @@ const result: ReviewResult = {
 }
 
 describe('project_review', () => {
-  it('错误在前，省略空字段，按条数截断并给出省略数', async () => {
+  it('描述中标明 pylint 1.9.3 与 astroid 1.6.5 校准版本', () => {
+    expect(projectReview.description).toContain('1.9.3')
+    expect(projectReview.description).toContain('1.6.5')
+    expect(projectReview.description).not.toContain('1.9.5')
+  })
+
+  it('错误在前，省略空字段，按条数截断并给出省略数，并透出校准字段', async () => {
     const { call } = fakeCall({ 'review:start': result })
     expect(
       await runTool('project_review', { projectId: PROJECT_ULID, limit: 1 }, call)
     ).toMatchObject({
       kind: 'ok',
       value: {
+        python: {
+          pylintVersion: '1.9.5',
+          astroidVersion: '1.6.6',
+          expectedPylintVersion: '1.9.3',
+          expectedAstroidVersion: '1.6.5',
+          versionMismatch: true
+        },
         counts: { error: 1, warning: 1 },
         firstFailing: 'python',
         findings: [{ severity: 'error', rule: 'syntax', code: 18, line: 3 }],
@@ -52,7 +70,7 @@ describe('project_review', () => {
     })
   })
 
-  it('按等级筛选；上次结果没有时为 null', async () => {
+  it('按等级筛选并透出校准字段；上次结果没有时为 null', async () => {
     const { call } = fakeCall({ 'review:state': { running: null, last: result } })
     const out = await runTool(
       'project_review_result',
@@ -61,7 +79,17 @@ describe('project_review', () => {
     )
     expect(out).toMatchObject({
       kind: 'ok',
-      value: { last: { findings: [{ rule: 'not-whitelisted', params: { module: 'os' } }] } }
+      value: {
+        last: {
+          python: {
+            astroidVersion: '1.6.6',
+            expectedPylintVersion: '1.9.3',
+            expectedAstroidVersion: '1.6.5',
+            versionMismatch: true
+          },
+          findings: [{ rule: 'not-whitelisted', params: { module: 'os' } }]
+        }
+      }
     })
     const none = fakeCall({ 'review:state': { running: null, last: null } })
     expect(

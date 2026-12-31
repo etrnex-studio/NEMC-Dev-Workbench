@@ -1,15 +1,18 @@
 /** 环境中的模块：安装时传给 pip 的参数，以及探测结果到界面状态的映射。 */
-import type { PythonModule, PythonModuleId } from '../../../shared/dto/python-env'
-import { sameMinor, type ModuleProbe } from './python-env.probe'
+import {
+  PYLINT_CALIBRATION,
+  type PythonModule,
+  type PythonModuleId
+} from '../../../shared/dto/python-env'
+import type { ModuleProbe } from './python-env.probe'
 
-/** 模拟审查按这两个版本校准；其他版本只提示，不阻止使用。 */
-const PYLINT = { version: '1.9.5', astroid: '1.6.6' } as const
 /** 存根，装最新版。 */
 const SDK = 'mc-netease-sdk'
 
 interface ModuleSpec {
   readonly name: string
   readonly target: string | null
+  readonly targetAstroid: string | null
   /** `-m pip` 之后的参数。 */
   readonly pipArgs: readonly string[]
 }
@@ -17,17 +20,37 @@ interface ModuleSpec {
 export const MODULES: Readonly<Record<PythonModuleId, ModuleSpec>> = {
   pylint: {
     name: 'pylint',
-    target: PYLINT.version,
-    pipArgs: ['install', `pylint==${PYLINT.version}`, `astroid==${PYLINT.astroid}`]
+    target: PYLINT_CALIBRATION.pylint,
+    targetAstroid: PYLINT_CALIBRATION.astroid,
+    pipArgs: [
+      'install',
+      `pylint==${PYLINT_CALIBRATION.pylint}`,
+      `astroid==${PYLINT_CALIBRATION.astroid}`
+    ]
   },
-  sdk: { name: SDK, target: null, pipArgs: ['install', '--upgrade', SDK] }
+  sdk: { name: SDK, target: null, targetAstroid: null, pipArgs: ['install', '--upgrade', SDK] }
 }
 
-type ModuleFields = Pick<PythonModule, 'state'> & Partial<Pick<PythonModule, 'version' | 'error'>>
+type ModuleFields = Pick<PythonModule, 'state'> &
+  Partial<Pick<PythonModule, 'version' | 'error' | 'astroidVersion'>>
 
 function moduleOf(id: PythonModuleId, fields: ModuleFields): PythonModule {
-  const { name, target } = MODULES[id]
-  return { id, name, target, version: null, error: null, ...fields }
+  const { name, target, targetAstroid } = MODULES[id]
+  return {
+    id,
+    name,
+    target,
+    targetAstroid,
+    version: null,
+    astroidVersion: null,
+    error: null,
+    ...fields
+  }
+}
+
+function isPylintCalibrated(pylintVersion: string, astroidVersion: string | null): boolean {
+  if (pylintVersion !== PYLINT_CALIBRATION.pylint) return false
+  return astroidVersion === null || astroidVersion === PYLINT_CALIBRATION.astroid
 }
 
 /** 不是可用的 2.7 时无法检测。 */
@@ -39,8 +62,9 @@ export const unknownModules = (): PythonModule[] => [
 /** pylint 运行失败（例如缺少依赖）也算没有安装，原因放进 error。 */
 export function pylintModule(probe: ModuleProbe): PythonModule {
   if (probe.kind === 'found') {
-    const state = sameMinor(probe.version, PYLINT.version) ? 'installed' : 'outdated'
-    return moduleOf('pylint', { state, version: probe.version })
+    const astroidVersion = probe.astroidVersion ?? null
+    const state = isPylintCalibrated(probe.version, astroidVersion) ? 'installed' : 'outdated'
+    return moduleOf('pylint', { state, version: probe.version, astroidVersion })
   }
   return moduleOf('pylint', {
     state: 'missing',

@@ -82,7 +82,7 @@ export const projectReview = defineTool({
   risk: 'local',
   title: '模拟审查',
   description:
-    '按推送的打包方式打出项目的包，按推断的机审流程逐阶段检查：压缩包与文件名、包类型识别、目录结构、manifest、JSON、资源内容、Python 脚本；脚本用用户的 Python 2.7、pylint 1.9.5 与 mc-netease-sdk 存根（套用机审差异表）检查，Python 环境不可用时这部分跳过（python.state 与 reason）。' +
+    '按推送的打包方式打出项目的包，按推断的机审流程逐阶段检查：压缩包与文件名、包类型识别、目录结构、manifest、JSON、资源内容、Python 脚本；脚本用用户的 Python 2.7、pylint 1.9.3（astroid 1.6.5）与 mc-netease-sdk 存根（套用机审差异表）检查，Python 环境不可用时这部分跳过（python.state 与 reason）。' +
     '需要几秒到几分钟；同一时间只运行一个；完成后结果保存为上次结果，可以用 project_review_result 再读。' +
     ABOUT,
   input: { projectId, ...filters },
