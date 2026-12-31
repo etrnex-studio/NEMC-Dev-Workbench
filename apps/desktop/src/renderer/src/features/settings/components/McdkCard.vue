@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** MCDK：开发测试的驱动（必需）。查找结果、版本与组件；没有时可以从发布页下载最新版。 */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isOk } from '@workbench/shared'
 import type { McdkUpdate } from '../../../../../shared/dto/mcdk'
 import { useI18n } from 'vue-i18n'
@@ -33,14 +33,35 @@ const percent = computed(() => {
   return p && p.total ? Math.round((p.received / p.total) * 100) : null
 })
 
-/** 发布页上的最新版本：查不到（例如离线）时不提示。 */
+/** 发布页上的最新版本：查不到（例如离线）时不提示；卸载或相同状态时不重复请求。 */
 const update = ref<McdkUpdate | null>(null)
-async function checkUpdate(): Promise<void> {
+let active = true
+let updateSeq = 0
+let lastCheckedKey: string | null = null
+
+async function checkUpdate(key: string): Promise<void> {
+  const seq = ++updateSeq
   const found = await toolsApi.mcdkCheckUpdate()
-  update.value = isOk(found) ? found.value : null
+  if (!active || seq !== updateSeq) return
+  if (isOk(found)) {
+    update.value = found.value
+  } else {
+    if (lastCheckedKey === key) lastCheckedKey = null
+    update.value = null
+  }
 }
-watch(s, (current) => current && void checkUpdate())
+
+watch(s, (current) => {
+  if (!active || !current) return
+  const key = `${current.state}|${current.path ?? ''}|${current.version ?? ''}`
+  if (key === lastCheckedKey) return
+  lastCheckedKey = key
+  void checkUpdate(key)
+})
 onMounted(mcdk.load)
+onBeforeUnmount(() => {
+  active = false
+})
 </script>
 
 <template>

@@ -15,30 +15,44 @@ export function useMcdk() {
   const status = ref<McdkStatus | null>(null)
   const busy = ref<'detect' | 'download' | null>(null)
   const progress = ref<DownloadProgress | null>(null)
-  const off = subscribe('mcdk:download-progress', (p) => (progress.value = p))
-  onBeforeUnmount(off)
+  let alive = true
+  let requestSeq = 0
+  const off = subscribe('mcdk:download-progress', (p) => {
+    if (alive) progress.value = p
+  })
+  onBeforeUnmount(() => {
+    alive = false
+    off()
+  })
 
   async function apply(
     kind: 'detect' | 'download' | null,
     call: () => ReturnType<typeof toolsApi.mcdkStatus>
   ): Promise<void> {
+    const seq = ++requestSeq
     busy.value = kind
     try {
-      status.value = (await run(call)) ?? status.value
+      const next = await run(call)
+      if (!alive || seq !== requestSeq) return
+      status.value = next ?? status.value
     } finally {
-      busy.value = null
+      if (alive && seq === requestSeq) busy.value = null
     }
   }
 
   async function download(): Promise<void> {
+    const seq = ++requestSeq
     busy.value = 'download'
     progress.value = null
     try {
       const done = await run(toolsApi.mcdkDownload, t('settings.mcdk.downloaded'))
+      if (!alive || seq !== requestSeq) return
       if (done) status.value = done.status
     } finally {
-      busy.value = null
-      progress.value = null
+      if (alive && seq === requestSeq) {
+        busy.value = null
+        progress.value = null
+      }
     }
   }
 
@@ -63,19 +77,29 @@ export function useStorage() {
   const busy = ref(false)
   /** 还没有设置资源库：存储根目录默认在资源库里，这时只显示提示，不当作错误。 */
   const needsLibrary = ref(false)
+  let alive = true
+  let requestSeq = 0
+  onBeforeUnmount(() => {
+    alive = false
+  })
 
   async function load(): Promise<void> {
+    const seq = ++requestSeq
     const result = await toolsApi.storage()
+    if (!alive || seq !== requestSeq) return
     needsLibrary.value = !isOk(result) && result.code === 'library_unset'
     if (!needsLibrary.value) await apply(async () => result)
   }
 
   async function apply(call: () => ReturnType<typeof toolsApi.storage>, done?: string) {
+    const seq = ++requestSeq
     busy.value = true
     try {
-      overview.value = (await run(call, done)) ?? overview.value
+      const next = await run(call, done)
+      if (!alive || seq !== requestSeq) return
+      overview.value = next ?? overview.value
     } finally {
-      busy.value = false
+      if (alive && seq === requestSeq) busy.value = false
     }
   }
 

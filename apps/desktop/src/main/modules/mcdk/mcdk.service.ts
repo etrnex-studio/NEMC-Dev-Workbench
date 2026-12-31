@@ -12,7 +12,14 @@ import type { ExecutableFinder, HostInfo } from '../../infra/executables'
 import type { ProcessRunner } from '../../infra/process-runner'
 import type { PublicFetch } from '../../infra/public-fetch'
 import { createMcdkCli, runMcdkCli, type McdkCli } from './mcdk.cli'
-import { fromDownloads, fromEnv, fromPath, scanCommon, type Candidate } from './mcdk.locate'
+import {
+  fromCommonDirs,
+  fromDownloads,
+  fromEnv,
+  fromPath,
+  scanCommon,
+  type Candidate
+} from './mcdk.locate'
 import { probeMcdk } from './mcdk.probe'
 import { installLatest, latestRelease } from './mcdk.release'
 import { MINIMUM_MCDK, versionOfTag } from './mcdk.version'
@@ -92,18 +99,30 @@ const MISSING: McdkStatus = {
   profiler: false
 }
 
-/** 依次尝试快速来源，第一个可用的即采用；scan 为 true 时都不可用再扫描常见位置。 */
+/** 依次尝试快速来源（含常见安装目录直查），第一个可用的即采用；scan 为 true 时都不可用再扫描常见位置。 */
 async function auto(deps: McdkDeps, scan: boolean): Promise<McdkStatus> {
-  const quick = [fromEnv(deps.host), fromPath(deps.find), fromDownloads(await deps.toolsRoot())]
+  const quick = [
+    fromEnv(deps.host),
+    fromPath(deps.find),
+    fromDownloads(await deps.toolsRoot()),
+    fromCommonDirs(deps.host)
+  ]
   const found: McdkStatus[] = []
+  const seen = new Set<string>()
   for (const candidate of await Promise.all(quick)) {
     if (!candidate) continue
+    const key = candidate.path.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
     const status = await statusOf(deps, candidate, null)
     if (usable(status)) return status
     found.push(status)
   }
   if (scan) {
     for (const path of await scanCommon(deps.host)) {
+      const key = path.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
       found.push(await statusOf(deps, { path, source: 'scanned' }, null))
     }
   }
@@ -131,22 +150,48 @@ function cliOf(current: McdkStatus, run: ProcessRunner): Result<McdkCli> {
   return isOk(exe) ? ok(createMcdkCli(exe.value, run)) : exe
 }
 
+async function probeCurrent(deps: McdkDeps, scan: boolean): Promise<McdkStatus> {
+  const customPath = await deps.customPath.get()
+  return customPath
+    ? statusOf(deps, { path: customPath, source: 'custom' }, customPath)
+    : auto(deps, scan)
+}
+
+interface McdkCacheState {
+  cache: McdkStatus | null
+  inflight: Promise<McdkStatus> | null
+  generation: number
+}
+
+function runMcdkCompute(deps: McdkDeps, state: McdkCacheState, scan: boolean): Promise<McdkStatus> {
+  const myGen = ++state.generation
+  const task = probeCurrent(deps, scan)
+    .then((result) => {
+      if (myGen === state.generation) state.cache = result
+      return result
+    })
+    .finally(() => {
+      if (state.inflight === task) state.inflight = null
+    })
+  state.inflight = task
+  return task
+}
+
 export function createMcdkService(deps: McdkDeps): McdkService {
-  let cache: McdkStatus | null = null
+  const state: McdkCacheState = { cache: null, inflight: null, generation: 0 }
   /** 本次运行查过的更新；失败或重新下载后再查。 */
   let updateCheck: Promise<Result<McdkUpdate>> | null = null
+  const compute = (scan: boolean) => runMcdkCompute(deps, state, scan)
 
-  async function compute(scan: boolean): Promise<McdkStatus> {
-    const customPath = await deps.customPath.get()
-    cache = customPath
-      ? await statusOf(deps, { path: customPath, source: 'custom' }, customPath)
-      : await auto(deps, scan)
-    return cache
+  /** 缓存的路径不存在了（存储位置迁移、手动删除）时重新查找；并发调用复用同一进行中任务。 */
+  const status = async (): Promise<McdkStatus> => {
+    const snapshot = state.cache
+    if (snapshot) {
+      if (!snapshot.path || (await pathExists(snapshot.path))) return snapshot
+      if (state.cache === snapshot) state.cache = null
+    }
+    return state.inflight ?? compute(true)
   }
-
-  /** 缓存的路径不存在了（存储位置迁移、手动删除）时重新查找。 */
-  const status = async (): Promise<McdkStatus> =>
-    cache && (!cache.path || (await pathExists(cache.path))) ? cache : compute(true)
 
   return {
     status,
@@ -170,10 +215,7 @@ export function createMcdkService(deps: McdkDeps): McdkService {
     update() {
       updateCheck ??= status()
         .then((s) => checkUpdate(deps, s))
-        .then((r) => {
-          if (!isOk(r)) updateCheck = null
-          return r
-        })
+        .then((r) => (isOk(r) ? r : ((updateCheck = null), r)))
       return updateCheck
     },
     async openFolder() {
@@ -185,8 +227,7 @@ export function createMcdkService(deps: McdkDeps): McdkService {
     cli: async () => cliOf(await status(), deps.run),
     async execCli(input) {
       const exe = exeOf(await status())
-      if (!isOk(exe)) return exe
-      return runMcdkCli(exe.value, deps.run, input)
+      return isOk(exe) ? runMcdkCli(exe.value, deps.run, input) : exe
     }
   }
 }

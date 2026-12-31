@@ -8,13 +8,21 @@ export function useGit() {
   const { run } = useRequest()
   const status = ref<GitStatus | null>(null)
   const busy = ref(false)
+  let alive = true
+  let requestSeq = 0
+  onBeforeUnmount(() => {
+    alive = false
+  })
 
   async function apply(call: () => ReturnType<typeof vcsApi.detectGit>): Promise<void> {
+    const seq = ++requestSeq
     busy.value = true
     try {
-      status.value = (await run(call)) ?? status.value
+      const next = await run(call)
+      if (!alive || seq !== requestSeq) return
+      status.value = next ?? status.value
     } finally {
-      busy.value = false
+      if (alive && seq === requestSeq) busy.value = false
     }
   }
 
@@ -33,22 +41,35 @@ export function useGithub() {
   const status = ref<GithubStatus | null>(null)
   const pending = ref<GithubLoginStart | null>(null)
   const busy = ref(false)
+  let alive = true
+  let requestSeq = 0
 
   const load = async (): Promise<void> => {
-    status.value = (await run(vcsApi.githubStatus)) ?? status.value
+    const seq = ++requestSeq
+    const next = await run(vcsApi.githubStatus)
+    if (!alive || seq !== requestSeq) return
+    status.value = next ?? status.value
   }
 
   async function login(): Promise<void> {
+    const seq = ++requestSeq
     busy.value = true
     try {
       const started = await run(vcsApi.githubLoginStart)
       if (!started) return
+      if (!alive || seq !== requestSeq) {
+        void vcsApi.githubLoginCancel()
+        return
+      }
       pending.value = started
       const done = await run(vcsApi.githubLoginWait)
+      if (!alive || seq !== requestSeq) return
       if (done) status.value = done
     } finally {
-      pending.value = null
-      busy.value = false
+      if (alive && seq === requestSeq) {
+        pending.value = null
+        busy.value = false
+      }
     }
   }
 
@@ -57,9 +78,15 @@ export function useGithub() {
   }
 
   async function logout(): Promise<void> {
-    status.value = (await run(vcsApi.githubLogout)) ?? status.value
+    const seq = ++requestSeq
+    const next = await run(vcsApi.githubLogout)
+    if (!alive || seq !== requestSeq) return
+    status.value = next ?? status.value
   }
 
-  onBeforeUnmount(cancel)
+  onBeforeUnmount(() => {
+    alive = false
+    cancel()
+  })
   return { status, pending, busy, load, login, cancel, logout }
 }

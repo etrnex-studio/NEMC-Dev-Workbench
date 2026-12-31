@@ -59,16 +59,26 @@ async function overview(
   const opened = await openSaves(ctx)
   if (!isOk(opened)) return opened
   const recent = (s: TestSave) => s.lastLaunchedAt ?? s.createdAt
-  const saves = (await opened.value.store.read()).saves
-    .filter((s) => projectId === null || s.projectId === projectId)
-    .sort((a, b) => recent(b) - recent(a))
+  const readViews = async (): Promise<TestSaveView[]> => {
+    const saves = (await opened.value.store.read()).saves
+      .filter((s) => projectId === null || s.projectId === projectId)
+      .sort((a, b) => recent(b) - recent(a))
+    return Promise.all(saves.map((s) => viewOf(ctx, opened.value.paths, s)))
+  }
+  const [mcdk, devpack, facts, launch, saves] = await Promise.all([
+    ctx.deps.mcdk.status(),
+    ctx.deps.devpacks.defaultVersion(),
+    projectFacts(ctx, projectId),
+    ctx.deps.mcdk.launch(),
+    readViews()
+  ])
   return ok({
     supported: true,
-    mcdk: await ctx.deps.mcdk.status(),
-    devpack: await ctx.deps.devpacks.defaultVersion(),
-    ...(await projectFacts(ctx, projectId)),
-    debuggerPort: modpcPort((await ctx.deps.mcdk.launch()).config),
-    saves: await Promise.all(saves.map((s) => viewOf(ctx, opened.value.paths, s)))
+    mcdk,
+    devpack,
+    ...facts,
+    debuggerPort: modpcPort(launch.config),
+    saves
   })
 }
 

@@ -2,6 +2,7 @@
 import type { Dirent } from 'node:fs'
 import { copyFile, lstat, mkdir, readdir, rename, rm, rmdir, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { getProcessWorkerHost } from './process-worker-host'
 
 const entriesOf = (dir: string): Promise<Dirent[]> =>
   readdir(dir, { withFileTypes: true }).catch(() => [])
@@ -28,14 +29,34 @@ export async function sweepTemp(dir: string, prefix: string): Promise<void> {
   }
 }
 
-/** 目录占用的字节数；链接本身不计，也不进入。 */
-export async function treeSize(path: string): Promise<number> {
+async function treeSizeDirect(path: string): Promise<number> {
   const info = await lstat(path).catch(() => null)
   if (!info || info.isSymbolicLink()) return 0
   if (!info.isDirectory()) return info.size
   let total = 0
-  for (const entry of await entriesOf(path)) total += await treeSize(join(path, entry.name))
+  for (const entry of await entriesOf(path)) total += await treeSizeDirect(join(path, entry.name))
   return total
+}
+
+/** 目录占用的字节数；链接本身不计，也不进入。优先在工作线程中统计以避免占满主进程线程池。 */
+export async function treeSize(path: string): Promise<number> {
+  const host = getProcessWorkerHost()
+  if (!host) return treeSizeDirect(path)
+  return host.treeSize(path).catch(() => treeSizeDirect(path))
+}
+
+/** 统计多个目录占用的总字节数；在工作线程中单次请求完成，失败时回退到直接统计。 */
+export async function treeSizeSum(paths: readonly string[]): Promise<number> {
+  if (paths.length === 0) return 0
+  const host = getProcessWorkerHost()
+  if (host) {
+    try {
+      return await host.treeSizeSum(paths)
+    } catch {
+      // 工作线程异常退出时回退直接统计
+    }
+  }
+  return (await Promise.all(paths.map(treeSizeDirect))).reduce((a, b) => a + b, 0)
 }
 
 /** 删除目录树：链接与联接只摘掉链接本身，绝不删除它指向的内容。 */

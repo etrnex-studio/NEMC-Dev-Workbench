@@ -8,7 +8,7 @@ export function gitRoutes(service: GitService): AnyRoute[] {
     defineRoute({
       channel: 'git:detect',
       schema: z.null(),
-      handle: async () => ok(await service.detect())
+      handle: async () => ok(await service.detect({ forceRefresh: true }))
     }),
     defineRoute({
       channel: 'git:reset-path',

@@ -95,7 +95,8 @@ main/
 │  ├─ editor-worker.ts         离线 JSON UI 渲染工作进程（调用 @etrnex-studio/jsonui-engine）
 │  ├─ plugin-host-worker.ts    插件 Tier 1 UtilityProcess Harness：加载外部插件模块并调度 JSON-RPC
 │  ├─ devpacks-worker.ts       开发包 `node:worker_threads` 工作线程入口：版本扫描、目录体积统计与消息分派
-│  └─ devpacks-worker-core.ts  开发包 Worker 核心：流式 MD5 校验、路径 containment 校验与跨版本单遍流式复用预检
+│  ├─ devpacks-worker-core.ts  开发包 Worker 核心：流式 MD5 校验、路径 containment 校验与跨版本单遍流式复用预检
+│  └─ process-worker.ts        轻量 `node:worker_threads` 工作线程入口：无 shell 子进程执行、流式输出与目录体积统计（不阻塞主线程）
 ├─ late-bound.ts           组合根里两个互相需要的模块（项目 ↔ 网页端）：先交出引用，创建完再填上
 ├─ infra/                  外部系统适配器，不含业务规则
 │  ├─ paths.ts                 userData 下的路径
@@ -116,7 +117,8 @@ main/
 │  ├─ image-size.ts / image-codec.ts  图片像素尺寸；缩放与重新编码
 │  ├─ html-text.ts / rich-html.ts / rich-html-clean.ts  平台 HTML 转纯文本；富文本白名单校验与清洗
 │  ├─ write-log.ts             写操作日志的一行文字（端点与结果，不含请求体与凭据）
-│  ├─ process-runner.ts        子进程：不经 shell 运行可执行文件，超时与输出上限；流式运行（克隆、安装 Python 模块），可中止
+│  ├─ process-runner.ts        子进程：经 process-worker 无 shell 运行可执行文件与流式输出（超时、输出上限、可中止；测试环境回退直连）
+│  ├─ process-worker-host.ts   process-worker 工作线程宿主：按需拉起、30s 空闲 unref 回收、崩溃恢复与退出释放
 │  ├─ launch-detached.ts       在工作线程里启动独立进程（开发包、VS Code、Tracy）
 │  ├─ executables.ts           在 PATH 与常见安装位置中查找可执行文件
 │  ├─ free-port.ts / tcp-table.ts  本机空闲端口；本机 TCP 表（netstat，找游戏的 Tracy 监听）

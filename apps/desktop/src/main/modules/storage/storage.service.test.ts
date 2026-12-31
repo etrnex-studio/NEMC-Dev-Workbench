@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isOk, ok } from '@workbench/shared'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createStorageService, type StorageDeps } from './storage.service'
 import { isWithin } from './storage.paths'
 
@@ -88,6 +88,40 @@ describe('存储位置', () => {
     expect(!isOk(refused) && refused.code).toBe('plugins_busy')
     const refusedReset = await service.resetRoot()
     expect(!isOk(refusedReset) && refusedReset.code).toBe('plugins_busy')
+  })
+
+  it('并发 overview 请求复用在途 Promise，清理后重新计算最新占用', async () => {
+    let releaseUsage: () => void = () => undefined
+    const usageGate = new Promise<void>((resolve) => {
+      releaseUsage = resolve
+    })
+    let usageCalls = 0
+    const usageFn = vi.fn(async () => {
+      usageCalls += 1
+      if (usageCalls === 1) await usageGate
+      return { saves: 10, logs: usageCalls === 1 ? 5 : 0 }
+    })
+    const { value } = deps({
+      testData: {
+        usage: usageFn,
+        cleanLogs: async () => undefined,
+        busy: () => false
+      }
+    })
+    const service = createStorageService(value)
+
+    const p1 = service.overview()
+    const p2 = service.overview()
+    expect(p1).toBe(p2)
+    releaseUsage()
+    const [r1, r2] = await Promise.all([p1, p2])
+    expect(usageFn).toHaveBeenCalledTimes(1)
+    expect(isOk(r1) && r1.value.usage.logs).toBe(5)
+    expect(isOk(r2) && r2.value.usage.logs).toBe(5)
+
+    const cleaned = await service.clean('logs')
+    expect(usageFn).toHaveBeenCalledTimes(2)
+    expect(isOk(cleaned) && cleaned.value.usage.logs).toBe(0)
   })
 })
 

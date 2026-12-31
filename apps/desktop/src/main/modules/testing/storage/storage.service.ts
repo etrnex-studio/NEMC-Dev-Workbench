@@ -3,7 +3,7 @@ import { mkdir, readdir } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { fail, isOk, ok, type Result } from '@workbench/shared'
 import type { ProjectCleanTarget, ProjectStorageView } from '../../../../shared/dto/storage'
-import { moveTree, removeTree, treeSize } from '../../../infra/fs-tree'
+import { moveTree, removeTree, treeSizeSum } from '../../../infra/fs-tree'
 import { removeSave, removeSaveFiles } from '../saves'
 import { openSaves, type TestingCtx } from '../testing.ctx'
 import { SAVE_ID } from '../testing.ids'
@@ -29,9 +29,6 @@ const dirsIn = async (dir: string): Promise<string[]> =>
     .filter((d) => d.isDirectory())
     .map((d) => join(dir, d.name))
 
-const sumOf = async (paths: readonly string[]): Promise<number> =>
-  (await Promise.all(paths.map(treeSize))).reduce((a, b) => a + b, 0)
-
 const PROJECT_RUNNING = () =>
   fail('invalid', '这个项目有测试正在运行，请先结束', { code: 'project_running' })
 
@@ -39,8 +36,8 @@ const PROJECT_RUNNING = () =>
 async function usageOf(saveDirs: readonly string[]): Promise<{ saves: number; logs: number }> {
   const parts = saveDirs.map(saveParts)
   const [saves, logs] = await Promise.all([
-    sumOf(parts.map((p) => p.lane)),
-    sumOf(parts.map((p) => p.logs))
+    treeSizeSum(parts.map((p) => p.lane)),
+    treeSizeSum(parts.map((p) => p.logs))
   ])
   return { saves, logs }
 }
@@ -63,7 +60,7 @@ async function relocate(
   ctx: TestingCtx,
   projectId: string,
   target: string | null
-): Promise<Result<ProjectStorageView>> {
+): Promise<Result<null>> {
   if (ctx.registry.hasLive(projectId)) return PROJECT_RUNNING()
   const opened = await openSaves(ctx)
   if (!isOk(opened)) return opened
@@ -78,14 +75,14 @@ async function relocate(
     return fail('invalid', `迁移失败：${reason}`, { code: 'migrate_failed', params: { reason } })
   }
   await ctx.deps.storage.setOverride(projectId, target)
-  return view(ctx, projectId)
+  return ok(null)
 }
 
 async function clean(
   ctx: TestingCtx,
   projectId: string,
   target: ProjectCleanTarget
-): Promise<Result<ProjectStorageView>> {
+): Promise<Result<null>> {
   if (ctx.registry.hasLive(projectId)) return PROJECT_RUNNING()
   const opened = await openSaves(ctx)
   if (!isOk(opened)) return opened
@@ -94,7 +91,7 @@ async function clean(
   if (target === 'logs') {
     for (const dir of saveDirs) await removeTree(saveParts(dir).logs)
     ctx.deps.publish('testing:changed', { projectId })
-    return view(ctx, projectId)
+    return ok(null)
   }
   const saves = (await store.read()).saves.filter((s) => s.projectId === projectId)
   for (const save of saves) await removeSave(ctx, save.id)
@@ -103,19 +100,41 @@ async function clean(
     await removeSaveFiles(ctx, { id: basename(dir), projectId, isolation: 'worlds' }, paths)
   }
   ctx.deps.publish('testing:changed', { projectId })
-  return view(ctx, projectId)
+  return ok(null)
 }
 
 export function createProjectStorage(ctx: TestingCtx): ProjectStorageService {
+  const inflightViews = new Map<string, Promise<Result<ProjectStorageView>>>()
+
+  function dedupedView(projectId: string): Promise<Result<ProjectStorageView>> {
+    const existing = inflightViews.get(projectId)
+    if (existing) return existing
+    const task = view(ctx, projectId).finally(() => {
+      if (inflightViews.get(projectId) === task) inflightViews.delete(projectId)
+    })
+    inflightViews.set(projectId, task)
+    return task
+  }
+
+  async function refreshAfter(
+    projectId: string,
+    action: Promise<Result<null>>
+  ): Promise<Result<ProjectStorageView>> {
+    const res = await action
+    if (!isOk(res)) return res
+    inflightViews.delete(projectId)
+    return dedupedView(projectId)
+  }
+
   return {
-    view: (projectId) => view(ctx, projectId),
+    view: dedupedView,
     async choose(projectId) {
       const chosen = await ctx.deps.chooseDir()
       if (!isOk(chosen)) return chosen
-      return relocate(ctx, projectId, join(chosen.value, projectId))
+      return refreshAfter(projectId, relocate(ctx, projectId, join(chosen.value, projectId)))
     },
-    reset: (projectId) => relocate(ctx, projectId, null),
-    clean: (projectId, target) => clean(ctx, projectId, target),
+    reset: (projectId) => refreshAfter(projectId, relocate(ctx, projectId, null)),
+    clean: (projectId, target) => refreshAfter(projectId, clean(ctx, projectId, target)),
     async open(projectId) {
       const opened = await openSaves(ctx)
       if (!isOk(opened)) return opened
@@ -137,10 +156,22 @@ async function allSaveDirs(ctx: TestingCtx): Promise<string[]> {
 }
 
 export function createTestData(ctx: TestingCtx): TestData {
+  let inflightUsage: Promise<{ saves: number; logs: number }> | null = null
+
   return {
-    usage: async () => usageOf(await allSaveDirs(ctx)),
+    usage() {
+      if (inflightUsage) return inflightUsage
+      const task = allSaveDirs(ctx)
+        .then(usageOf)
+        .finally(() => {
+          if (inflightUsage === task) inflightUsage = null
+        })
+      inflightUsage = task
+      return task
+    },
     async cleanLogs() {
       for (const dir of await allSaveDirs(ctx)) await removeTree(saveParts(dir).logs)
+      inflightUsage = null
     },
     busy: () => ctx.registry.hasLive()
   }
