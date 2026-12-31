@@ -45,6 +45,70 @@ describe('createIpcRouter', () => {
     })
   })
 
+  it('参数校验失败时返回脱敏后的字段路径与原因，绝不回显原始输入值', async () => {
+    const { router, call } = setup()
+    const secret = 'secret-raw-token-value-9988'
+    router.register([
+      defineRoute({
+        channel: 'app:open-external',
+        schema: z.object({
+          url: z.string().regex(/^https:\/\//),
+          count: z.number().int(),
+          mode: z.enum(['a', 'b'])
+        }),
+        handle: () => ok(null)
+      })
+    ])
+    const res = await call('app:open-external', {
+      url: secret,
+      count: secret,
+      mode: secret
+    })
+    expect(res).toMatchObject({ kind: 'invalid', code: 'invalid_request' })
+    const message = (res as { message: string }).message
+    expect(message).toContain('url:')
+    expect(message).toContain('count:')
+    expect(message).toContain('mode:')
+    expect(JSON.stringify(res)).not.toContain(secret)
+  })
+
+  it('超过 10 条 Zod 错误时仅展示前 10 条并标注总数', async () => {
+    const { router, call } = setup()
+    const fields = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`f${i}`, z.number()]))
+    router.register([
+      defineRoute({
+        channel: 'app:open-external',
+        schema: z.object({ url: z.string(), ...fields }),
+        handle: () => ok(null)
+      })
+    ])
+    const bad = {
+      url: 'https://example.com',
+      ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`f${i}`, 'bad']))
+    }
+    const res = await call('app:open-external', bad)
+    const message = (res as { message: string }).message
+    expect(message).toContain('f0:')
+    expect(message).toContain('f9:')
+    expect(message).not.toContain('f10:')
+    expect(message).toContain('共 12 项')
+  })
+
+  it('超长未知键名在报错格式化时被截断至安全总长', async () => {
+    const { router, call } = setup()
+    router.register([
+      defineRoute({
+        channel: 'app:open-external',
+        schema: z.object({ url: z.string() }).strict(),
+        handle: () => ok(null)
+      })
+    ])
+    const longKey = `k_${'a'.repeat(2000)}`
+    const res = await call('app:open-external', { url: 'https://example.com', [longKey]: 1 })
+    expect(res).toMatchObject({ kind: 'invalid', code: 'invalid_request' })
+    expect((res as { message: string }).message.length).toBeLessThan(1100)
+  })
+
   it('处理函数抛出异常时返回 internal，不泄露异常内容', async () => {
     const { router, call } = setup()
     router.register([

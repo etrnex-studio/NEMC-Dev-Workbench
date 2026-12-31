@@ -190,7 +190,12 @@ export default {
   mcdk_cli: { title: '执行 MCDK 命令', desc: '离箱受控透传执行本机 mcdk.exe (禁止 dc_* 参数)' },
   platform_items: { title: '平台组件列表', desc: '组件的状态、类别、定价与时间' },
   platform_item_detail: { title: '组件详情', desc: '版本、类别与标签、介绍文字' },
+  platform_editor_context: {
+    title: '组件编辑上下文',
+    desc: '读取账号权限、类别配置、图片槽位规格、定价档位与标签库'
+  },
   platform_editor_item: { title: '组件编辑详情', desc: '读取组件完整的可编辑表单字段与素材槽位' },
+  platform_guide_read: { title: '读取组件攻略', desc: '读取已有平台组件指定攻略的标题与正文 HTML' },
   platform_review_feedback: { title: '审核意见', desc: '最近一次审核的意见' },
   platform_player_feedback: { title: '玩家反馈', desc: '玩家的问题反馈' },
   platform_refund_feedback: { title: '玩家退款反馈记录', desc: '玩家逐条退款原因与反馈明细' },
@@ -225,6 +230,10 @@ export default {
   platform_upload_project_package: {
     title: '打包上传项目资源包',
     desc: '把本地项目打包并上传为平台资源包'
+  },
+  platform_upload_media: {
+    title: '上传平台媒体文件',
+    desc: '校验本机图片或视频并上传为组件槽位、宣传图或评测活动素材'
   },
   platform_editor_save: { title: '保存平台组件编辑', desc: '新建或更新手机版组件表单' },
   platform_guide_save: { title: '保存组件攻略', desc: '新建或修改已有组件的攻略内容' },

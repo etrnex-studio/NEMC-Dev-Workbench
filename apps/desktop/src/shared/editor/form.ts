@@ -5,7 +5,7 @@ import type {
   EditorItemView,
   MediaRef,
   MediaView
-} from '../../../../../../shared/dto/editor'
+} from '../dto/editor'
 
 export type Variant = 'new' | 'legacy'
 

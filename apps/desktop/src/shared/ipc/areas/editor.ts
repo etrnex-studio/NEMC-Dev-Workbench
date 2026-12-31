@@ -51,6 +51,7 @@ export interface EditorContract {
     response: VideoUploadResult
   }
   'editor:save': { request: EditorSaveRequest; response: EditorSaveOutcome }
+  'editor:preflight-save': { request: EditorSaveRequest; response: null }
   'editor:guide': { request: { itemId: string; guideId: string }; response: GuideView }
   'editor:guide-save': {
     request: { itemId: string; guideId: string | null; title: string; html: RichHtml }
@@ -72,6 +73,7 @@ export const EDITOR_CHANNELS = [
   'editor:upload-video',
   'editor:upload-video-data',
   'editor:save',
+  'editor:preflight-save',
   'editor:guide',
   'editor:guide-save',
   'editor:guide-remove',

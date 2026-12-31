@@ -10,7 +10,7 @@ import UploadSlot from '../../../../../components/domain/UploadSlot.vue'
 import { useEditorState } from '../../composables/use-editor-state'
 import { useLinkedProject } from '../../composables/project-link-key'
 import { useUploads } from '../../composables/use-uploads'
-import { formPackageRule, packageCategory } from '../../model/package'
+import { formPackageRule, packageCategory } from '../../../../../../../shared/editor'
 import FieldNote from '../shell/FieldNote.vue'
 import YesNo from '../shell/YesNo.vue'
 

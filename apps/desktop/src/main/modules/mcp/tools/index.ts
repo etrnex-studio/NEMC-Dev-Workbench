@@ -21,6 +21,7 @@ import {
   platformRefundFeedback,
   platformReviewActivities
 } from './platform/platform-marketing.tools'
+import { platformUploadMedia } from './platform/platform-media.tools'
 import {
   platformApplyReview,
   platformEditorSave,
@@ -33,7 +34,9 @@ import {
 import {
   platformComboDetail,
   platformCombos,
+  platformEditorContext,
   platformEditorItem,
+  platformGuideRead,
   platformLobbies,
   platformLobbyGoods,
   platformPersonaDetail,
@@ -230,7 +233,9 @@ export const MCP_TOOLS: readonly McpTool[] = [
   mcdkCli,
   platformItems,
   platformItemDetail,
+  platformEditorContext,
   platformEditorItem,
+  platformGuideRead,
   platformReviewFeedback,
   platformPlayerFeedback,
   platformRefundFeedback,
@@ -254,6 +259,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   platformReplyComment,
   platformMarkMessagesRead,
   platformUploadProjectPackage,
+  platformUploadMedia,
   platformEditorSave,
   platformGuideSave,
   platformSelfTest,

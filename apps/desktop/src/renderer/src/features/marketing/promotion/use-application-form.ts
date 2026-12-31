@@ -10,7 +10,7 @@ import type {
   PromotionPlatform,
   PromotionSlot
 } from '../../../../../shared/dto/marketing'
-import { richEmpty } from '../../../components/domain/rich/rich-length'
+import { richEmpty } from '../../../../../shared/editor'
 import { useConfirm } from '../../../composables/use-confirm'
 import { useRequest } from '../../../composables/use-request'
 import { promotionApi } from './promotion-api'

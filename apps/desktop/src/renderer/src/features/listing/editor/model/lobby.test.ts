@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { EditorContextView, EditorItemView } from '../../../../../../shared/dto/editor'
-import { emptyForm, type EditorEnv, type EditorForm } from './form'
-import { toFormInput } from './input'
-import { setCommercial, setForceMax, setLobbySync, setLobbyTags, setPlayers } from './lobby'
-import { validate } from './validate'
-import { visibility } from './visibility'
+import {
+  emptyForm,
+  setCommercial,
+  setForceMax,
+  setLobbySync,
+  setLobbyTags,
+  setPlayers,
+  toFormInput,
+  validate,
+  visibility,
+  type EditorEnv,
+  type EditorForm
+} from '../../../../../../shared/editor'
 
 const subType = (id: number, lobby: boolean) => ({
   id,

@@ -9,8 +9,7 @@ import { useRequest } from '../../../../../composables/use-request'
 import { useEditorState } from '../../composables/use-editor-state'
 import { useUploads } from '../../composables/use-uploads'
 import { editorApi } from '../../editor-api'
-import { emptyMedia, type MediaState } from '../../model/form'
-import { imageSlots } from '../../model/options'
+import { emptyMedia, imageSlots, type MediaState } from '../../../../../../../shared/editor'
 import { BANNER, COVER } from './sizes'
 
 const props = defineProps<{ kind: 'images' | 'video' }>()

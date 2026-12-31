@@ -5,8 +5,11 @@ import { useI18n } from 'vue-i18n'
 import { NButton, NFormItem, NRadio, NRadioGroup, NSelect } from 'naive-ui'
 import { formatDate } from '../../../../../lib/date-format'
 import { useEditorState } from '../../composables/use-editor-state'
-import { bodyTypeOptions, modVersionOptions } from '../../model/options'
-import { switchPriceType } from '../../model/price'
+import {
+  bodyTypeOptions,
+  modVersionOptions,
+  switchPriceType
+} from '../../../../../../../shared/editor'
 import FieldNote from '../shell/FieldNote.vue'
 import YesNo from '../shell/YesNo.vue'
 import AgreementDialog from './AgreementDialog.vue'

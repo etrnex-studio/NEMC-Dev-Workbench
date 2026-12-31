@@ -79,12 +79,20 @@ export function createApprovals(options: ApprovalOptions): Approvals {
 
 const MAX_VALUE = 4000
 
+const clampValue = (text: string): string =>
+  text.length > MAX_VALUE ? `${text.slice(0, MAX_VALUE)}…` : text
+
+/** 截断自定义审批摘要中的过长字段，避免弹窗渲染超长文本。 */
+export function truncateApprovalArgs(args: McpApprovalView['args']): McpApprovalView['args'] {
+  return args.map(({ key, value }) => ({ key, value: clampValue(value) }))
+}
+
 /** 调用参数转成给人看的文本：字符串原样，其他转 JSON；过长截断。 */
 export function argsOf(args: Readonly<Record<string, unknown>>): McpApprovalView['args'] {
   return Object.entries(args)
     .filter(([, value]) => value !== undefined)
-    .map(([key, value]) => {
-      const text = typeof value === 'string' ? value : JSON.stringify(value)
-      return { key, value: text.length > MAX_VALUE ? `${text.slice(0, MAX_VALUE)}…` : text }
-    })
+    .map(([key, value]) => ({
+      key,
+      value: clampValue(typeof value === 'string' ? value : JSON.stringify(value))
+    }))
 }

@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NSelect, useMessage } from 'naive-ui'
-import { TAG_LENGTH, TAG_LIMIT, tagLength } from '../../model/validate'
+import { TAG_LENGTH, TAG_LIMIT, tagLength } from '../../../../../../../shared/editor'
 
 const props = defineProps<{ value: string[]; library: readonly string[] }>()
 const emit = defineEmits<{ 'update:value': [value: string[]] }>()

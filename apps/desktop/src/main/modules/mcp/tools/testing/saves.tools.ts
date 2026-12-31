@@ -1,6 +1,7 @@
 /** 开发测试的存档：列出、启动（新建或再次启动）、停止、动态重载、快照与删除；都作用于工作台自己的测试存档。 */
 import { z } from 'zod'
 import { fail, isOk, mapOk, ok, type Result } from '@workbench/shared'
+import { PROJECT_ID } from '@workbench/workspace-core'
 import type {
   TestingOverview,
   TestLaunchInput,
@@ -14,7 +15,10 @@ const saveId = z
   .string()
   .regex(/^s[0-9a-f]{10}$/)
   .describe('测试存档 ID（testing_saves 返回的 id）')
-const projectId = z.string().min(1).max(64).describe('项目 ID')
+const projectId = z
+  .string()
+  .regex(PROJECT_ID)
+  .describe('项目 ID（26 位 ULID，由 projects_list 返回）')
 
 const saveOf = (s: TestSaveView) => ({
   ...omit(s, ['iconUrl', 'snapshots']),
@@ -32,7 +36,7 @@ export const testingSaves = defineTool({
   risk: 'read',
   title: '测试存档',
   description:
-    '列出工作台的测试存档：ID、名称、隔离方式、世界设置、一起装载的项目、上次启动失败的原因、运行中的实例（状态 starting / ready / unavailable / exited、进入存档次数、错误行数）与快照。给出 projectId 时还返回 mcdkProject（MCDK 命令行的 --project），每个存档的 mcdkSession 是 --session；本服务没有的 MCDK 能力（截图、模拟输入、等待条件）用 `mcdk call <工具> --project <mcdkProject> --session <mcdkSession>`。',
+    '列出工作台的测试存档：ID、名称、隔离方式、世界设置、一起装载的项目、上次启动失败的原因、运行中的实例（状态 starting / ready / unavailable / exited、进入存档次数、错误行数）与快照。给出 projectId 时还返回 mcdkProject，每个存档带有 mcdkSession；运行中实例的截图、模拟输入、等待日志与通用 MCDK 工具调用可直接使用内置离箱工具 testing_screenshot、testing_mcdk_input、testing_wait_log、testing_mcdk_call（未覆盖的少数子命令再使用受限的 mcdk_cli）。',
   input: { projectId: projectId.optional().describe('只看这个项目；省略时列出全部项目的存档') },
   run: async (args, { call }) =>
     mapOk(await call('testing:overview', { projectId: args.projectId ?? null }), overviewOf)
@@ -41,7 +45,7 @@ export const testingSaves = defineTool({
 const launchInput = {
   projectId,
   saveId: saveId.optional().describe('再次启动已有存档（沿用它原来的设置）；省略时新建'),
-  name: z.string().min(1).max(60).optional().describe('新建时的名称，重名时自动加序号'),
+  name: z.string().trim().min(1).max(60).optional().describe('新建时的名称，重名时自动加序号'),
   isolation: z
     .enum(['full', 'worlds', 'none'])
     .optional()
@@ -49,10 +53,10 @@ const launchInput = {
   gameMode: z.enum(['survival', 'creative', 'adventure']).optional().describe('新建时的游戏模式'),
   worldType: z.enum(['infinite', 'flat', 'old']).optional().describe('新建时的世界类型'),
   extraProjectIds: z
-    .array(z.string().min(1).max(64))
+    .array(z.string().regex(PROJECT_ID))
     .max(20)
     .optional()
-    .describe('新建时一起装载的其他项目；省略时带上项目的前置'),
+    .describe('新建时一起装载的其他项目（26 位 ULID 列表）；省略时带上项目的前置'),
   safeMode: z
     .boolean()
     .optional()

@@ -20,7 +20,7 @@ import {
   type EditorEnv,
   type EditorForm,
   type Variant
-} from '../model/form'
+} from '../../../../../../shared/editor'
 import { prefillFromProject, type ProjectLink } from '../model/project-link'
 
 const { t } = useI18n()

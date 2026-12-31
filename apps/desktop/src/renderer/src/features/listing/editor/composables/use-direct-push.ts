@@ -4,11 +4,15 @@ import { isOk, type Failure } from '@workbench/shared'
 import type { EditorContextView } from '../../../../../../shared/dto/editor'
 import { useRequest } from '../../../../composables/use-request'
 import { editorApi } from '../editor-api'
-import { formFromItem, type EditorEnv, type EditorForm } from '../model/form'
-import { toFormInput } from '../model/input'
-import { packageCategory } from '../model/package'
-import { validate } from '../model/validate'
-import { visibility } from '../model/visibility'
+import {
+  formFromItem,
+  packageCategory,
+  toFormInput,
+  validate,
+  visibility,
+  type EditorEnv,
+  type EditorForm
+} from '../../../../../../shared/editor'
 import { useConfirm } from '../../../../composables/use-confirm'
 import { fillTemplate } from '../../../../domains/listing/listing-format'
 import { useItemBriefsStore } from '../../../../stores/item-briefs.store'

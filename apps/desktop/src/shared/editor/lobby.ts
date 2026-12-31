@@ -2,7 +2,7 @@
  * 联机大厅专属项的联动与提交（docs/internal/platform/features/components.md §4.7.5“联机大厅专属项”）：
  * 商业化、同步、成就、建议游戏人数与房间限制人数、专区分类。
  */
-import type { LobbyFormInput, ResourceRef } from '../../../../../../shared/dto/editor'
+import type { LobbyFormInput, ResourceRef } from '../dto/editor'
 import { emptyMedia, type EditorEnv, type EditorForm, type PackageState } from './form'
 import type { Visibility } from './visibility'
 

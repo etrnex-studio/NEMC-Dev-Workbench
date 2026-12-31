@@ -1,9 +1,14 @@
 import { computed, inject, provide, ref, type ComputedRef, type InjectionKey, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { EditorEnv, EditorForm } from '../model/form'
+import {
+  validate,
+  visibility,
+  type EditorEnv,
+  type EditorForm,
+  type Issue,
+  type Visibility
+} from '../../../../../../shared/editor'
 import type { ProjectLink } from '../model/project-link'
-import { validate, type Issue } from '../model/validate'
-import { visibility, type Visibility } from '../model/visibility'
 
 /** 编辑页各分区共享的状态：环境、表单、显示条件与校验结果。 */
 export interface EditorState {

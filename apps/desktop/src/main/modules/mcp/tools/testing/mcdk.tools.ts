@@ -11,9 +11,10 @@ const saveId = z
   .describe('测试存档 ID（testing_saves 返回的 id）')
 
 const jsonArgs = z
-  .record(z.string(), z.unknown())
+  .record(z.string().min(1).max(64), z.unknown())
+  .refine((r) => Object.keys(r).length <= 32, '参数键数不能超过 32 个')
   .default({})
-  .describe('传给 MCDK 工具的 JSON 参数对象')
+  .describe('传给 MCDK 工具的 JSON 参数对象（最多 32 个键，键名长度 1–64）')
 
 function formatMcdkResult(res: {
   ok: boolean

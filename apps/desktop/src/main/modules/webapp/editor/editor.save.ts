@@ -15,6 +15,7 @@ import type {
   MediaRef,
   ResourceRef
 } from '../../../../shared/dto/editor'
+import { acceptsPackage, packageRule } from '../../../../shared/editor-package'
 import { checkRichHtml, richImages } from '../../../infra/rich-html'
 import type { UploadLookup } from './editor.uploads'
 
@@ -135,6 +136,36 @@ async function saveContext(
   if (detail && !isOk(detail)) return detail
   const infoImages = detail ? richImages(detail.value.infoHtml) : []
   return ok({ uploads, user: user.value, consts: consts.value, infoImages })
+}
+
+/** 只读预检保存：校验上传凭证、资源包扩展名与富文本白名单，不实际写入平台。 */
+export async function preflightSaveItem(
+  client: NemcClient,
+  uploads: UploadLookup,
+  request: EditorSaveRequest
+): Promise<Result<null>> {
+  const context = await saveContext(client, uploads, request)
+  if (!isOk(context)) return context
+  const input = toSaveInput(request.form, context.value)
+  if (!isOk(input)) return input
+  const first = request.form.resources[0]
+  if (first?.kind === 'upload') {
+    const stored = uploads.get(first.uploadId)
+    if (!stored) return expired()
+    const rule = packageRule(context.value.consts, {
+      priType: request.form.priType,
+      subType: request.form.subType,
+      lobbySync: request.form.lobby?.sync === true
+    })
+    if (!rule.visible) {
+      return fail('invalid', '这个资源类别不上传资源包', { code: 'package_not_used' })
+    }
+    if (!acceptsPackage(rule, stored.name)) {
+      const list = rule.extensions.join('、')
+      return fail('invalid', `上传格式应为：${list}`, { code: 'file_type', params: { list } })
+    }
+  }
+  return ok(null)
 }
 
 /** 保存或为提交审核而保存；新建时平台报错但其实已建好的，按名称找回。 */

@@ -259,29 +259,31 @@ describe('离箱 MCDK 工具', () => {
 })
 
 describe('testing_launch', () => {
+  const projectId = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+  const extraProjectId = '01ARZ3NDEKTSV4RRFFQ69G5FAW'
   const save = {
     id: 's0123456789',
-    projectId: 'p',
+    projectId,
     name: 'Agent 测试',
     isolation: 'worlds',
     options: { gameMode: 'survival' },
     resetWorld: true,
-    extraProjectIds: ['q']
+    extraProjectIds: [extraProjectId]
   }
 
   it('新建时名称不重复，默认带上前置', async () => {
     const { call, calls } = fakeCall({
       'testing:overview': { saves: [save] },
-      'projects:peek': { testWith: ['dep'] },
+      'projects:peek': { testWith: [extraProjectId] },
       'testing:launch': { ...save, iconUrl: 'data:', snapshots: [] }
     })
-    await run('testing_launch', { projectId: 'p', gameMode: 'adventure' }, call)
+    await run('testing_launch', { projectId, gameMode: 'adventure' }, call)
     const [, input] = calls.find(([c]) => c === 'testing:launch') ?? []
     expect(input).toMatchObject({
       saveId: null,
       name: 'Agent 测试 2',
       isolation: 'full',
-      extraProjectIds: ['dep'],
+      extraProjectIds: [extraProjectId],
       options: { gameMode: 'adventure', worldType: 'infinite' }
     })
   })
@@ -291,12 +293,12 @@ describe('testing_launch', () => {
       'testing:overview': { saves: [save] },
       'testing:launch': { ...save, iconUrl: '', snapshots: [] }
     })
-    const result = await run('testing_launch', { projectId: 'p', saveId: save.id }, call)
+    const result = await run('testing_launch', { projectId, saveId: save.id }, call)
     expect(calls.find(([c]) => c === 'testing:launch')?.[1]).toMatchObject({
       saveId: save.id,
       isolation: 'worlds',
       resetWorld: true,
-      extraProjectIds: ['q']
+      extraProjectIds: [extraProjectId]
     })
     expect(result).toMatchObject({ kind: 'ok', value: { snapshots: [] } })
     expect(result.kind === 'ok' && 'iconUrl' in (result.value as object)).toBe(false)

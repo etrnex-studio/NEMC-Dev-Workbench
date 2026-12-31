@@ -3,7 +3,7 @@
  * 业务路由在各模块的 *.ipc.ts 中用 defineRoute 定义，由 bootstrap 统一注册。
  */
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
-import type { ZodType } from 'zod'
+import type { ZodError, ZodType } from 'zod'
 import { fail, type Result } from '@workbench/shared'
 import type { IpcChannel, IpcRequest, IpcResponse } from '../../shared/ipc/contract'
 import type { Logger } from '../infra/logger'
@@ -36,6 +36,24 @@ export interface IpcRouter {
 type SenderEvent = Pick<IpcMainInvokeEvent, 'senderFrame'>
 type Handler = (event: SenderEvent, raw: unknown) => Promise<Result<unknown>>
 
+const MAX_ZOD_ISSUES = 10
+const MAX_ZOD_CHARS = 1000
+const MAX_ISSUE_CHARS = 240
+
+const clamp = (text: string, max: number): string =>
+  text.length > max ? `${text.slice(0, max)}…` : text
+
+function formatZodIssues(error: ZodError): string {
+  const shown = error.issues
+    .slice(0, MAX_ZOD_ISSUES)
+    .map((issue) =>
+      clamp(`${issue.path.map(String).join('.') || '(参数)'}: ${issue.message}`, MAX_ISSUE_CHARS)
+    )
+    .join('；')
+  const suffix = error.issues.length > MAX_ZOD_ISSUES ? `（共 ${error.issues.length} 项）` : ''
+  return `${clamp(shown, MAX_ZOD_CHARS - suffix.length)}${suffix}`
+}
+
 /** 校验参数并调用路由；IPC 与进程内的调用共用，异常只写日志。 */
 async function invokeRoute(
   route: AnyRoute,
@@ -45,7 +63,9 @@ async function invokeRoute(
   const handle = route.handle as (request: unknown) => Awaitable<Result<unknown>>
   const parsed = route.schema.safeParse(raw)
   if (!parsed.success) {
-    return fail('invalid', `参数校验失败：${route.channel}`, { code: 'invalid_request' })
+    return fail('invalid', `参数校验失败：${route.channel}（${formatZodIssues(parsed.error)}）`, {
+      code: 'invalid_request'
+    })
   }
   try {
     return await handle(parsed.data)

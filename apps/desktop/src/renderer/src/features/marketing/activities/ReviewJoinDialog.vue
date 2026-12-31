@@ -7,7 +7,7 @@ import type { ActivityCandidate, UploadRef } from '../../../../../shared/dto/mar
 import UploadSlot from '../../../components/domain/UploadSlot.vue'
 import RichEditor from '../../../components/domain/rich/RichEditor.vue'
 import { useRichImageDrop } from '../../../components/domain/rich/use-rich-image-drop'
-import { richEmpty } from '../../../components/domain/rich/rich-length'
+import { richEmpty } from '../../../../../shared/editor'
 import { useRequest } from '../../../composables/use-request'
 import { activitiesApi } from './activities-api'
 import AppDialog from '../../../components/base/AppDialog.vue'
