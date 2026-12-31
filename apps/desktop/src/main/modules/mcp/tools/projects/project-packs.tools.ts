@@ -1,11 +1,14 @@
 /** 本地项目的包结构、UUID 重生与世界编辑：增删/重扫包、同步世界包列表、创建与修改世界配置、预览与重生 UUID。 */
 import { z } from 'zod'
 import { mapOk } from '@workbench/shared'
-import { GAME_RULES } from '@workbench/workspace-core'
+import { GAME_RULES, PROJECT_ID } from '@workbench/workspace-core'
 import type { ProjectDetail } from '../../../../../shared/dto/projects'
 import { defineTool } from '../define'
 
-const projectId = z.string().min(1).max(64).describe('项目 ID（projects_list 返回的 id）')
+const projectId = z
+  .string()
+  .regex(PROJECT_ID)
+  .describe('项目 ID（26 位 ULID，由 projects_list 返回）')
 const packPath = z
   .string()
   .min(1)
@@ -121,6 +124,7 @@ export const projectWorldUpdate = defineTool({
     rules: z.partialRecord(z.enum(GAME_RULES), z.boolean()).optional().describe('游戏规则开关'),
     experiments: z
       .record(z.string().regex(/^[A-Za-z0-9_]{1,64}$/), z.boolean())
+      .refine((r) => Object.keys(r).length <= 64, '实验性玩法开关最多 64 项')
       .optional()
       .describe('实验性玩法开关'),
     seed: seed.optional(),

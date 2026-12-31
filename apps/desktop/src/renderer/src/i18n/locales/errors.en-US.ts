@@ -227,6 +227,16 @@ export default {
   rich_too_long: 'The rich text is too long',
   rich_malformed: 'The rich text is malformed',
   rich_unsupported: 'The rich text contains unsupported content: {item}',
+  media_unsafe_path: 'Unsafe media path or symbolic link: {path}',
+  media_file_missing: 'Media file or directory not found: {path}',
+  media_not_regular_file: 'Target path is not a regular file: {path}',
+  media_empty_file: 'Media file is empty: {path}',
+  media_promo_missing: 'Promotion folder is missing required file: {file}',
+  media_slot_disallowed: 'Image slot {slotId} is not allowed for this category',
+  media_dimension_mismatch: 'Expected image size {expected}, got {actual}',
+  media_video_invalid: 'Video file is invalid: {reason}',
+  media_upload_partial_failure:
+    'Batch upload partially failed: {succeeded} succeeded, failed at item {failedIndex}, {remaining} unattempted',
   // 项目信息
   name_required: 'The name cannot be empty',
   unknown_pack: 'The project has no pack {path}',

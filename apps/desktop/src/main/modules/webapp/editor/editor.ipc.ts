@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineRoute, type AnyRoute } from '../../../ipc/router'
 import { approve } from '../webapp.approve'
 import type { WebappContext } from '../webapp.context'
-import { saveItem } from './editor.save'
+import { preflightSaveItem, saveItem } from './editor.save'
 import {
   applyReviewSchema,
   fileDataSchema,
@@ -19,7 +19,7 @@ import {
 import { guideView, itemView, loadContext, saveGuide } from './editor.service'
 import type { EditorUploads } from './editor.uploads'
 
-function readRoutes(ctx: WebappContext): AnyRoute[] {
+function readRoutes(ctx: WebappContext, uploads: EditorUploads): AnyRoute[] {
   return [
     defineRoute({
       channel: 'editor:context',
@@ -30,6 +30,14 @@ function readRoutes(ctx: WebappContext): AnyRoute[] {
       channel: 'editor:item',
       schema: itemSchema,
       handle: ({ id }) => ctx.gate.read((client) => itemView(client, id))
+    }),
+    defineRoute({
+      channel: 'editor:preflight-save',
+      schema: saveSchema,
+      handle: async (request) => {
+        const lookup = await uploads.current()
+        return ctx.gate.read((client) => preflightSaveItem(client, lookup, request))
+      }
     }),
     defineRoute({
       channel: 'editor:search-prerequisites',
@@ -128,7 +136,7 @@ function writeRoutes(ctx: WebappContext, uploads: EditorUploads): AnyRoute[] {
 /** 手机版组件的新建与编辑的 IPC 路由；上传凭证缓存与其他资源共用，随应用退出清空。 */
 export function editorRoutes(ctx: WebappContext, uploads: EditorUploads): AnyRoute[] {
   return [
-    ...readRoutes(ctx),
+    ...readRoutes(ctx, uploads),
     ...uploadRoutes(uploads),
     ...guideRoutes(ctx, uploads),
     ...writeRoutes(ctx, uploads)

@@ -12,6 +12,8 @@ const RANK_OF: Readonly<Record<string, number>> = {
 const RANK_UNSET = -100
 const DOMAIN_PRICE_TYPES = ['diamond', 'nosale']
 
+export const defaultPriceRank = (priceType: string): number => RANK_OF[priceType] ?? RANK_UNSET
+
 export interface PriceLabels {
   readonly unrestricted: string
   readonly point: string
@@ -75,7 +77,7 @@ export const isPaid = (type: string): boolean => PAID_TYPES.includes(type)
 /** 切换类型：重置档位、价格与折扣；价格为付费时 10，否则 0。 */
 export function switchPriceType(form: EditorForm, type: string): void {
   form.priceType = type
-  form.priceRank = RANK_OF[type] ?? RANK_UNSET
+  form.priceRank = defaultPriceRank(type)
   form.channelPriceRank = form.priceRank
   form.price = isPaid(type) ? 10 : 0
   form.channelPrice = form.price

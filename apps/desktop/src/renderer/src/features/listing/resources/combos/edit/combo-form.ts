@@ -5,7 +5,7 @@ import type {
   ResourceImageSlot,
   ResourcesContextView
 } from '../../../../../../../shared/dto/resources'
-import { richEmpty } from '../../../../../components/domain/rich/rich-length'
+import { richEmpty } from '../../../../../../../shared/editor'
 import {
   DISCOUNT_MAX,
   DISCOUNT_MIN,

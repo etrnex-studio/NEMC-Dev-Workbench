@@ -8,6 +8,7 @@ import {
   idSchema,
   reviewJoinSchema,
   reviewListSchema,
+  uploadDataSchema,
   uploadKindSchema
 } from './marketing.schema'
 import type { MarketingService } from './marketing.service'
@@ -58,6 +59,11 @@ function reviewRoutes(page: ActivitiesPageService): AnyRoute[] {
       channel: 'review-activity:upload',
       schema: uploadKindSchema,
       handle: ({ kind }) => page.upload(kind)
+    }),
+    defineRoute({
+      channel: 'review-activity:upload-data',
+      schema: uploadDataSchema,
+      handle: (input) => page.uploadData(input)
     }),
     defineRoute({
       channel: 'review-activity:join',

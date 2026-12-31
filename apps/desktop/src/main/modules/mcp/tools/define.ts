@@ -9,9 +9,11 @@ import {
   type ToolDescriptor,
   type ToolResult
 } from '@workbench/mcp-server'
-import type { McpRisk, McpToolGroup } from '../../../../shared/dto/mcp'
+import type { McpApprovalView, McpRisk, McpToolGroup } from '../../../../shared/dto/mcp'
 import type { PluginInstallSourceKind } from '../../../../shared/dto/plugins'
 import type { CallRoute } from '../../../ipc/router'
+
+export type ApprovalArgs = McpApprovalView['args']
 
 export interface ToolContext {
   readonly call: CallRoute
@@ -59,20 +61,39 @@ export interface McpTool {
   readonly pluginGroupDescription?: string
   readonly pluginGroupOrder?: number
   readonly pluginTier?: PluginMcpToolTier
-  run(args: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutput>
+  readonly preflight?: (args: Record<string, unknown>, ctx: ToolContext) => Promise<Result<unknown>>
+  readonly formatApprovalArgs?: (args: Record<string, unknown>, prepared?: unknown) => ApprovalArgs
+  run(args: Record<string, unknown>, ctx: ToolContext, prepared?: unknown): Promise<ToolOutput>
 }
 
-interface ToolDef<S extends z.ZodRawShape> extends Omit<McpTool, 'schema' | 'run'> {
+interface ToolDef<S extends z.ZodRawShape, P = undefined> extends Omit<
+  McpTool,
+  'schema' | 'preflight' | 'formatApprovalArgs' | 'run'
+> {
   readonly input: S
-  run(args: z.infer<z.ZodObject<S>>, ctx: ToolContext): Promise<ToolOutput>
+  readonly refine?: (args: z.infer<z.ZodObject<S>>, ctx: z.RefinementCtx) => void
+  readonly preflight?: (args: z.infer<z.ZodObject<S>>, ctx: ToolContext) => Promise<Result<P>>
+  readonly formatApprovalArgs?: (args: z.infer<z.ZodObject<S>>, prepared: P) => ApprovalArgs
+  run(args: z.infer<z.ZodObject<S>>, ctx: ToolContext, prepared: P): Promise<ToolOutput>
 }
 
-export function defineTool<S extends z.ZodRawShape>(def: ToolDef<S>): McpTool {
-  const { input, run, ...meta } = def
+export function defineTool<S extends z.ZodRawShape, P = undefined>(def: ToolDef<S, P>): McpTool {
+  const { input, refine, preflight, formatApprovalArgs, run, ...meta } = def
+  const base = z.object(input).strict()
+  const schema = refine ? base.superRefine(refine) : base
   return {
     ...meta,
-    schema: z.object(input).strict(),
-    run: (args, ctx) => run(args as z.infer<z.ZodObject<S>>, ctx)
+    schema,
+    ...(preflight
+      ? { preflight: (args, ctx) => preflight(args as z.infer<z.ZodObject<S>>, ctx) }
+      : {}),
+    ...(formatApprovalArgs
+      ? {
+          formatApprovalArgs: (args, prepared) =>
+            formatApprovalArgs(args as z.infer<z.ZodObject<S>>, prepared as P)
+        }
+      : {}),
+    run: (args, ctx, prepared) => run(args as z.infer<z.ZodObject<S>>, ctx, prepared as P)
   }
 }
 
@@ -120,8 +141,19 @@ export function renderOutput(output: ToolOutput): ToolResult {
   return textResult(typeof value === 'string' ? value : JSON.stringify(value, null, 2))
 }
 
+const MAX_DESCRIBE_ISSUES = 20
+const MAX_DESCRIBE_CHARS = 2000
+const MAX_LINE_CHARS = 300
+
+const clampText = (text: string, max: number): string =>
+  text.length > max ? `${text.slice(0, max)}…` : text
+
 /** 参数校验失败的说明：逐项列出路径与原因，便于模型修正后重试。 */
 export function describeIssues(error: z.ZodError): string {
-  const lines = error.issues.map((i) => `- ${i.path.join('.') || '(参数)'}：${i.message}`)
-  return `参数不符合要求：\n${lines.join('\n')}`
+  const lines = error.issues
+    .slice(0, MAX_DESCRIBE_ISSUES)
+    .map((i) => clampText(`- ${i.path.join('.') || '(参数)'}：${i.message}`, MAX_LINE_CHARS))
+  const suffix =
+    error.issues.length > MAX_DESCRIBE_ISSUES ? `\n（共 ${error.issues.length} 项）` : ''
+  return `参数不符合要求：\n${clampText(lines.join('\n'), MAX_DESCRIBE_CHARS - suffix.length)}${suffix}`
 }

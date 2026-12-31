@@ -9,7 +9,7 @@ import type {
   ResourceImageSlot,
   ResourcesContextView
 } from '../../../../../../shared/dto/resources'
-import { richEmpty } from '../../../../components/domain/rich/rich-length'
+import { richEmpty } from '../../../../../../shared/editor'
 import { useRequest } from '../../../../composables/use-request'
 import { personaApi, resourcesApi } from '../resources-api'
 import { personaSlots } from './persona-format'

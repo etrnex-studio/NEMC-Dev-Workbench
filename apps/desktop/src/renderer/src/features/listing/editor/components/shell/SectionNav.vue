@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 左侧分区导航：点击滚动到分区，当前分区高亮，有校验问题的分区显示提示点；footer 插槽贴在底部。 */
-import type { SectionId } from '../../model/validate'
+import type { SectionId } from '../../../../../../../shared/editor'
 
 defineProps<{
   sections: readonly { id: SectionId; title: string }[]

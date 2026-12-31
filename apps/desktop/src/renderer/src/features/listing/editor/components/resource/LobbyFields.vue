@@ -10,9 +10,9 @@ import ImageField from '../../../../../components/domain/ImageField.vue'
 import UploadSlot from '../../../../../components/domain/UploadSlot.vue'
 import { useEditorState } from '../../composables/use-editor-state'
 import { useUploads } from '../../composables/use-uploads'
-import { emptyMedia } from '../../model/form'
 import {
   competitiveId,
+  emptyMedia,
   setAchievement,
   setCommercial,
   setForceMax,
@@ -20,7 +20,7 @@ import {
   setLobbyTags,
   setMapSync,
   setPlayers
-} from '../../model/lobby'
+} from '../../../../../../../shared/editor'
 import { ACHIEVEMENT, ACHIEVEMENT_MAX_BYTES } from '../media/sizes'
 import YesNo from '../shell/YesNo.vue'
 

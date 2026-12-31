@@ -21,6 +21,7 @@ export const PLATFORM_READ_CHANNELS = [
   'listing:play-plan-agreement',
   'editor:context',
   'editor:item',
+  'editor:preflight-save',
   'editor:search-prerequisites',
   'editor:search-collections',
   'editor:guide',
@@ -167,6 +168,7 @@ export const PLATFORM_WRITE_CHANNELS = [
   'batch-gift:export-detail',
   'discount:cancel',
   'review-activity:upload',
+  'review-activity:upload-data',
   'review-activity:join'
 ] as const
 

@@ -1,28 +1,36 @@
 /** 本地项目的生命周期、平台绑定与 Git 协作：新建、移除、删除、关联/解绑平台组件，以及 Git 初始化、提交与推送。 */
 import { z } from 'zod'
 import { mapOk, PROJECT_TYPES } from '@workbench/shared'
+import { PROJECT_ID } from '@workbench/workspace-core'
 import type { ProjectCard, ProjectDetail } from '../../../../../shared/dto/projects'
 import { defineTool } from '../define'
 
-const projectId = z.string().min(1).max(64).describe('项目 ID（projects_list 返回的 id）')
+const projectId = z
+  .string()
+  .regex(PROJECT_ID)
+  .describe('项目 ID（26 位 ULID，由 projects_list 返回）')
 const componentId = z
   .string()
   .regex(/^\d{1,32}$/)
   .describe('开发者平台组件 ID（纯数字）')
-const worldSettings = z.object({
-  gameType: z.union([z.literal(0), z.literal(1), z.literal(2)]).describe('0 生存、1 创造、2 冒险'),
-  difficulty: z
-    .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])
-    .describe('0 和平、1 简单、2 普通、3 困难'),
-  generator: z.union([z.literal(1), z.literal(2)]).describe('1 无限、2 超平坦'),
-  seed: z
-    .string()
-    .regex(/^-?\d{1,20}$/)
-    .nullable()
-    .default(null)
-    .describe('世界种子；null 为随机'),
-  cheats: z.boolean().default(true).describe('允许作弊')
-})
+const worldSettings = z
+  .object({
+    gameType: z
+      .union([z.literal(0), z.literal(1), z.literal(2)])
+      .describe('0 生存、1 创造、2 冒险'),
+    difficulty: z
+      .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])
+      .describe('0 和平、1 简单、2 普通、3 困难'),
+    generator: z.union([z.literal(1), z.literal(2)]).describe('1 无限、2 超平坦'),
+    seed: z
+      .string()
+      .regex(/^-?\d{1,20}$/)
+      .nullable()
+      .default(null)
+      .describe('世界种子；null 为随机'),
+    cheats: z.boolean().default(true).describe('允许作弊')
+  })
+  .strict()
 
 const cardSummary = (p: ProjectCard) => ({
   id: p.id,

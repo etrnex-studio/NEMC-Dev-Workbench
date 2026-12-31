@@ -1,5 +1,5 @@
-import type { BodyTypeId, ChannelSlot, PriceRank } from '../../../../../../shared/dto/editor'
-import { findSubType } from '../../../../../../shared/editor-package'
+import type { BodyTypeId, ChannelSlot, PriceRank } from '../dto/editor'
+import { findSubType } from '../editor-package'
 import type { EditorEnv, EditorForm } from './form'
 import { PRI, rankMode } from './visibility'
 
@@ -55,7 +55,10 @@ export function modSecondOptions(form: EditorForm, env: EditorEnv): Option<numbe
     .map((o) => ({ value: o.id, label: o.title }))
 }
 
-export function effectOptions(form: EditorForm, env: EditorEnv) {
+export function effectOptions(
+  form: EditorForm,
+  env: EditorEnv
+): { pri: Option<number>[]; sub: Option<number>[] } {
   const { priEffects, subEffects } = env.ctx.consts
   return {
     pri: priEffects.map((o) => ({ value: o.id, label: o.title })),

@@ -120,6 +120,10 @@ export interface MarketingContract {
     response: ReviewModuleView
   }
   'review-activity:upload': { request: { kind: 'image' | 'video' }; response: UploadRef }
+  'review-activity:upload-data': {
+    request: { kind: 'image' | 'video'; bytes: Uint8Array; fileName: string }
+    response: UploadRef
+  }
   'review-activity:join': { request: ReviewJoinRequest; response: null }
 }
 
@@ -165,5 +169,6 @@ export const MARKETING_CHANNELS = [
   'review-activity:detail',
   'review-activity:module',
   'review-activity:upload',
+  'review-activity:upload-data',
   'review-activity:join'
 ] as const satisfies readonly (keyof MarketingContract)[]

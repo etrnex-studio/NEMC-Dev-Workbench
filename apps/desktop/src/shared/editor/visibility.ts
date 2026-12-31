@@ -1,5 +1,5 @@
-import type { SubTypeConfig } from '../../../../../../shared/dto/editor'
-import { findSubType } from '../../../../../../shared/editor-package'
+import type { SubTypeConfig } from '../dto/editor'
+import { findSubType } from '../editor-package'
 import type { EditorEnv, EditorForm } from './form'
 
 export const PRI = {

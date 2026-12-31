@@ -1,6 +1,7 @@
 /** 项目：列出工作台登记的本地项目、查看详情（包、依赖、Git、平台绑定），增删前置项目。 */
 import { z } from 'zod'
 import { mapOk, PROJECT_TYPES } from '@workbench/shared'
+import { PROJECT_ID } from '@workbench/workspace-core'
 import type {
   ProjectCard,
   ProjectDetail,
@@ -9,7 +10,10 @@ import type {
 import { defineTool } from '../define'
 import { omit } from '../views'
 
-const projectId = z.string().min(1).max(64).describe('项目 ID（projects_list 返回的 id）')
+const projectId = z
+  .string()
+  .regex(PROJECT_ID)
+  .describe('项目 ID（26 位 ULID，由 projects_list 返回）')
 
 const cardOf = (p: ProjectCard) => ({
   id: p.id,
@@ -86,7 +90,10 @@ export const projectAddDependency = defineTool({
     '把另一个已登记的项目记为这个项目的前置：写入项目的 .mcwb 与包的 manifest 依赖，开发测试时会一起装载。只在用户明确要求建立依赖关系时使用。',
   input: {
     projectId,
-    dependencyProjectId: z.string().min(1).max(64).describe('作为前置的项目 ID')
+    dependencyProjectId: z
+      .string()
+      .regex(PROJECT_ID)
+      .describe('作为前置的项目 ID（26 位 ULID，由 projects_list 返回）')
   },
   run: async (args, { call }) =>
     mapOk(
@@ -104,7 +111,10 @@ export const projectRemoveDependency = defineTool({
     '移除这个项目记录的一个前置项目（同时从 manifest 依赖中删除）。只在用户明确要求时使用。',
   input: {
     projectId,
-    dependencyProjectId: z.string().min(1).max(64).describe('要移除的前置项目 ID')
+    dependencyProjectId: z
+      .string()
+      .regex(PROJECT_ID)
+      .describe('要移除的前置项目 ID（26 位 ULID，由 projects_list 返回）')
   },
   run: async (args, { call }) =>
     mapOk(

@@ -11,6 +11,12 @@ import type {
   ReviewModuleView,
   UploadRef
 } from '../../../shared/dto/marketing'
+import {
+  imageMagicMime,
+  parseImageHeader,
+  probeMp4,
+  videoProblem
+} from '../../../shared/media-probe'
 import type { FileDialogs } from '../../infra/file-dialogs'
 import { htmlToText } from '../../infra/html-text'
 import { safeImageUrl } from '../../infra/image-url'
@@ -41,6 +47,12 @@ export interface ActivitiesPageService {
   reviewDetail(id: string): Promise<Result<ReviewActivityView>>
   /** 上传宣传图或视频；带签名的凭证留在主进程，只把引用交给界面。 */
   upload(kind: 'image' | 'video'): Promise<Result<UploadRef>>
+  /** 校验内存中的宣传图或视频字节并上传。 */
+  uploadData(input: {
+    readonly kind: 'image' | 'video'
+    readonly bytes: Uint8Array
+    readonly fileName: string
+  }): Promise<Result<UploadRef>>
   join(request: ReviewJoinRequest): Promise<Result<null>>
 }
 
@@ -65,7 +77,7 @@ function resolveUploads(
 
 type Reads = Pick<ActivitiesPageService, 'discount' | 'reviewList' | 'reviewDetail'>
 type Groups = Pick<ActivitiesPageService, 'discountGroup' | 'reviewModule'>
-type Writes = Pick<ActivitiesPageService, 'upload' | 'join'>
+type Writes = Pick<ActivitiesPageService, 'upload' | 'uploadData' | 'join'>
 
 /** 两项都成功才返回；任一失败时返回先失败的一项。 */
 function both<C, J>(
@@ -157,35 +169,117 @@ const MIME: Readonly<Record<string, string>> = {
 }
 const mimeOf = (name: string): string => MIME[name.split('.').pop()?.toLowerCase() ?? ''] ?? ''
 
+function validateImageBytes(bytes: Uint8Array, fileName: string): Result<string> {
+  if (bytes.byteLength > 10 * MB) {
+    return fail('invalid', '图片超过 10 MB', {
+      code: 'file_too_large',
+      params: { limit: '10 MB' }
+    })
+  }
+  const expectedMime = mimeOf(fileName)
+  if (expectedMime !== 'image/png' && expectedMime !== 'image/jpeg') {
+    return fail('invalid', '只支持 png、jpg、jpeg 图片', { code: 'image_type' })
+  }
+  const mime = imageMagicMime(bytes)
+  if (mime !== expectedMime)
+    return fail('invalid', '只支持 png、jpg、jpeg 图片', { code: 'image_type' })
+  if (!parseImageHeader(bytes)) return fail('invalid', '图片格式不支持', { code: 'bad_image' })
+  return ok(mime)
+}
+
+function validateVideoBytes(bytes: Uint8Array, fileName: string): Result<string> {
+  if (bytes.byteLength > 50 * MB) {
+    return fail('invalid', '视频超过 50 MB', {
+      code: 'file_too_large',
+      params: { limit: '50 MB' }
+    })
+  }
+  if (mimeOf(fileName) !== 'video/mp4') {
+    return fail('invalid', '视频文件扩展名必须为 .mp4', {
+      code: 'media_video_invalid',
+      params: { reason: '扩展名必须为 .mp4' }
+    })
+  }
+  const problem = videoProblem(probeMp4(bytes))
+  if (problem === 'codec')
+    return fail('invalid', '视频需为 H.264 编码的 mp4', { code: 'video_codec' })
+  if (problem === 'ratio') return fail('invalid', '视频画面需为 16:9', { code: 'video_ratio' })
+  if (problem === 'duration') {
+    return fail('invalid', '视频时长不能超过 90 秒', {
+      code: 'media_video_invalid',
+      params: { reason: '时长超过 90 秒' }
+    })
+  }
+  if (problem === 'read') {
+    return fail('invalid', '无法读取 MP4 视频文件', {
+      code: 'media_video_invalid',
+      params: { reason: '无法解析 MP4 盒头' }
+    })
+  }
+  return ok('video/mp4')
+}
+
+async function storeUploadedFile(
+  marketing: MarketingService,
+  uploads: Map<string, StoredUpload>,
+  file: {
+    readonly kind: 'image' | 'video'
+    readonly bytes: Uint8Array
+    readonly name: string
+    readonly mime: string
+  }
+): Promise<Result<UploadRef>> {
+  const uploaded = await marketing.write('getFilepick', (client) =>
+    client.files.upload(new Blob([file.bytes], { type: file.mime }), {
+      fileType: file.kind,
+      secure: false,
+      fileName: file.name
+    })
+  )
+  if (!isOk(uploaded)) return uploaded
+  if (!uploaded.value.signature) {
+    return fail('unknown', '上传结果缺少签名', { code: 'no_signature' })
+  }
+  const uploadId = randomUUID()
+  if (uploads.size >= MAX_UPLOADS) uploads.delete(uploads.keys().next().value ?? '')
+  uploads.set(uploadId, {
+    voucher: uploadVoucher(uploaded.value, file.kind),
+    size: uploaded.value.size,
+    kind: file.kind
+  })
+  const previewUrl = file.kind === 'image' ? safeImageUrl(uploaded.value.url) : ''
+  return ok({
+    uploadId,
+    fileName: file.name,
+    size: file.bytes.byteLength,
+    previewUrl
+  })
+}
+
 function createWrites(marketing: MarketingService, dialogs: FileDialogs): Writes {
   const uploads = new Map<string, StoredUpload>()
   return {
     async upload(kind) {
       const picked = await dialogs.pick(UPLOAD_RULES[kind])
       if (!isOk(picked)) return picked
-      const uploaded = await marketing.write('getFilepick', (client) =>
-        client.files.upload(new Blob([picked.value.bytes], { type: mimeOf(picked.value.name) }), {
-          fileType: kind,
-          secure: false,
-          fileName: picked.value.name
-        })
-      )
-      if (!isOk(uploaded)) return uploaded
-      if (!uploaded.value.signature)
-        return fail('unknown', '上传结果缺少签名', { code: 'no_signature' })
-      const uploadId = randomUUID()
-      if (uploads.size >= MAX_UPLOADS) uploads.delete(uploads.keys().next().value ?? '')
-      uploads.set(uploadId, {
-        voucher: uploadVoucher(uploaded.value, kind),
-        size: uploaded.value.size,
-        kind
+      return storeUploadedFile(marketing, uploads, {
+        kind,
+        bytes: picked.value.bytes,
+        name: picked.value.name,
+        mime: mimeOf(picked.value.name)
       })
-      const previewUrl = kind === 'image' ? safeImageUrl(uploaded.value.url) : ''
-      return ok({
-        uploadId,
-        fileName: picked.value.name,
-        size: picked.value.bytes.byteLength,
-        previewUrl
+    },
+    async uploadData(input) {
+      const mime =
+        input.kind === 'image'
+          ? validateImageBytes(input.bytes, input.fileName)
+          : validateVideoBytes(input.bytes, input.fileName)
+      if (!isOk(mime)) return mime
+      return storeUploadedFile(marketing, uploads, {
+        kind: input.kind,
+        bytes: input.bytes,
+        name: input.fileName,
+        mime: mime.value
       })
     },
     async join(request) {

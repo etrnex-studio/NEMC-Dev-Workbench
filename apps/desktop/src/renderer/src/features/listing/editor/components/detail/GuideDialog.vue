@@ -6,13 +6,14 @@ import { NButton, NInput, useMessage } from 'naive-ui'
 import AppDialog from '../../../../../components/base/AppDialog.vue'
 import RichEditor from '../../../../../components/domain/rich/RichEditor.vue'
 import {
+  GUIDE_IMAGE_LIMIT,
+  GUIDE_LIMIT,
   richEmpty,
   richImageCount,
   richLength
-} from '../../../../../components/domain/rich/rich-length'
+} from '../../../../../../../shared/editor'
 import { useConfirm } from '../../../../../composables/use-confirm'
 import { useUploads } from '../../composables/use-uploads'
-import { GUIDE_IMAGE_LIMIT, GUIDE_LIMIT } from '../../model/validate'
 
 export interface GuideDraftValue {
   title: string

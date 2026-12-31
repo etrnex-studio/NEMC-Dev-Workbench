@@ -1,7 +1,6 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { SectionId } from '../model/validate'
-import type { Visibility } from '../model/visibility'
+import type { SectionId, Visibility } from '../../../../../../shared/editor'
 import type { EditorState } from './use-editor-state'
 
 /** 新版按分区子表单排列；旧版是单页卡片，资源管理在详情之前，没有攻略。 */

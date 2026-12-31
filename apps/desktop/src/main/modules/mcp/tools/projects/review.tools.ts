@@ -1,6 +1,7 @@
 /** 模拟审查：按推断的机审流程检查推送时会上传的包（docs/architecture/review.md）；不修改项目文件。 */
 import { z } from 'zod'
 import { mapOk } from '@workbench/shared'
+import { PROJECT_ID } from '@workbench/workspace-core'
 import type {
   ReviewFinding,
   ReviewResult,
@@ -9,7 +10,10 @@ import type {
 } from '../../../../../shared/dto/review'
 import { defineTool } from '../define'
 
-const projectId = z.string().min(1).max(64).describe('项目 ID')
+const projectId = z
+  .string()
+  .regex(PROJECT_ID)
+  .describe('项目 ID（26 位 ULID，由 projects_list 返回）')
 
 const filters = {
   severity: z.enum(['error', 'warning']).optional().describe('只看这一级；省略时两级都返回'),

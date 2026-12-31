@@ -15,8 +15,10 @@ const finding = (severity: ReviewFinding['severity'], rule: string): ReviewFindi
   gap: null
 })
 
+const PROJECT_ULID = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+
 const result: ReviewResult = {
-  projectId: 'p1',
+  projectId: PROJECT_ULID,
   finishedAt: Date.UTC(2026, 10, 27, 12),
   durationMs: 1000,
   recognized: { behavior: 1, resource: 1, world: false },
@@ -37,7 +39,9 @@ const result: ReviewResult = {
 describe('project_review', () => {
   it('错误在前，省略空字段，按条数截断并给出省略数', async () => {
     const { call } = fakeCall({ 'review:start': result })
-    expect(await runTool('project_review', { projectId: 'p1', limit: 1 }, call)).toMatchObject({
+    expect(
+      await runTool('project_review', { projectId: PROJECT_ULID, limit: 1 }, call)
+    ).toMatchObject({
       kind: 'ok',
       value: {
         counts: { error: 1, warning: 1 },
@@ -52,7 +56,7 @@ describe('project_review', () => {
     const { call } = fakeCall({ 'review:state': { running: null, last: result } })
     const out = await runTool(
       'project_review_result',
-      { projectId: 'p1', severity: 'warning' },
+      { projectId: PROJECT_ULID, severity: 'warning' },
       call
     )
     expect(out).toMatchObject({
@@ -60,7 +64,9 @@ describe('project_review', () => {
       value: { last: { findings: [{ rule: 'not-whitelisted', params: { module: 'os' } }] } }
     })
     const none = fakeCall({ 'review:state': { running: null, last: null } })
-    expect(await runTool('project_review_result', { projectId: 'p1' }, none.call)).toMatchObject({
+    expect(
+      await runTool('project_review_result', { projectId: PROJECT_ULID }, none.call)
+    ).toMatchObject({
       kind: 'ok',
       value: { running: null, last: null }
     })

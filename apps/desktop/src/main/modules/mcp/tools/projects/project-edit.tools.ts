@@ -1,10 +1,15 @@
 /** 项目信息的修改：名称、简介与标签，各包的名称、描述与版本，Git 远程地址，封面；都会改写项目里的文件。 */
 import { z } from 'zod'
 import { fail, isOk, mapOk, ok, type Result } from '@workbench/shared'
+import { PROJECT_ID } from '@workbench/workspace-core'
 import type { AppearanceChange, ProjectDetail } from '../../../../../shared/dto/projects'
 import { defineTool } from '../define'
 
-const projectId = z.string().min(1).max(64).describe('项目 ID（projects_list 返回的 id）')
+const projectId = z
+  .string()
+  .regex(PROJECT_ID)
+  .describe('项目 ID（26 位 ULID，由 projects_list 返回）')
+const ZOD_CUSTOM = 'custom' as const
 const version = z.string().regex(/^\d{1,6}\.\d{1,6}\.\d{1,6}$/)
 
 /** 修改后返回的摘要：只给改动涉及的字段，完整信息用 project_detail。 */
@@ -58,12 +63,14 @@ export const projectUpdatePacks = defineTool({
     version: version.optional().describe('新版本号，例如 1.2.0'),
     packs: z
       .array(
-        z.object({
-          path: z.string().min(1).max(260),
-          name: z.string().trim().min(1).max(100).optional(),
-          description: z.string().max(1000).optional(),
-          minEngine: version.optional().describe('例如 1.20.0')
-        })
+        z
+          .object({
+            path: z.string().min(1).max(260),
+            name: z.string().trim().min(1).max(100).optional(),
+            description: z.string().max(1000).optional(),
+            minEngine: version.optional().describe('例如 1.20.0')
+          })
+          .strict()
       )
       .max(20)
       .optional()
@@ -103,6 +110,22 @@ export const projectSetCover = defineTool({
       .regex(/^\d{1,20}$/)
       .optional()
       .describe('source 为 platform 时必填')
+  },
+  refine(args, ctx) {
+    if (args.source === 'gradient' && args.preset === undefined) {
+      ctx.addIssue({
+        code: ZOD_CUSTOM,
+        path: ['preset'],
+        message: 'source 为 gradient 时必须提供 preset'
+      })
+    }
+    if (args.source === 'platform' && args.componentId === undefined) {
+      ctx.addIssue({
+        code: ZOD_CUSTOM,
+        path: ['componentId'],
+        message: 'source 为 platform 时必须提供 componentId'
+      })
+    }
   },
   async run(args, { call }) {
     const change = coverChange(args)

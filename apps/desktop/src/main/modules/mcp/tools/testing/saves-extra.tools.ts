@@ -1,13 +1,17 @@
 /** 开发测试扩展与 MCDK 设置工具：仅创建/编辑存档、复制存档、写回项目世界、VS Code 调试配置、历史日志与 MCDK 选项。 */
 import { z } from 'zod'
 import { fail, isOk, mapOk, ok, type Result } from '@workbench/shared'
+import { PROJECT_ID } from '@workbench/workspace-core'
 import type { McdkOptions } from '../../../../../shared/dto/mcdk'
 import type { TestLaunchInput, TestSaveView } from '../../../../../shared/dto/testing'
 import { defaultWorldOptions, relaunchInput, uniqueName } from '../../../../../shared/test-save'
 import { defineTool, type ToolContext } from '../define'
 import { omit } from '../views'
 
-const projectId = z.string().min(1).max(64).describe('项目 ID')
+const projectId = z
+  .string()
+  .regex(PROJECT_ID)
+  .describe('项目 ID（26 位 ULID，由 projects_list 返回）')
 const saveId = z
   .string()
   .regex(/^s[0-9a-f]{10}$/)
@@ -28,13 +32,13 @@ const saveInputSchema = {
     .describe('仅新建时生效：full 完全隔离（默认）、worlds 存档隔离、none 不隔离'),
   gameMode: z.enum(['survival', 'creative', 'adventure']).optional(),
   worldType: z.enum(['infinite', 'flat', 'old']).optional(),
-  seed: z.number().int().nullable().optional(),
+  seed: z.number().int().safe().nullable().optional(),
   cheats: z.boolean().optional(),
   keepInventory: z.boolean().optional(),
   daylightCycle: z.boolean().optional(),
   weatherCycle: z.boolean().optional(),
   resetWorld: z.boolean().optional().describe('地图项目每次启动是否重置世界'),
-  extraProjectIds: z.array(z.string().min(1).max(64)).max(20).optional()
+  extraProjectIds: z.array(z.string().regex(PROJECT_ID)).max(20).optional()
 }
 
 type SaveArgs = z.infer<z.ZodObject<typeof saveInputSchema>>
@@ -107,7 +111,7 @@ export const testingCopy = defineTool({
   description: '复制一个测试存档及其世界目录（游戏运行时不能做），生成新存档记录。',
   input: {
     saveId,
-    suffix: z.string().trim().min(1).max(24).default('副本').describe('副本名称后缀')
+    suffix: z.string().trim().min(1).max(16).default('副本').describe('副本名称后缀')
   },
   run: async (args, { call }) =>
     mapOk(await call('testing:copy', { saveId: args.saveId, suffix: args.suffix }), saveSummary)
@@ -175,6 +179,7 @@ const hotReloadPatch = z
     materials: z.boolean().optional(),
     particles: z.boolean().optional()
   })
+  .strict()
   .optional()
 
 const debuggerPatch = z
@@ -184,14 +189,17 @@ const debuggerPatch = z
         enabled: z.boolean().optional(),
         port: z.number().int().min(1024).max(65535).optional()
       })
+      .strict()
       .optional(),
     ptvsd: z
       .object({
         enabled: z.boolean().optional(),
         port: z.number().int().min(1024).max(65535).optional()
       })
+      .strict()
       .optional()
   })
+  .strict()
   .optional()
 
 export const mcdkOptionsUpdate = defineTool({

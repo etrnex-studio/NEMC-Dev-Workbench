@@ -4,17 +4,18 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NCascader, NForm, NFormItem, NSelect, useMessage } from 'naive-ui'
 import { useEditorState } from '../../composables/use-editor-state'
-import { emptyMedia } from '../../model/form'
 import {
+  dropStaleImagePack,
   effectOptions,
+  emptyMedia,
+  formPackageRule,
+  LABEL_LIMIT,
   lobbySubType,
   modSecondOptions,
+  PRI,
   priTypeOptions,
   subTypeOptions
-} from '../../model/options'
-import { dropStaleImagePack, formPackageRule } from '../../model/package'
-import { LABEL_LIMIT } from '../../model/validate'
-import { PRI } from '../../model/visibility'
+} from '../../../../../../../shared/editor'
 import PackageField from './PackageField.vue'
 import ResourceExtras from './ResourceExtras.vue'
 

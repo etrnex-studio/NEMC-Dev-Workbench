@@ -1,18 +1,8 @@
 import { z } from 'zod'
+import { componentId, idFilter, platformId, uploadId } from '../../../shared/platform-ids.schema'
 
-// ID 会拼进请求路径：作品 ID 为纯数字，其余只允许字母、数字、下划线与连字符
-const itemId = z
-  .string()
-  .trim()
-  .regex(/^\d{1,20}$/)
-const id = z
-  .string()
-  .trim()
-  .regex(/^[A-Za-z0-9_-]{1,64}$/)
-const idFilter = z
-  .string()
-  .trim()
-  .regex(/^[A-Za-z0-9_-]{0,64}$/)
+const itemId = componentId
+const id = platformId
 const text = (max: number) => z.string().max(max)
 // 富文本由主进程按编辑器白名单校验，这里只限总长
 const richHtml = z.string().max(1_000_000)
@@ -182,9 +172,17 @@ export const reviewJoinSchema = z
     itemId,
     // 富文本由主进程按编辑器白名单校验，这里只限总长
     introHtml: z.string().min(1).max(1_000_000),
-    imageIds: z.array(z.uuid()).max(3),
-    videoId: z.uuid().nullable()
+    imageIds: z.array(uploadId).max(3),
+    videoId: uploadId.nullable()
   })
   .strict()
 
 export const uploadKindSchema = z.object({ kind: z.enum(['image', 'video']) }).strict()
+
+export const uploadDataSchema = z
+  .object({
+    kind: z.enum(['image', 'video']),
+    bytes: z.instanceof(Uint8Array).refine((b) => b.byteLength <= 50 * 1024 * 1024),
+    fileName: z.string().trim().min(1).max(200)
+  })
+  .strict()

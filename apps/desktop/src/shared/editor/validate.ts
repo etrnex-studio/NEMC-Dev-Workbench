@@ -1,8 +1,8 @@
-import { richEmpty, richLength } from '../../../../components/domain/rich/rich-length'
 import type { EditorEnv, EditorForm } from './form'
 import { bodyTypeOptions, imageSlots } from './options'
 import { packageMismatch } from './package'
 import { hasChannelPrice } from './price'
+import { richEmpty, richLength } from './rich-length'
 import { PRI, rankMode, type Visibility } from './visibility'
 
 const SECTIONS = [
@@ -84,8 +84,12 @@ const BASIC: readonly Check[] = [
 const PRICE: readonly Check[] = [
   (f, _e, v) => when(v.price && !f.priceType, () => issue('price', 'priceType', 'priceType')),
   (f, e, v) =>
-    when(v.price && rankMode(e) && f.priceType === 'diamond' && f.priceRank < 0, () =>
-      issue('price', 'priceRank', 'priceRank')
+    when(
+      v.price &&
+        rankMode(e) &&
+        f.priceType === 'diamond' &&
+        (f.priceRank < 0 || f.priceRank >= e.ctx.priceRanks.length),
+      () => issue('price', 'priceRank', 'priceRank')
     ),
   (f, e, v) =>
     when(v.price && hasChannelPrice(f, e) && f.channelPrice < f.price, () =>

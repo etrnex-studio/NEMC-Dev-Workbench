@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
-import type { SectionId } from '../model/validate'
+import type { SectionId } from '../../../../../../shared/editor'
 
 /** 分区导航：记录各分区元素，滚动时高亮视口上部的分区，点击时平滑滚动到分区。 */
 export function useSectionNav(order: Ref<readonly SectionId[]>) {

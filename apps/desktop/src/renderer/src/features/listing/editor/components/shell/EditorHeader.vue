@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { NRadioButton, NRadioGroup, NTag, NTooltip } from 'naive-ui'
 import PageHeader from '../../../../../components/base/PageHeader.vue'
 import { useEditorState } from '../../composables/use-editor-state'
-import type { Variant } from '../../model/form'
+import type { Variant } from '../../../../../../../shared/editor'
 
 const emit = defineEmits<{ variant: [value: Variant] }>()
 const { t } = useI18n()

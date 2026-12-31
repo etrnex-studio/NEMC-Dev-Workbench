@@ -192,9 +192,17 @@ export default {
     title: 'Item details',
     desc: 'Version, category, tags and description'
   },
+  platform_editor_context: {
+    title: 'Item editor context',
+    desc: 'Read editor permissions, categories, slot specs, price ranks and tag library'
+  },
   platform_editor_item: {
     title: 'Item editor fields',
     desc: 'Read full editable form fields and media slots of a PE item'
+  },
+  platform_guide_read: {
+    title: 'Read item guide',
+    desc: 'Read title and HTML body of an existing platform item guide'
   },
   platform_review_feedback: { title: 'Review feedback', desc: 'Feedback from the latest review' },
   platform_player_feedback: { title: 'Player feedback', desc: 'Problem reports from players' },
@@ -269,6 +277,10 @@ export default {
   platform_upload_project_package: {
     title: 'Upload project package',
     desc: 'Pack a local project and upload it as a platform resource package'
+  },
+  platform_upload_media: {
+    title: 'Upload platform media',
+    desc: 'Validate local images or videos and upload them for item slots, promotions or review activities'
   },
   platform_editor_save: {
     title: 'Save platform item',

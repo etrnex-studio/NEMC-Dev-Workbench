@@ -4,8 +4,14 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NFormItem, NInputNumber, NSelect } from 'naive-ui'
 import { useEditorState } from '../../composables/use-editor-state'
-import { rankOptions, selectedRank } from '../../model/options'
-import { hasChannelPrice, isPaid, priceReadOnly, roundPrice } from '../../model/price'
+import {
+  hasChannelPrice,
+  isPaid,
+  priceReadOnly,
+  rankOptions,
+  roundPrice,
+  selectedRank
+} from '../../../../../../../shared/editor'
 import FieldNote from '../shell/FieldNote.vue'
 
 const { t } = useI18n()

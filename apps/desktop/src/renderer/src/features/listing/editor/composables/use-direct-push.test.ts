@@ -33,13 +33,13 @@ vi.mock('../editor-api', () => ({
     selfTest: mocks.selfTest
   }
 }))
-vi.mock('../model/form', () => ({
-  formFromItem: (item: { name: string }) => ({ name: item.name, pack: null })
+vi.mock('../../../../../../shared/editor', () => ({
+  formFromItem: (item: { name: string }) => ({ name: item.name, pack: null }),
+  toFormInput: () => ({}),
+  packageCategory: () => ({ priType: 2, subType: 21 }),
+  validate: () => [],
+  visibility: () => ({})
 }))
-vi.mock('../model/input', () => ({ toFormInput: () => ({}) }))
-vi.mock('../model/package', () => ({ packageCategory: () => ({ priType: 2, subType: 21 }) }))
-vi.mock('../model/validate', () => ({ validate: () => [] }))
-vi.mock('../model/visibility', () => ({ visibility: () => ({}) }))
 
 describe('useDirectPush', () => {
   beforeEach(() => {

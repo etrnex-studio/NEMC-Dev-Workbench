@@ -9,7 +9,7 @@ import {
 } from '@workbench/mcp-server'
 import type { McpCallView, McpExposureMode, McpPermission } from '../../../shared/dto/mcp'
 import type { Logger } from '../../infra/logger'
-import { argsOf, type ApprovalAnswer, type Approvals } from './mcp.approval'
+import { argsOf, truncateApprovalArgs, type ApprovalAnswer, type Approvals } from './mcp.approval'
 import { parseSessionExposure, selectExposedTools } from './mcp.exposure'
 import {
   DISCOVER_TOOL_NAME,
@@ -98,23 +98,52 @@ function shouldSkipApproval(deps: ToolHostDeps, tool: McpTool): boolean {
   return Boolean(deps.unrestricted?.()) || deps.permission(tool) !== 'ask'
 }
 
+type IdentitySnapshot = { readonly platformKey: string; readonly name: string } | null
+
+function approvalArgsFor(
+  deps: ToolHostDeps,
+  tool: McpTool,
+  payload: { readonly args: Record<string, unknown>; readonly prepared: unknown }
+) {
+  if (!tool.formatApprovalArgs) return argsOf(payload.args)
+  try {
+    return truncateApprovalArgs(tool.formatApprovalArgs(payload.args, payload.prepared))
+  } catch (error) {
+    deps.logger.warn('mcp', `${tool.name} 生成审批摘要失败，回退原始参数：${String(error)}`)
+    return argsOf(payload.args)
+  }
+}
+
+async function verifyAccountUnchanged(
+  deps: ToolHostDeps,
+  before: IdentitySnapshot
+): Promise<'allow' | 'accountChanged'> {
+  const after = await deps.identity()
+  return after?.platformKey === before?.platformKey ? 'allow' : 'accountChanged'
+}
+
 async function approveToolCall(
   deps: ToolHostDeps,
   tool: McpTool,
-  call: { readonly args: Record<string, unknown>; readonly client: McpClient | null }
+  call: {
+    readonly args: Record<string, unknown>
+    readonly prepared: unknown
+    readonly client: McpClient | null
+    readonly before: IdentitySnapshot | undefined
+  }
 ): Promise<Answer> {
-  if (shouldSkipApproval(deps, tool)) return 'allow'
-  const before = await deps.identity()
+  if (shouldSkipApproval(deps, tool)) {
+    return call.before === undefined ? 'allow' : verifyAccountUnchanged(deps, call.before)
+  }
+  const before = call.before === undefined ? await deps.identity() : call.before
   const answer = await deps.approvals.ask({
     tool: tool.name,
     risk: tool.risk,
     client: call.client?.name ?? null,
     account: before?.name ?? null,
-    args: argsOf(call.args)
+    args: approvalArgsFor(deps, tool, { args: call.args, prepared: call.prepared })
   })
-  if (answer !== 'allow') return answer
-  const after = await deps.identity()
-  return after?.platformKey === before?.platformKey ? 'allow' : 'accountChanged'
+  return answer === 'allow' ? verifyAccountUnchanged(deps, before) : answer
 }
 
 function validateToolArgs(
@@ -130,6 +159,27 @@ function validateToolArgs(
     : { ok: false, message: describeIssues(parsed.error) }
 }
 
+async function runPreflight(
+  deps: ToolHostDeps,
+  tool: McpTool,
+  args: Record<string, unknown>
+): Promise<
+  | { readonly ok: true; readonly prepared: unknown }
+  | { readonly ok: false; readonly outcome: 'invalid' | 'failed'; readonly result: ToolResult }
+> {
+  if (!tool.preflight) return { ok: true, prepared: undefined }
+  const pre = await tool.preflight(args, deps.ctx).catch((error: unknown) => {
+    deps.logger.error('mcp', `${tool.name} 前置校验失败：${String(error)}`)
+    return fail('internal', '工具前置校验时发生内部错误')
+  })
+  if (isOk(pre)) return { ok: true, prepared: pre.value }
+  return {
+    ok: false,
+    outcome: pre.kind === 'invalid' ? 'invalid' : 'failed',
+    result: renderOutput(pre)
+  }
+}
+
 async function invokeTool(
   deps: ToolHostDeps,
   tool: McpTool,
@@ -142,14 +192,24 @@ async function invokeTool(
   if (!parsed.ok) {
     return { outcome: 'invalid' as const, result: errorResult(parsed.message) }
   }
-  const answer = await approveToolCall(deps, tool, { args: parsed.data, client: call.client })
+  const before = tool.preflight ? await deps.identity() : undefined
+  const pre = await runPreflight(deps, tool, parsed.data)
+  if (!pre.ok) {
+    return { outcome: pre.outcome, result: pre.result }
+  }
+  const answer = await approveToolCall(deps, tool, {
+    args: parsed.data,
+    prepared: pre.prepared,
+    client: call.client,
+    before
+  })
   if (answer !== 'allow') {
     return { outcome: OUTCOMES[answer], result: errorResult(REFUSED[answer]) }
   }
   if (deps.permission(tool) === 'deny') {
     return { outcome: 'disabled' as const, result: errorResult(DISABLED) }
   }
-  const output = await tool.run(parsed.data, deps.ctx).catch((error: unknown) => {
+  const output = await tool.run(parsed.data, deps.ctx, pre.prepared).catch((error: unknown) => {
     deps.logger.error('mcp', `${tool.name} 执行失败：${String(error)}`)
     return fail('internal', '工具执行时发生内部错误')
   })

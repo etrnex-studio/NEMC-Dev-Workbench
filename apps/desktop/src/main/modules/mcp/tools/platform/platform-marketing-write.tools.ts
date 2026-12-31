@@ -1,13 +1,13 @@
 /** 开发者平台营销推广类写入工具：提交推广位申请、报名秒杀、报名/取消折扣活动、报名评测活动。 */
 import { z } from 'zod'
 import { fail } from '@workbench/shared'
+import { idFilter, platformId, uploadId } from '../../../../../shared/platform-ids.schema'
 import { defineTool } from '../define'
 import { itemId } from './platform.tools'
 
 const CONFIRM =
   '这是对开发者平台营销活动的写入操作：只在用户明确要求时调用；未开启“强制解禁权限”时只能每次询问或停用，被拒绝时不要重试。'
-
-const platformId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
+const ZOD_CUSTOM = 'custom' as const
 
 export const platformPromotionSubmit = defineTool({
   name: 'platform_promotion_submit',
@@ -76,8 +76,25 @@ export const platformDiscountJoin = defineTool({
       .max(100)
       .optional()
       .describe('报名时必填：折扣百分比（如 80 表示 8 折）'),
-    partitionId: z.string().max(64).default('').describe('可选分区 ID'),
+    partitionId: idFilter.default('').describe('可选分区 ID'),
     intro: z.string().max(200).default('').describe('活动推荐语')
+  },
+  refine(args, ctx) {
+    if (args.action !== 'join') return
+    if (!args.moduleId) {
+      ctx.addIssue({
+        code: ZOD_CUSTOM,
+        path: ['moduleId'],
+        message: 'action=join 时必须提供 moduleId'
+      })
+    }
+    if (args.discount === undefined) {
+      ctx.addIssue({
+        code: ZOD_CUSTOM,
+        path: ['discount'],
+        message: 'action=join 时必须提供 discount'
+      })
+    }
   },
   async run(args, { call }) {
     if (args.action === 'cancel') {
@@ -113,11 +130,11 @@ export const platformReviewActivityJoin = defineTool({
     itemId,
     introHtml: z.string().min(1).max(1_000_000).describe('作品介绍富文本 HTML'),
     imageIds: z
-      .array(z.uuid())
+      .array(uploadId)
       .max(3)
       .default([])
       .describe('已上传的配图 uploadId 列表（最多 3 张）'),
-    videoId: z.uuid().nullable().default(null).describe('已上传的配图视频 uploadId，可选')
+    videoId: uploadId.nullable().default(null).describe('已上传的配图视频 uploadId，可选')
   },
   run: async (args, { call }) => call('review-activity:join', args)
 })

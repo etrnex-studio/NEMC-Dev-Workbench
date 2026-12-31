@@ -1,9 +1,7 @@
 /** 从项目页进入编辑页：用项目打包的资源包推送、新建后关联到项目、保存后自测。 */
 import { PROJECT_KINDS } from '@workbench/shared'
 import type { PlatformDraftView } from '../../../../../../shared/dto/projects'
-import type { EditorEnv, EditorForm } from './form'
-import { lobbySubType } from './options'
-import { PRI } from './visibility'
+import { lobbySubType, PRI, type EditorEnv, type EditorForm } from '../../../../../../shared/editor'
 
 export interface ProjectLink {
   readonly projectId: string

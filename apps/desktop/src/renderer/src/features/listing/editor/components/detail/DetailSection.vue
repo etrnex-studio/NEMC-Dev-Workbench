@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import RichEditor from '../../../../../components/domain/rich/RichEditor.vue'
 import { useEditorState } from '../../composables/use-editor-state'
 import { useUploads } from '../../composables/use-uploads'
-import { INFO_LIMIT } from '../../model/validate'
+import { INFO_LIMIT } from '../../../../../../../shared/editor'
 import FieldNote from '../shell/FieldNote.vue'
 import PreviewDialog from './PreviewDialog.vue'
 

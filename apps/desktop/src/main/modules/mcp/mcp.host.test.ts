@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { ok } from '@workbench/shared'
+import { fail, ok } from '@workbench/shared'
 import type { McpPermission } from '../../../shared/dto/mcp'
 import type { Logger } from '../../infra/logger'
 import { createApprovals } from './mcp.approval'
@@ -395,5 +395,203 @@ describe('分面暴露与双元工具', () => {
       .map((t) => t.name)
     expect(barePlugins).toHaveLength(12)
     expect(barePlugins.slice(0, 10).every((n) => n.endsWith('_t0'))).toBe(true)
+  })
+})
+
+describe('defineTool 前置校验与审批摘要钩子', () => {
+  it('refine 失败在确认弹窗之前拦截，approvals.pending 保持为空且记为 invalid', async () => {
+    const runSpy = vi.fn(async () => ok('done'))
+    const gated = defineTool({
+      name: 'gated_refine',
+      group: 'platform',
+      risk: 'platform',
+      title: '跨字段校验工具',
+      description: '验证 refine 在审批前拦截',
+      input: {
+        action: z.enum(['join', 'cancel']),
+        discount: z.number().int().optional()
+      },
+      refine(args, ctx) {
+        if (args.action === 'join' && args.discount === undefined) {
+          ctx.addIssue({ code: 'custom', path: ['discount'], message: 'join 时必须传 discount' })
+        }
+      },
+      run: runSpy
+    })
+    const changed = vi.fn()
+    const record = vi.fn()
+    const approvals = createApprovals({ changed, focus: () => {}, timeoutMs: 1000, limit: 2 })
+    const host = createToolHost({
+      tools: [gated],
+      permission: () => 'ask',
+      approvals,
+      identity: async () => ({ platformKey: 'a'.repeat(64), name: '甲' }),
+      ctx: { call: vi.fn() as never },
+      record,
+      logger: silent
+    })
+
+    const res = await host.call(call('gated_refine', { action: 'join' }))
+    expect(res).toMatchObject({ isError: true })
+    expect(JSON.stringify(res)).toContain('discount')
+    expect(approvals.pending()).toHaveLength(0)
+    expect(changed).not.toHaveBeenCalled()
+    expect(runSpy).not.toHaveBeenCalled()
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tool: 'gated_refine', outcome: 'invalid' })
+    )
+  })
+
+  it('preflight 返回 invalid 或非 invalid 失败时均在弹窗前拦截，分别记为 invalid 与 failed', async () => {
+    const runSpy = vi.fn(async (_prepared?: unknown) => ok('done'))
+    const preflighted = defineTool({
+      name: 'preflight_tool',
+      group: 'platform',
+      risk: 'platform',
+      title: '异步前置校验工具',
+      description: '验证 preflight 在审批前拦截并传 prepared 给 run',
+      input: { mode: z.enum(['bad', 'fail', 'good']) },
+      async preflight(args) {
+        if (args.mode === 'bad') return fail('invalid', '字段不合法', { code: 'invalid_request' })
+        if (args.mode === 'fail') return fail('rejected', '远端上下文失败', { code: 'error' })
+        return ok({ summary: '已准备' })
+      },
+      formatApprovalArgs(_args, prepared) {
+        return [{ key: 'summary', value: prepared.summary }]
+      },
+      run: async (_args, _ctx, prepared) => {
+        runSpy(prepared)
+        return ok(prepared)
+      }
+    })
+    const changed = vi.fn()
+    const record = vi.fn()
+    const approvals = createApprovals({ changed, focus: () => {}, timeoutMs: 1000, limit: 2 })
+    const host = createToolHost({
+      tools: [preflighted],
+      permission: () => 'ask',
+      approvals,
+      identity: async () => ({ platformKey: 'a'.repeat(64), name: '甲' }),
+      ctx: { call: vi.fn() as never },
+      record,
+      logger: silent
+    })
+
+    const badRes = await host.call(call('preflight_tool', { mode: 'bad' }))
+    expect(badRes).toMatchObject({ isError: true })
+    expect(approvals.pending()).toHaveLength(0)
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tool: 'preflight_tool', outcome: 'invalid' })
+    )
+
+    const failRes = await host.call(call('preflight_tool', { mode: 'fail' }))
+    expect(failRes).toMatchObject({ isError: true })
+    expect(approvals.pending()).toHaveLength(0)
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tool: 'preflight_tool', outcome: 'failed' })
+    )
+    expect(runSpy).not.toHaveBeenCalled()
+
+    const pending = host.call(call('preflight_tool', { mode: 'good' }))
+    await vi.waitFor(() => expect(approvals.pending()).toHaveLength(1))
+    expect(approvals.pending()[0]?.args).toEqual([{ key: 'summary', value: '已准备' }])
+    approvals.answer(approvals.pending()[0]?.id ?? '', true)
+    expect(await pending).toMatchObject({ content: [{ text: '{\n  "summary": "已准备"\n}' }] })
+    expect(runSpy).toHaveBeenCalledWith({ summary: '已准备' })
+  })
+
+  it('preflight 期间切换账号在免弹窗与弹窗模式下均拦截为 accountChanged', async () => {
+    const account = { platformKey: 'a'.repeat(64), name: '甲' }
+    const runSpy = vi.fn(async () => ok('done'))
+    const switching = defineTool({
+      name: 'preflight_switch',
+      group: 'platform',
+      risk: 'platform',
+      title: '切换账号预检测试',
+      description: '验证 preflight 期间切号防 TOCTOU',
+      input: {},
+      async preflight() {
+        Object.assign(account, { platformKey: 'b'.repeat(64), name: '乙' })
+        return ok({ prepared: true })
+      },
+      run: runSpy
+    })
+    const record = vi.fn()
+    const approvals = createApprovals({
+      changed: () => {},
+      focus: () => {},
+      timeoutMs: 1000,
+      limit: 2
+    })
+    const host = createToolHost({
+      tools: [switching],
+      permission: () => 'allow',
+      approvals,
+      identity: async () => ({ ...account }),
+      ctx: { call: vi.fn() as never },
+      record,
+      logger: silent
+    })
+
+    const res = await host.call(call('preflight_switch', {}))
+    expect(res).toMatchObject({ isError: true })
+    expect(runSpy).not.toHaveBeenCalled()
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tool: 'preflight_switch', outcome: 'accountChanged' })
+    )
+  })
+
+  it('formatApprovalArgs 抛异常时回退 argsOf，超长自定义值被截断', async () => {
+    const throwing = defineTool({
+      name: 'fmt_throw',
+      group: 'platform',
+      risk: 'platform',
+      title: '异常摘要回退',
+      description: '测试 formatApprovalArgs 异常回退',
+      input: { id: z.string() },
+      formatApprovalArgs() {
+        throw new Error('boom')
+      },
+      run: async () => ok('ok')
+    })
+    const huge = defineTool({
+      name: 'fmt_huge',
+      group: 'platform',
+      risk: 'platform',
+      title: '超长摘要截断',
+      description: '测试 formatApprovalArgs 截断',
+      input: {},
+      formatApprovalArgs() {
+        return [{ key: 'summary', value: 'x'.repeat(5000) }]
+      },
+      run: async () => ok('ok')
+    })
+    const approvals = createApprovals({
+      changed: () => {},
+      focus: () => {},
+      timeoutMs: 1000,
+      limit: 2
+    })
+    const host = createToolHost({
+      tools: [throwing, huge],
+      permission: () => 'ask',
+      approvals,
+      identity: async () => ({ platformKey: 'a'.repeat(64), name: '甲' }),
+      ctx: { call: vi.fn() as never },
+      record: vi.fn(),
+      logger: silent
+    })
+
+    const p1 = host.call(call('fmt_throw', { id: '42' }))
+    await vi.waitFor(() => expect(approvals.pending()).toHaveLength(1))
+    expect(approvals.pending()[0]?.args).toEqual([{ key: 'id', value: '42' }])
+    approvals.answer(approvals.pending()[0]?.id ?? '', true)
+    expect(await p1).not.toMatchObject({ isError: true })
+
+    const p2 = host.call(call('fmt_huge', {}))
+    await vi.waitFor(() => expect(approvals.pending()).toHaveLength(1))
+    expect(approvals.pending()[0]?.args[0]?.value.length).toBe(4001)
+    approvals.answer(approvals.pending()[0]?.id ?? '', true)
+    expect(await p2).not.toMatchObject({ isError: true })
   })
 })

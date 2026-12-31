@@ -11,7 +11,7 @@ import { useRequest } from '../../../../../composables/use-request'
 import { useConfirm } from '../../../../../composables/use-confirm'
 import { useEditorState } from '../../composables/use-editor-state'
 import { editorApi } from '../../editor-api'
-import type { GuideRow } from '../../model/form'
+import type { GuideRow } from '../../../../../../../shared/editor'
 import GuideDialog, { type GuideDraftValue } from './GuideDialog.vue'
 import { tableScrollX } from '../../../../../components/base/table-width'
 

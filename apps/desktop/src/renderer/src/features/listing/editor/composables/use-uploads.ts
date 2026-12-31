@@ -10,7 +10,7 @@ import { NO_CATEGORY } from '../../../../../../shared/editor-package'
 import { richDropFileName } from '../../../../components/domain/rich/use-rich-image-drop'
 import { useRequest } from '../../../../composables/use-request'
 import { editorApi } from '../editor-api'
-import type { MediaState } from '../model/form'
+import type { MediaState } from '../../../../../../shared/editor'
 
 const toMedia = (upload: EditorUpload): MediaState => ({
   ref: { kind: 'upload', uploadId: upload.uploadId },

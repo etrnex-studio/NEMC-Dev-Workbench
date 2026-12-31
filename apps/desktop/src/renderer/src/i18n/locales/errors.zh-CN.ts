@@ -217,6 +217,16 @@ export default {
   rich_too_long: '富文本内容过长',
   rich_malformed: '富文本格式不正确',
   rich_unsupported: '富文本含有不支持的内容：{item}',
+  media_unsafe_path: '媒体路径不安全或包含符号链接：{path}',
+  media_file_missing: '找不到媒体文件或目录：{path}',
+  media_not_regular_file: '目标路径不是普通文件：{path}',
+  media_empty_file: '媒体文件内容为空：{path}',
+  media_promo_missing: '宣传图目录缺少必需文件：{file}',
+  media_slot_disallowed: '当前类别不允许使用图片槽位 {slotId}',
+  media_dimension_mismatch: '图片尺寸应为 {expected}，实际为 {actual}',
+  media_video_invalid: '视频文件不符合要求：{reason}',
+  media_upload_partial_failure:
+    '批量上传部分失败：已成功 {succeeded} 项，失败第 {failedIndex} 项，未尝试 {remaining} 项',
   // 项目信息
   name_required: '名称不能为空',
   unknown_pack: '项目里没有这个包：{path}',

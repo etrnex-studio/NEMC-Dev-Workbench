@@ -11,7 +11,7 @@ import type {
 } from '../../../../../shared/dto/marketing'
 import RichEditor from '../../../components/domain/rich/RichEditor.vue'
 import { useRichImageDrop } from '../../../components/domain/rich/use-rich-image-drop'
-import { richEmpty } from '../../../components/domain/rich/rich-length'
+import { richEmpty } from '../../../../../shared/editor'
 import { useRequest } from '../../../composables/use-request'
 import { formatDate } from '../../../lib/date-format'
 import { periodOf } from './calendar-rules'

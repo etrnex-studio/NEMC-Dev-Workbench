@@ -6,8 +6,7 @@ import { NButton, NDatePicker, NInputNumber, NTag, useMessage } from 'naive-ui'
 import { Plus } from 'lucide-vue-next'
 import { formatDate } from '../../../../../lib/date-format'
 import { useEditorState } from '../../composables/use-editor-state'
-import { discountBounds } from '../../model/options'
-import { discounted, hasChannelPrice } from '../../model/price'
+import { discountBounds, discounted, hasChannelPrice } from '../../../../../../../shared/editor'
 import FieldNote from '../shell/FieldNote.vue'
 
 const { t } = useI18n()

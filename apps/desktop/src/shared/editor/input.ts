@@ -1,4 +1,4 @@
-import type { EditorFormInput, MediaRef, ResourceRef } from '../../../../../../shared/dto/editor'
+import type { EditorFormInput, MediaRef, ResourceRef } from '../dto/editor'
 import type { EditorEnv, EditorForm } from './form'
 import { lobbyInput } from './lobby'
 import { imageSlots } from './options'

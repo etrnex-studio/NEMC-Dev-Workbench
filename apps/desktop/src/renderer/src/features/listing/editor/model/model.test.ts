@@ -5,19 +5,26 @@ import type {
   EditorUser,
   SubTypeConfig
 } from '../../../../../../shared/dto/editor'
-import { emptyForm, type EditorEnv, type EditorForm } from './form'
-import { toFormInput } from './input'
 import {
   bodyTypeOptions,
   discountBounds,
+  dropStaleImagePack,
+  emptyForm,
+  formPackageRule,
   imageSlots,
   lobbySubType,
-  priTypeOptions
-} from './options'
-import { dropStaleImagePack, formPackageRule, packageCategory } from './package'
-import { priceTypeOptions, roundPrice, switchPriceType } from './price'
-import { tagLength, validate } from './validate'
-import { visibility } from './visibility'
+  packageCategory,
+  priceTypeOptions,
+  priTypeOptions,
+  roundPrice,
+  switchPriceType,
+  tagLength,
+  toFormInput,
+  validate,
+  visibility,
+  type EditorEnv,
+  type EditorForm
+} from '../../../../../../shared/editor'
 
 const user = (patch: Partial<EditorUser> = {}): EditorUser =>
   ({
@@ -175,6 +182,17 @@ describe('校验', () => {
 
   it('标签长度按字符数加汉字数', () => {
     expect(tagLength('科技abc')).toBe(7)
+  })
+
+  it('档位模式下钻石 priceRank 越界或为负时校验失败', () => {
+    const e = env()
+    expect(keys(e, filled(e, { priceType: 'diamond', priceRank: -1 }))).toEqual([
+      'editor.rules.priceRank'
+    ])
+    expect(keys(e, filled(e, { priceType: 'diamond', priceRank: 99 }))).toEqual([
+      'editor.rules.priceRank'
+    ])
+    expect(keys(e, filled(e, { priceType: 'diamond', priceRank: 1 }))).toEqual([])
   })
 })
 
