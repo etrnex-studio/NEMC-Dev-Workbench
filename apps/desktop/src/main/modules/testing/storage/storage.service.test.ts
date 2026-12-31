@@ -69,4 +69,40 @@ describe('测试数据的整体统计与清理', () => {
     expect(savesDone.kind).toBe('ok')
     expect(publish).toHaveBeenCalledWith('testing:changed', { projectId: P1 })
   })
+
+  it('并发 view（按项目）与 usage 复用在途 Promise', async () => {
+    let releaseRoot: () => void = () => undefined
+    const rootGate = new Promise<void>((resolve) => {
+      releaseRoot = resolve
+    })
+    const rootSpy = vi.fn(async () => {
+      await rootGate
+      return ok(root)
+    })
+    const base = ctxOf(false)
+    const ctx = {
+      ...base,
+      deps: {
+        ...base.deps,
+        storage: { ...base.deps.storage, root: rootSpy }
+      }
+    } as unknown as TestingCtx
+
+    const storage = createProjectStorage(ctx)
+    const data = createTestData(ctx)
+    const v1 = storage.view(P1)
+    const v2 = storage.view(P1)
+    const u1 = data.usage()
+    const u2 = data.usage()
+    expect(v1).toBe(v2)
+    expect(u1).toBe(u2)
+
+    releaseRoot()
+    const [rv1, rv2, ru1, ru2] = await Promise.all([v1, v2, u1, u2])
+    expect(rootSpy).toHaveBeenCalledTimes(2)
+    expect(rv1.kind === 'ok' && rv1.value.usage).toEqual({ saves: 10, logs: 5 })
+    expect(rv2.kind === 'ok' && rv2.value.usage).toEqual({ saves: 10, logs: 5 })
+    expect(ru1).toEqual({ saves: 17, logs: 8 })
+    expect(ru2).toEqual({ saves: 17, logs: 8 })
+  })
 })

@@ -357,4 +357,51 @@ describe('runIsolated', () => {
     await service.status()
     expect(run).toHaveBeenCalledTimes(1)
   })
+
+  it('early-exits on high-priority 2.7 and caps concurrency to 2 on fallback candidates', async () => {
+    const py27 = exe('Python27')
+    const py3a = exe('py311')
+    const py3b = exe('py312')
+    const fast = setup({
+      pythons: {
+        [py27]: { version: '2.7.18', pylint: PYLINT_193, sdk: '1.0' },
+        [py3a]: { version: '3.11.4' },
+        [py3b]: { version: '3.12.1' }
+      },
+      onPath: [py3a, py3b]
+    })
+    expect((await fast.service.status()).path).toBe(py27)
+    expect(fast.run.mock.calls.filter(([, args]) => args.includes('-c')).map(([f]) => f)).toEqual([
+      py27
+    ])
+
+    files.delete(py27)
+    const fallbacks = ['a', 'b', 'c', 'd', 'e', 'f'].map((k) => exe(`other_${k}`))
+    let active = 0
+    let maxActive = 0
+    const probed: string[] = []
+    const slow = setup({
+      pythons: {
+        [fallbacks[0]!]: { version: '3.10.0' },
+        [fallbacks[1]!]: { version: '2.7.18', pylint: PYLINT_193, sdk: '1.0' },
+        [fallbacks[2]!]: { version: '3.11.0' },
+        [fallbacks[3]!]: { version: '3.12.0' }
+      },
+      onPath: fallbacks
+    })
+    const orig = slow.run.getMockImplementation()!
+    slow.run.mockImplementation(async (file, args, opts) => {
+      if (args.includes('-c')) {
+        probed.push(file)
+        active += 1
+        maxActive = Math.max(maxActive, active)
+        await new Promise((r) => setTimeout(r, 15))
+        active -= 1
+      }
+      return orig(file, args, opts)
+    })
+    expect((await slow.service.status()).path).toBe(fallbacks[1])
+    expect(maxActive).toBeLessThanOrEqual(2)
+    expect(probed.length).toBeLessThan(fallbacks.length)
+  })
 })

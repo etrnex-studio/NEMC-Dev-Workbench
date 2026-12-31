@@ -19,9 +19,58 @@ export interface McStudioLocatorOptions {
   readonly platform?: NodeJS.Platform
   readonly checkDir?: (path: string) => Promise<boolean>
   readonly checkDrive?: (driveRoot: string) => Promise<boolean>
+  /** 单个盘符探测超时毫秒数，防止断连网络盘或休眠磁盘阻塞扫描。 */
+  readonly driveTimeoutMs?: number
 }
 
 const REGISTRY_KEY = 'HKCU\\SOFTWARE\\Netease\\MCStudio'
+const DRIVE_LETTERS = [...'CDEFGHIJKLMNOPQRSTUVWXYZ']
+const DRIVE_BATCH_SIZE = 6
+const DEFAULT_DRIVE_TIMEOUT_MS = 500
+
+function withTimeout<T>(task: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms)
+    timer.unref?.()
+  })
+  return Promise.race([
+    task
+      .catch(() => fallback)
+      .finally(() => {
+        if (timer !== undefined) clearTimeout(timer)
+      }),
+    timeout
+  ])
+}
+
+async function probeDriveDownload(
+  letter: string,
+  deps: Required<McStudioLocatorOptions>
+): Promise<string | null> {
+  const driveRoot = `${letter}:\\`
+  const candidate = `${letter}:\\MCStudioDownload`
+  const found = await withTimeout(
+    deps.checkDrive(driveRoot).then((present) => (present ? deps.checkDir(candidate) : false)),
+    deps.driveTimeoutMs,
+    false
+  )
+  return found ? candidate : null
+}
+
+/** 按盘符顺序分批并行探测，单盘超时即跳过；命中即提前返回，不等待慢盘或后续批次。 */
+async function scanDrives(deps: Required<McStudioLocatorOptions>): Promise<string | null> {
+  for (let i = 0; i < DRIVE_LETTERS.length; i += DRIVE_BATCH_SIZE) {
+    const batch = DRIVE_LETTERS.slice(i, i + DRIVE_BATCH_SIZE).map((letter) =>
+      probeDriveDownload(letter, deps)
+    )
+    for (const pending of batch) {
+      const hit = await pending
+      if (hit) return hit
+    }
+  }
+  return null
+}
 
 /** `reg query` 的输出：`    DownloadPath    REG_SZ    <下载目录>`。 */
 function parseRegValue(output: string, name: string): string | null {
@@ -48,12 +97,8 @@ async function probeMcStudio(
   if (fromRegistry && (await deps.checkDir(fromRegistry))) {
     return { downloadPath: fromRegistry, source: 'registry', installPath }
   }
-  for (const letter of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
-    const candidate = `${letter}:\\MCStudioDownload`
-    const found = (await deps.checkDrive(`${letter}:\\`)) && (await deps.checkDir(candidate))
-    if (found) return { downloadPath: candidate, source: 'drive', installPath }
-  }
-  return null
+  const fromDrive = await scanDrives(deps)
+  return fromDrive ? { downloadPath: fromDrive, source: 'drive', installPath } : null
 }
 
 /**
@@ -73,7 +118,8 @@ export function createMcStudioLocator(
         access(root).then(
           () => true,
           () => false
-        ))
+        )),
+    driveTimeoutMs: options.driveTimeoutMs ?? DEFAULT_DRIVE_TIMEOUT_MS
   }
   let cached: McStudioLocation | null | undefined
   let inflight: Promise<McStudioLocation | null> | null = null

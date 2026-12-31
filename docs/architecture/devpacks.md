@@ -37,7 +37,7 @@
 
 ### 3.1 `mcstudio-locator` 会话缓存
 
-`main/infra/mcstudio-locator.ts` 在首次探测时执行 `reg.exe query` 与盘符扫描，并将结果缓存在会话内存中，同时合并并发探测请求（`inflight`）。后续调用先用轻量的 `isDirectory(cached.downloadPath)` 验证目录仍存在即直接返回，仅当缓存目录失效或显式传入 `forceRefresh: true` 时重新探测。
+`main/infra/mcstudio-locator.ts` 在首次探测时执行 `reg.exe query`；注册表未命中时按盘符顺序分批并行探测（每盘附带短超时，避免断连网络盘或休眠硬盘挂起），并将结果缓存在会话内存中，同时合并并发探测请求（`inflight`）。后续调用先用轻量的 `isDirectory(cached.downloadPath)` 验证目录仍存在即直接返回，仅当缓存目录失效或显式传入 `forceRefresh: true` 时重新探测。
 
 ### 3.2 扫描缓存与两阶段无阻塞返回
 

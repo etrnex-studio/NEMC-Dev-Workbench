@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { moveTree, removeTree, sweepTemp, treeSize } from './fs-tree'
+import { moveTree, removeTree, sweepTemp, treeSize, treeSizeSum } from './fs-tree'
 
 let root: string
 
@@ -28,8 +28,10 @@ async function fixture(): Promise<{ source: string; save: string }> {
 
 describe('目录树', () => {
   it('统计大小时不进入联接', async () => {
-    const { save } = await fixture()
+    const { save, source } = await fixture()
     expect(await treeSize(save)).toBe(5)
+    expect(await treeSizeSum([save, source, join(root, 'missing')])).toBe(13)
+    expect(await treeSizeSum([])).toBe(0)
   })
 
   it('删除时只摘掉联接，源码保留', async () => {

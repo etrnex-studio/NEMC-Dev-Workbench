@@ -17,6 +17,7 @@ import { loadLicenseReport } from './infra/license-report'
 import { createLogger, type Logger } from './infra/logger'
 import { resolvePaths, type AppPaths } from './infra/paths'
 import { createPeriodicRuntime, type PeriodicTaskFactory } from './infra/periodic-task'
+import { disposeProcessWorkerHost } from './infra/process-worker-host'
 import { createPublicFetch } from './infra/public-fetch'
 import { createSecretStore } from './infra/secret-store'
 import { createVsCodeLauncher } from './infra/vscode-launcher'
@@ -226,6 +227,7 @@ function createBootstrapMcpAndAgent(input: BootstrapMcpInput) {
       agentChat.dispose()
       input.studioEditor.dispose()
       await Promise.allSettled([input.local.stop(), mcp.stop()])
+      disposeProcessWorkerHost()
     }
   }
 }

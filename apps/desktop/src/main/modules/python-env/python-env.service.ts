@@ -83,20 +83,80 @@ async function custom(deps: PythonEnvDeps, dir: WorkDir, path: string): Promise<
     : { ...found, state: 'invalid' }
 }
 
-/** 候选同时确认版本，按顺序取第一个 2.7；都不是时报告第一个能运行的解释器，让用户知道找到的是什么。 */
-async function auto(deps: PythonEnvDeps, dir: WorkDir): Promise<PythonEnvStatus> {
-  const probed = await Promise.all(
-    (await candidates(deps, dir.cwd)).map(async (path) => {
-      const py: Interpreter = { run: deps.run, path, dir }
-      return { py, pythonVersion: await pythonVersionOf(py) }
+/** 其余候选的并发探测上限；避免同时拉起过多 python.exe。 */
+const PROBE_CONCURRENCY = 2
+/** 路径中明确带有 Python 2 / 2.7 标识的高优先级候选。 */
+const LIKELY_PY27 = /(?:^|[\\/])(?:python2(?:\.?7)?|py2\.?7)(?:[\\/.]|$)/i
+
+interface ProbedCandidate {
+  readonly py: Interpreter
+  readonly pythonVersion: string | null
+}
+
+/** 受限并发探测其余候选，找到第一个 2.7 立即停止拉起新进程。 */
+async function probeRest(
+  indices: readonly number[],
+  probeAt: (index: number) => Promise<ProbedCandidate>
+): Promise<number | null> {
+  if (!indices.length) return null
+  let found27: number | null = null
+  let cursor = 0
+  const workerCount = Math.min(PROBE_CONCURRENCY, indices.length)
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (found27 === null && cursor < indices.length) {
+        const index = indices[cursor++]!
+        const probed = await probeAt(index)
+        if (probed.pythonVersion && isPython27(probed.pythonVersion)) {
+          if (found27 === null || index < found27) found27 = index
+          return
+        }
+      }
     })
   )
-  const py27 = probed.find((p) => p.pythonVersion && isPython27(p.pythonVersion))
-  const chosen = py27 ?? probed.find((p) => p.pythonVersion)
+  return found27
+}
+
+/**
+ * 优先逐个探测像 2.7 的高优先级候选，其余候选以受限并发探测；
+ * 命中第一个 2.7 立即提前结束，都不为 2.7 时按原始候选顺序报告第一个可运行的解释器。
+ */
+async function auto(deps: PythonEnvDeps, dir: WorkDir): Promise<PythonEnvStatus> {
+  const list = await candidates(deps, dir.cwd)
+  if (!list.length) return base(null)
+
+  const results: (ProbedCandidate | undefined)[] = Array.from({ length: list.length })
+  const highPriority: number[] = []
+  const rest: number[] = []
+  list.forEach((path, i) => (LIKELY_PY27.test(path) ? highPriority : rest).push(i))
+
+  const probeAt = async (index: number): Promise<ProbedCandidate> => {
+    const py: Interpreter = { run: deps.run, path: list[index]!, dir }
+    const probed = { py, pythonVersion: await pythonVersionOf(py) }
+    results[index] = probed
+    return probed
+  }
+
+  let found27Index: number | null = null
+  for (const index of highPriority) {
+    const probed = await probeAt(index)
+    if (probed.pythonVersion && isPython27(probed.pythonVersion)) {
+      found27Index = index
+      break
+    }
+  }
+  if (found27Index === null) found27Index = await probeRest(rest, probeAt)
+
+  const py27 = found27Index !== null ? results[found27Index] : undefined
+  const chosen = py27 ?? results.find((p): p is ProbedCandidate => Boolean(p?.pythonVersion))
   if (!chosen) return base(null)
-  const { py, pythonVersion } = chosen
-  const found: Found = { ...base(null), path: py.path, source: 'auto', pythonVersion }
-  return py27 ? withModules(py, found) : { ...found, state: 'invalid' }
+  const found: Found = {
+    ...base(null),
+    path: chosen.py.path,
+    source: 'auto',
+    pythonVersion: chosen.pythonVersion
+  }
+  return py27 ? withModules(chosen.py, found) : { ...found, state: 'invalid' }
 }
 
 async function detectNow(deps: PythonEnvDeps): Promise<PythonEnvStatus> {
@@ -117,10 +177,14 @@ export function createPythonEnvService(deps: PythonEnvDeps): PythonEnvService {
   }
 
   const status = async (): Promise<PythonEnvStatus> => {
-    const current = await (cached ?? detect())
+    const pending = cached ?? detect()
+    const current = await pending
     // 指定的文件本来就无效时重新检测也是同样的结果，不必每次都运行
     const settled = current.source === 'custom' && current.state === 'invalid'
-    return current.path && !settled && !(await deps.isFile(current.path)) ? detect() : current
+    if (current.path && !settled && !(await deps.isFile(current.path))) {
+      return cached === pending ? detect() : (cached ?? detect())
+    }
+    return current
   }
   const pip = createPipInstaller(deps, { status, detect })
 

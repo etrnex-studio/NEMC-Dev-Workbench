@@ -43,6 +43,41 @@ describe('runStreaming', () => {
     })
     expect(result).toMatchObject({ code: null, error: 'failed' })
   })
+
+  it('aborts an in-flight process when signal triggers', async () => {
+    const controller = new AbortController()
+    const result = await runStreaming(
+      process.execPath,
+      ['-e', 'process.stdout.write("started\\n"); setTimeout(() => {}, 5000)'],
+      {
+        timeoutMs: 10_000,
+        signal: controller.signal,
+        onStdout: (line) => {
+          if (line === 'started') controller.abort()
+        }
+      }
+    )
+    expect(result).toMatchObject({ code: null, error: 'failed' })
+  })
+})
+
+describe('runProcess', () => {
+  it('captures stdout, stderr, env, non-zero exit code, and timeout', async () => {
+    const ok = await runProcess(
+      process.execPath,
+      ['-e', 'process.stdout.write(process.env.NW_RUNNER_TEST || "")'],
+      { env: { NW_RUNNER_TEST: 'ok-val' } }
+    )
+    expect(ok).toEqual({ code: 0, stdout: 'ok-val', stderr: '', error: null })
+
+    const err = await runProcess(process.execPath, ['-e', 'process.exit(2)'])
+    expect(err).toMatchObject({ code: 2, error: null })
+
+    const timedOut = await runProcess(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], {
+      timeoutMs: 120
+    })
+    expect(timedOut).toMatchObject({ code: null, error: 'timeout' })
+  })
 })
 
 describe.runIf(process.platform === 'win32')('starting a batch file directly', () => {

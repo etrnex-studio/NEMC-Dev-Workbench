@@ -21,7 +21,8 @@ export default defineConfig({
           index: 'src/main/index.ts',
           'editor-worker': 'src/main/workers/editor-worker.ts',
           'devpacks-worker': 'src/main/workers/devpacks-worker.ts',
-          'plugin-host-worker': 'src/main/workers/plugin-host-worker.ts'
+          'plugin-host-worker': 'src/main/workers/plugin-host-worker.ts',
+          'process-worker': 'src/main/workers/process-worker.ts'
         }
       }
     },

@@ -123,4 +123,82 @@ describe('git 检测', () => {
     expect(dirs.some((d) => d.endsWith('Git\\cmd') || d.endsWith('Git/cmd'))).toBe(true)
     expect(commonDirs({ platform: 'darwin', env: {} })).not.toContain('/usr/bin')
   })
+
+  it('detect() 缓存结果、合并并发调用，并在路径失效或 forceRefresh 时刷新', async () => {
+    const existing = new Set(['/usr/bin/git'])
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const baseDeps = deps({
+      found: ['/usr/bin/git'],
+      versions: { '/usr/bin/git': 'git version 2.45.1' },
+      identity: { name: 'Alex', email: 'alex@example.com' }
+    })
+    const run = vi.fn(async (file: string, args: readonly string[]) => {
+      if (args[0] === '--version') await gate
+      return baseDeps.run(file, args)
+    })
+    const git = createGitService({
+      ...baseDeps,
+      run,
+      pathExists: async (p) => existing.has(p)
+    })
+
+    const p1 = git.detect()
+    const p2 = git.detect()
+    release()
+    const [r1, r2] = await Promise.all([p1, p2])
+    expect(r1).toEqual(r2)
+    expect(r1.state).toBe('found')
+    // 仅执行 1 次 --version + 2 次 config --global
+    expect(run).toHaveBeenCalledTimes(3)
+
+    // 命中缓存不再启动 git
+    expect(await git.detect()).toEqual(r1)
+    expect(run).toHaveBeenCalledTimes(3)
+
+    // forceRefresh 强制重新探测
+    await git.detect({ forceRefresh: true })
+    expect(run).toHaveBeenCalledTimes(6)
+
+    // 缓存路径被删除后自动失效并重新探测
+    existing.delete('/usr/bin/git')
+    await git.detect()
+    expect(run).toHaveBeenCalledTimes(9)
+  })
+
+  it('repo() 走轻量路径不调用 git config --global，且与 detect() 共享可执行文件缓存', async () => {
+    const existing = new Set(['/usr/bin/git'])
+    const baseDeps = deps({
+      found: ['/usr/bin/git'],
+      versions: { '/usr/bin/git': 'git version 2.45.1' },
+      identity: { name: 'Steve', email: 'steve@example.com' }
+    })
+    const run = vi.fn(baseDeps.run)
+    const git = createGitService({
+      ...baseDeps,
+      run,
+      pathExists: async (p) => existing.has(p)
+    })
+
+    const [repoA, repoB] = await Promise.all([git.repo(), git.repo()])
+    expect(repoA).not.toBeNull()
+    expect(repoB).not.toBeNull()
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(run.mock.calls.every(([, args]) => args[0] === '--version')).toBe(true)
+
+    // 后续 repo() 命中缓存，零进程调用
+    expect(await git.repo()).not.toBeNull()
+    expect(run).toHaveBeenCalledTimes(1)
+
+    // detect() 复用已解析的可执行文件，仅补充读取 identity（2 次 config）
+    const status = await git.detect()
+    expect(status).toMatchObject({
+      state: 'found',
+      path: '/usr/bin/git',
+      identity: { name: 'Steve', email: 'steve@example.com' }
+    })
+    expect(run).toHaveBeenCalledTimes(3)
+  })
 })

@@ -116,4 +116,29 @@ describe('createMcStudioLocator', () => {
     const macLocate = createMcStudioLocator(run, { platform: 'darwin' })
     expect(await macLocate()).toBeNull()
   })
+
+  it('盘符扫描分批并行且单盘超时即跳过，不被挂起网络盘卡死', async () => {
+    const run = vi.fn<ProcessRunner>(async () => ({
+      code: 1,
+      stdout: '',
+      stderr: 'missing',
+      error: null
+    }))
+    const never = new Promise<boolean>(() => {})
+    const start = Date.now()
+    const locate = createMcStudioLocator(run, {
+      platform: 'win32',
+      driveTimeoutMs: 30,
+      checkDrive: (drive) => (drive === 'C:\\' ? never : Promise.resolve(drive === 'D:\\')),
+      checkDir: async (p) => p === 'D:\\MCStudioDownload'
+    })
+
+    const found = await locate()
+    expect(found).toEqual({
+      downloadPath: 'D:\\MCStudioDownload',
+      source: 'drive',
+      installPath: null
+    })
+    expect(Date.now() - start).toBeLessThan(400)
+  })
 })

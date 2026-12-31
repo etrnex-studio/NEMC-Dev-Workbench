@@ -3,7 +3,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fail, isOk, ok, type Result } from '@workbench/shared'
 import type { StorageCleanable, StorageOverview } from '../../../shared/dto/storage'
-import { moveTree, removeTree, treeSize } from '../../infra/fs-tree'
+import { moveTree, removeTree, treeSize, treeSizeSum } from '../../infra/fs-tree'
 import { isWithin, samePath, storageRootOf, type RootDeps } from './storage.paths'
 
 export interface StorageDeps extends RootDeps {
@@ -46,9 +46,6 @@ const subdirs = async (dir: string): Promise<string[]> =>
     .filter((d) => d.isDirectory())
     .map((d) => join(dir, d.name))
 
-const sumOf = async (paths: readonly string[]): Promise<number> =>
-  (await Promise.all(paths.map(treeSize))).reduce((a, b) => a + b, 0)
-
 const TESTS_RUNNING = () => fail('invalid', '有测试正在运行，请先结束', { code: 'tests_running' })
 const PLUGINS_BUSY = () =>
   fail('invalid', '有插件任务或工作进程正在运行，请先停止', { code: 'plugins_busy' })
@@ -56,7 +53,7 @@ const PLUGINS_BUSY = () =>
 async function usageOf(deps: StorageDeps, root: string): Promise<StorageOverview['usage']> {
   const [tests, cache, chromium, appLogs, toolkits] = await Promise.all([
     deps.testData.usage(),
-    deps.cacheDirs().then(sumOf),
+    deps.cacheDirs().then(treeSizeSum),
     deps.chromiumCache.size(),
     treeSize(deps.appLogsDir),
     treeSize(join(root, deps.toolkitsDir))
@@ -102,8 +99,9 @@ async function migrate(deps: StorageDeps, from: string, to: string): Promise<Res
 
 export function createStorageService(deps: StorageDeps): StorageService {
   const rootOf = storageRootOf(deps)
+  let inflightOverview: Promise<Result<StorageOverview>> | null = null
 
-  async function overview(): Promise<Result<StorageOverview>> {
+  async function computeOverview(): Promise<Result<StorageOverview>> {
     const root = await rootOf()
     if (!isOk(root)) return root
     const custom = (await deps.settings.get()).storageRoot !== null
@@ -115,6 +113,15 @@ export function createStorageService(deps: StorageDeps): StorageService {
     })
   }
 
+  function overview(): Promise<Result<StorageOverview>> {
+    if (inflightOverview) return inflightOverview
+    const task = computeOverview().finally(() => {
+      if (inflightOverview === task) inflightOverview = null
+    })
+    inflightOverview = task
+    return task
+  }
+
   async function moveTo(target: () => Promise<Result<string>>): Promise<Result<StorageOverview>> {
     if (deps.testData.busy()) return TESTS_RUNNING()
     if (deps.pluginsBusy?.()) return PLUGINS_BUSY()
@@ -122,7 +129,9 @@ export function createStorageService(deps: StorageDeps): StorageService {
     if (!isOk(from)) return from
     if (!isOk(to)) return to
     const moved = await migrate(deps, from.value, to.value)
-    return isOk(moved) ? overview() : moved
+    if (!isOk(moved)) return moved
+    inflightOverview = null
+    return overview()
   }
 
   return {
@@ -132,6 +141,7 @@ export function createStorageService(deps: StorageDeps): StorageService {
     async clean(category) {
       if (category === 'logs' && deps.testData.busy()) return TESTS_RUNNING()
       await cleanCategory(deps, category)
+      inflightOverview = null
       return overview()
     },
     async open() {
