@@ -1,6 +1,6 @@
 # 开发测试
 
-> 状态：生效 · 更新：2026-12-15
+> 状态：生效 · 更新：2026-12-31
 
 由 MCDK 启动本机已安装的开发包（开发版游戏客户端），把项目的行为包与资源包装进测试存档。每个测试存档是一个 MCDK 隔离会话（Lane）：独享包目录与存档，可以同时运行多个。不登录、不连接官方工作站的启动器、不传账号与统计参数。
 
@@ -183,9 +183,9 @@ MCDK 为项目动态生成的内容放在项目的 `.mcwb/mcdk/` 下：
 - **主进程** `modules/tracy`：Tracy Profiler 的查找、锁定版本的下载与启动。MCDK 与 Tracy 的下载目录、对话框与发布页访问在组合根 `bootstrap-toolkits.ts` 里接好。
 - **主进程** `modules/python-env`：模拟审查的 Python 环境（[ADR-0025](../project/decisions/0025-machine-review-simulation.md)），用用户自己的 Python 2.7，工作台不附带、不下载。
   - 查找：设置中指定的解释器；没有指定时，依次为 Python 2.7 的默认安装位置（系统盘根目录、`Program Files` 与 `LOCALAPPDATAProgramsPython` 下的 `Python27`）、PATH 中的 `python2.exe` 与 `python.exe`、`py -0p` 列出的解释器，最多 8 个，同时确认版本后按这个顺序取第一个 2.7.x。应用商店的 `python.exe`、`py.exe` 是别名，不运行。
-  - 探测：先运行一行代码读版本（Python 2 把 `--version` 打到 stderr）；是 2.7 时同时运行 `python -E -m pylint --rcfile=<空配置> --version`（读 pylint 的版本）与 `python -E -m pip show mc-netease-sdk`（读 `Version:`，不导入包本身；输出 `No module named pip` 时说明没有 pip）。都在同一个新建的空临时目录里运行，结束后删除；`-E` 忽略 `PYTHON*` 环境变量，`PYLINTRC`、`PYLINTHOME` 指向临时目录，不读项目与用户目录里的 pylintrc。
-  - 状态：环境为可用、缺少模块（是 2.7 但缺少模块或 pip）、不可用（不是 2.7 或无法运行）、未找到；每个模块为已安装、版本不同（pylint 不是校准的 1.9.x，只提示，不阻止使用）、未安装、未知（没有可用的 2.7，或没有 pip）。选择的文件不是可以运行的 Python 2.7 时拒绝，不保存。结果缓存，重新检测、改设置或结果所指的文件不存在时刷新。
-  - 安装（`python-env.install.ts`）：用户确认后，用检测确认过的 Python 2.7 运行 `python -E -u -m pip install pylint==1.9.5 astroid==1.6.6` 或 `python -E -u -m pip install --upgrade mc-netease-sdk`（最新版，不固定版本），没有 pip 时可先运行 `python -E -u -m ensurepip`。与探测相同的隔离；stdout 与 stderr 逐行经 `python-env:install-output` 推给界面；可以取消（结束进程），10 分钟超时；同一时间只运行一个；结束后重新检测。
+  - 探测：先运行一行代码读版本（Python 2 把 `--version` 打到 stderr）；是 2.7 时同时运行 `python -E -m pylint --rcfile=<空配置> --version`（同时读 pylint 与 astroid 版本）与 `python -E -m pip show mc-netease-sdk`（读 `Version:`，不导入包本身；输出 `No module named pip` 时说明没有 pip）。都在同一个新建的空临时目录里运行，结束后删除；`-E` 忽略 `PYTHON*` 环境变量，`PYLINTRC`、`PYLINTHOME` 指向临时目录，不读项目与用户目录里的 pylintrc。
+  - 状态：环境为可用、缺少模块（是 2.7 但缺少模块或 pip）、不可用（不是 2.7 或无法运行）、未找到；每个模块为已安装、版本不同（pylint 与 astroid 未精确对齐校准版本 `1.9.3 + 1.6.5`，只提示，不阻止使用）、未安装、未知（没有可用的 2.7，或没有 pip）。选择的文件不是可以运行的 Python 2.7 时拒绝，不保存。结果缓存，重新检测、改设置或结果所指的文件不存在时刷新。
+  - 安装（`python-env.install.ts`）：用户确认后，用检测确认过的 Python 2.7 运行 `python -E -u -m pip install pylint==1.9.3 astroid==1.6.5` 或 `python -E -u -m pip install --upgrade mc-netease-sdk`（最新版，不固定版本），没有 pip 时可先运行 `python -E -u -m ensurepip`。与探测相同的隔离；stdout 与 stderr 逐行经 `python-env:install-output` 推给界面；可以取消（结束进程），10 分钟超时；同一时间只运行一个；结束后重新检测。
 - **主进程** `modules/storage`：存储根目录的占用、迁移（`testing/` 与 `toolkits/`，嵌套判断按路径段、Windows 不区分大小写）与清理；测试数据经 testing 的 `TestData` 端口统计与清理，不读测试目录的结构。
 - **IPC**：`testing:*`（总览、仅创建与编辑保存、启动、停止、重载、删除、打开存档目录）、`testing:storage*`（项目的测试数据位置）、`logs:*`（来源、读取、历史、打开历史、移除、导出、打开目录、打开窗口、动态执行、Traceback、JSON UI 的 `jsonui-screens` / `jsonui-roots` / `jsonui-children` / `jsonui-node`）、`perf:*`（`doctor`、`start`、`status`、`stop`、记录、数据集、用 Tracy 打开、实时连接）、`mcdk:*`（含 `mcdk:options*`）、`tracy:*`、`python-env:*`（状态、重新检测、选择与恢复、安装模块与 pip、取消）、`storage:*`；事件 `testing:changed`、`logs:appended`、`logs:sources-changed`、`logs:focus`、`mcdk:download-progress`、`tracy:download-progress`、`python-env:install-output`、`perf:focus`。
 - **界面**：项目详情的“开发测试”（新建存档、测试存档、运行日志）与概览的“存储”；侧栏“创作 › 测试存档”；设置的“开发套件”与“存储”；`features/logs` 日志窗口。

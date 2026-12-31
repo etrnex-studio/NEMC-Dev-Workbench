@@ -23,7 +23,7 @@ interface FakePython {
   readonly sdk?: string | null | 'noPip'
 }
 
-const PYLINT_195 = 'pylint 1.9.5, \nastroid 1.6.6\nPython 2.7.18\n'
+const PYLINT_193 = 'pylint 1.9.3, \nastroid 1.6.5\nPython 2.7.18\n'
 const SDK = 'mc-netease-sdk'
 const done = (stdout: string): ProcessResult => ({ code: 0, stdout, stderr: '', error: null })
 const exited = (stderr: string): ProcessResult => ({ code: 1, stdout: '', stderr, error: null })
@@ -102,7 +102,7 @@ describe('python environment detection', () => {
     const py3 = exe('py312')
     const { service } = setup({
       pythons: {
-        [py27]: { version: '2.7.18', pylint: PYLINT_195, sdk: '3.10.0.81573' },
+        [py27]: { version: '2.7.18', pylint: PYLINT_193, sdk: '3.10.0.81573' },
         [py3]: { version: '3.12.1' }
       },
       onPath: [py3]
@@ -119,32 +119,49 @@ describe('python environment detection', () => {
       {
         id: 'pylint',
         name: 'pylint',
-        version: '1.9.5',
+        version: '1.9.3',
+        astroidVersion: '1.6.5',
         state: 'installed',
         error: null,
-        target: '1.9.5'
+        target: '1.9.3',
+        targetAstroid: '1.6.5'
       },
       {
         id: 'sdk',
         name: SDK,
         version: '3.10.0.81573',
+        astroidVersion: null,
         state: 'installed',
         error: null,
-        target: null
+        target: null,
+        targetAstroid: null
       }
     ])
   })
 
-  it('marks another pylint version as outdated without blocking the environment', async () => {
+  it('marks non-calibrated pylint or astroid versions as outdated without blocking the environment', async () => {
     const py27 = exe('Python27')
-    const pylint = 'pylint 1.7.6, \nastroid 1.5.3\n'
-    const { service } = setup({ pythons: { [py27]: { version: '2.7.18', pylint, sdk: '1.0' } } })
-    const status = await service.status()
-    expect(status.state).toBe('ready')
-    expect(modulesOf(status)).toEqual([
-      ['pylint', 'outdated', '1.7.6'],
-      ['sdk', 'installed', '1.0']
-    ])
+    const cases: readonly [string, string, string][] = [
+      ['pylint 1.9.5, \nastroid 1.6.6\n', '1.9.5', '1.6.6'],
+      ['pylint 1.8.2, \nastroid 1.6.5\n', '1.8.2', '1.6.5'],
+      ['pylint 1.9.3, \nastroid 1.6.6\n', '1.9.3', '1.6.6']
+    ]
+    for (const [pylint, expectedPylint, expectedAstroid] of cases) {
+      const { service } = setup({
+        pythons: { [py27]: { version: '2.7.18', pylint, sdk: '1.0' } }
+      })
+      const status = await service.status()
+      expect(status.state).toBe('ready')
+      expect(status.modules[0]).toMatchObject({
+        id: 'pylint',
+        state: 'outdated',
+        version: expectedPylint,
+        astroidVersion: expectedAstroid,
+        target: '1.9.3',
+        targetAstroid: '1.6.5'
+      })
+      expect(status.modules[1]).toMatchObject({ id: 'sdk', state: 'installed', version: '1.0' })
+    }
   })
 
   it('reports missing modules as incomplete', async () => {
@@ -161,12 +178,12 @@ describe('python environment detection', () => {
   it('reports the stub as unknown and pip as missing when pip cannot run', async () => {
     const py27 = exe('Python27')
     const { service } = setup({
-      pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_195, sdk: 'noPip' } }
+      pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_193, sdk: 'noPip' } }
     })
     const status = await service.status()
     expect(status).toMatchObject({ state: 'incomplete', pip: false })
     expect(modulesOf(status)).toEqual([
-      ['pylint', 'installed', '1.9.5'],
+      ['pylint', 'installed', '1.9.3'],
       ['sdk', 'unknown', null]
     ])
   })
@@ -223,7 +240,7 @@ describe('python environment detection', () => {
   it('runs every probe isolated in one fresh empty temp folder with an empty rcfile', async () => {
     const py27 = exe('Python27')
     const { service, run } = setup({
-      pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_195, sdk: '1.0' } }
+      pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_193, sdk: '1.0' } }
     })
     const rcfiles: string[] = []
     run.mockImplementationOnce(async (_file, args, options) => {
@@ -249,7 +266,7 @@ describe('python environment detection', () => {
   it('caches the result until detecting again', async () => {
     const py27 = exe('Python27')
     const { service, run } = setup({
-      pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_195 } }
+      pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_193 } }
     })
     await service.status()
     await service.status()
@@ -265,7 +282,7 @@ describe('python interpreter choice', () => {
   it('saves a chosen 2.7 and returns to automatic detection on reset', async () => {
     const chosen = exe('Custom27')
     const { service, choose, saved } = setup({
-      pythons: { [chosen]: { version: '2.7.18', pylint: PYLINT_195, sdk: '1.0' } }
+      pythons: { [chosen]: { version: '2.7.18', pylint: PYLINT_193, sdk: '1.0' } }
     })
     choose.mockResolvedValueOnce(ok(chosen))
     const status = await service.choosePath()
@@ -311,7 +328,7 @@ describe('runIsolated', () => {
   it('runs the detected 2.7 with -E in a fresh folder with PYLINTRC and PYLINTHOME, and refuses without a 2.7', async () => {
     const py27 = exe('Python27')
     const { service, stream } = setup({
-      pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_195, sdk: '1.0' } }
+      pythons: { [py27]: { version: '2.7.18', pylint: PYLINT_193, sdk: '1.0' } }
     })
     let cwd = ''
     stream.mockImplementationOnce(async (file, args, options) => {

@@ -14,8 +14,15 @@ type ModuleState = PythonEnvStatus['modules'][number]['state']
 /** Python 环境的检测结果；默认是模块齐全的 2.7。 */
 export function pythonStatus(
   over: Partial<PythonEnvStatus> = {},
-  modules: { pylint?: ModuleState; sdk?: ModuleState } = {}
+  modules: {
+    pylint?: ModuleState
+    pylintVersion?: string | null
+    astroidVersion?: string | null
+    sdk?: ModuleState
+  } = {}
 ): PythonEnvStatus {
+  const pylintState = modules.pylint ?? 'installed'
+  const pylintPresent = pylintState === 'installed' || pylintState === 'outdated'
   return {
     state: 'ready',
     path: 'C:/Python27/python.exe',
@@ -26,18 +33,32 @@ export function pythonStatus(
       {
         id: 'pylint',
         name: 'pylint',
-        version: '1.9.5',
-        state: modules.pylint ?? 'installed',
+        version:
+          modules.pylintVersion !== undefined
+            ? modules.pylintVersion
+            : pylintPresent
+              ? '1.9.3'
+              : null,
+        astroidVersion:
+          modules.astroidVersion !== undefined
+            ? modules.astroidVersion
+            : pylintPresent
+              ? '1.6.5'
+              : null,
+        state: pylintState,
         error: null,
-        target: '1.9.5'
+        target: '1.9.3',
+        targetAstroid: '1.6.5'
       },
       {
         id: 'sdk',
         name: 'mc-netease-sdk',
         version: '3.10.0.81573',
+        astroidVersion: null,
         state: modules.sdk ?? 'installed',
         error: null,
-        target: null
+        target: null,
+        targetAstroid: null
       }
     ],
     customPath: null,

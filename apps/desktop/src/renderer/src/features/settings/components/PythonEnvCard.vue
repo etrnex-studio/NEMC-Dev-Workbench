@@ -13,7 +13,13 @@ import StatusDot from '../../../components/base/StatusDot.vue'
 import { useConfirm } from '../../../composables/use-confirm'
 import { usePythonEnv } from '../composables/use-python-env'
 import { toolsApi } from '../tools-api'
-import { moduleRows, type ModuleRow } from './python-env-rows'
+import {
+  formatModuleSpec,
+  formatModuleVersion,
+  moduleRows,
+  outdatedCalibrationTarget,
+  type ModuleRow
+} from './python-env-rows'
 
 const PYTHON_DOWNLOAD = 'https://www.python.org/downloads/release/python-2718/'
 const TONES = {
@@ -42,24 +48,37 @@ const locked = computed(() => env.busy.value || env.installing.value !== null)
 const rows = computed(() =>
   s.value ? moduleRows(s.value, { installing: env.installing.value, busy: env.busy.value }) : []
 )
+const outdatedTarget = computed(() => (s.value ? outdatedCalibrationTarget(s.value) : null))
 
 function stateText(row: ModuleRow): string {
-  return row.state === 'outdated'
-    ? t('settings.python.moduleStates.outdated', { version: row.target })
-    : t(`settings.python.moduleStates.${row.state}`)
+  if (row.state === 'outdated') {
+    if (row.version && row.target && row.version === row.target && row.targetAstroid) {
+      return t('settings.python.moduleStates.outdatedAstroid', { version: row.targetAstroid })
+    }
+    return t('settings.python.moduleStates.outdated', { version: row.target ?? '' })
+  }
+  return t(`settings.python.moduleStates.${row.state}`)
+}
+
+function confirmContent(path: string, row: ModuleRow): string {
+  if (row.task === 'pip') return t('settings.python.confirmPip', { path })
+  if (!row.target) return t('settings.python.confirmLatest', { path, name: row.name })
+  const target = formatModuleSpec(row.target, row.targetAstroid)
+  return row.action === 'align'
+    ? t('settings.python.confirmAlign', { path, name: row.name, target })
+    : t('settings.python.confirmPinned', { path, name: row.name, version: target })
 }
 
 async function install(row: ModuleRow): Promise<void> {
   const path = s.value?.path
   if (!path || !row.action) return
-  const content =
-    row.task === 'pip'
-      ? t('settings.python.confirmPip', { path })
-      : row.target
-        ? t('settings.python.confirmPinned', { path, name: row.name, version: row.target })
-        : t('settings.python.confirmLatest', { path, name: row.name })
-  const positiveText = t(`settings.python.${row.action}`)
-  if (await confirm({ content, positiveText })) await env.install(row.task, row.name)
+  const positiveText =
+    row.action === 'align' && row.target
+      ? t('settings.python.switchTo', { version: row.target })
+      : t(`settings.python.${row.action}`)
+  if (await confirm({ content: confirmContent(path, row), positiveText })) {
+    await env.install(row.task, row.name)
+  }
 }
 
 // 行数到上限后长度不再变化，所以深度监听
@@ -100,6 +119,9 @@ onMounted(env.load)
               ? t('settings.python.wrongVersion', { version: s.pythonVersion })
               : t('settings.python.invalidHint')
           }}
+        </NAlert>
+        <NAlert v-else-if="outdatedTarget" type="warning" :show-icon="false">
+          {{ t('settings.python.outdatedHint', { target: outdatedTarget }) }}
         </NAlert>
         <InfoRows v-if="s.path">
           <InfoRow
@@ -152,7 +174,7 @@ onMounted(env.load)
             <MarqueeText class="modules__name" :text="row.name" />
             <span class="modules__version">
               <HelpTip v-if="row.error" :text="row.error" />
-              {{ row.version ?? '—' }}
+              {{ formatModuleVersion(row) ?? '—' }}
             </span>
             <NTag
               v-if="row.state !== 'installed'"
@@ -218,6 +240,7 @@ onMounted(env.load)
   column-gap: var(--nw-sp-3);
   margin: 0;
   padding: 0 var(--nw-sp-3);
+  overflow-x: auto;
   list-style: none;
   border: 1px solid var(--nw-border);
   border-radius: var(--nw-radius-md);

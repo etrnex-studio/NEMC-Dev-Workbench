@@ -39,6 +39,10 @@ const pythonSchema = z.object({
     .nullable(),
   pythonVersion: optionalText,
   pylintVersion: optionalText,
+  astroidVersion: optionalText.optional(),
+  expectedPylintVersion: optionalText.optional(),
+  expectedAstroidVersion: optionalText.optional(),
+  versionMismatch: z.boolean().optional(),
   sdkVersion: optionalText,
   files: count
 })

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /** 审查结果：识别结果、压缩包与脚本检查；按等级筛选，按阶段分组列出；复制纯文本报告。 */
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCard, NTab, NTabs, useMessage } from 'naive-ui'
+import { NAlert, NButton, NCard, NTab, NTabs, useMessage } from 'naive-ui'
 import { Copy } from 'lucide-vue-next'
 import type { ReviewFinding, ReviewResult } from '../../../../../../../shared/dto/review'
 import CardTitle from '../../../../../components/base/CardTitle.vue'
@@ -19,6 +20,7 @@ import {
   translator,
   type ReviewFilter
 } from './review-findings'
+import { formatPythonMismatch } from './review-run'
 import ReviewStageGroup from './ReviewStageGroup.vue'
 
 const props = defineProps<{ projectName: string; result: ReviewResult | null }>()
@@ -27,6 +29,8 @@ const i18n = useI18n()
 const { t, te } = i18n
 const tr = translator(i18n)
 const message = useMessage()
+const router = useRouter()
+const toSettings = (): void => void router.push({ name: 'settings', query: { tab: 'tools' } })
 
 const FILTERS: readonly ReviewFilter[] = ['all', 'error', 'warning']
 const filter = ref<ReviewFilter>('all')
@@ -50,15 +54,24 @@ const recognized = computed(() => {
   return parts.length ? parts.join(' · ') : null
 })
 
+const mismatchTarget = computed(() =>
+  props.result ? formatPythonMismatch(props.result.python) : null
+)
+
 const pythonLine = computed(() => {
   const p = props.result?.python
   if (!p) return ''
   if (p.state === 'ran') {
     const version = (v: string | null): string => v ?? '—'
-    const { pythonVersion, pylintVersion, sdkVersion, files } = p
+    const { pythonVersion, pylintVersion, astroidVersion, sdkVersion, files } = p
+    const pylint = pylintVersion
+      ? astroidVersion
+        ? `${pylintVersion} / astroid ${astroidVersion}`
+        : pylintVersion
+      : '—'
     return t('review.python.ran', {
       python: version(pythonVersion),
-      pylint: version(pylintVersion),
+      pylint,
       sdk: version(sdkVersion),
       files
     })
@@ -82,7 +95,10 @@ async function copy(): Promise<void> {
       t('review.report.title', { name: props.projectName, time: formatDateTimeMin(r.finishedAt) }),
       t('review.report.note'),
       `${t('review.counts.error', { n: error })} · ${t('review.counts.warning', { n: warning })}`,
-      pythonLine.value
+      pythonLine.value,
+      ...(mismatchTarget.value
+        ? [t('review.result.versionMismatch', { expected: mismatchTarget.value })]
+        : [])
     ],
     empty: t('review.result.empty'),
     stage: (stage) => t(`review.stages.${stage}`),
@@ -108,6 +124,14 @@ async function copy(): Promise<void> {
     </template>
     <p v-if="!result" class="pending">{{ t('review.result.pending') }}</p>
     <div v-else class="body">
+      <NAlert v-if="mismatchTarget" type="warning" :show-icon="false">
+        <div class="mismatch">
+          <span>{{ t('review.result.versionMismatch', { expected: mismatchTarget }) }}</span>
+          <NButton text type="primary" class="link" @click="toSettings">
+            {{ t('review.run.toSettingsAlign') }}
+          </NButton>
+        </div>
+      </NAlert>
       <InfoRows>
         <InfoRow :label="t('review.result.recognized')">
           <span v-if="recognized">{{ recognized }}</span>
@@ -172,6 +196,18 @@ async function copy(): Promise<void> {
 
 .warning {
   color: var(--nw-warning);
+}
+
+.mismatch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--nw-sp-1) var(--nw-sp-2);
+}
+
+.link {
+  flex: none;
+  font-size: var(--nw-fs-sm);
 }
 
 .segment {

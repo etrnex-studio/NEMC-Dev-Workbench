@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { PythonEnvStatus, PythonModule } from '../../../../../shared/dto/python-env'
-import { moduleRows } from './python-env-rows'
+import {
+  formatModuleSpec,
+  formatModuleVersion,
+  moduleRows,
+  outdatedCalibrationTarget
+} from './python-env-rows'
 
 const SDK = 'mc-netease-sdk'
 const IDLE = { installing: null, busy: false } as const
@@ -8,10 +13,10 @@ const IDLE = { installing: null, busy: false } as const
 function env(o: {
   state: PythonEnvStatus['state']
   pip?: boolean | null
-  pylint?: [PythonModule['state'], string | null]
+  pylint?: [PythonModule['state'], string | null, (string | null)?]
   sdk?: [PythonModule['state'], string | null]
 }): PythonEnvStatus {
-  const [pylintState, pylintVersion] = o.pylint ?? ['unknown', null]
+  const [pylintState, pylintVersion, astroidVersion = null] = o.pylint ?? ['unknown', null, null]
   const [sdkState, sdkVersion] = o.sdk ?? ['unknown', null]
   return {
     state: o.state,
@@ -25,9 +30,11 @@ function env(o: {
         id: 'pylint',
         name: 'pylint',
         version: pylintVersion,
+        astroidVersion,
         state: pylintState,
         error: null,
-        target: '1.9.5'
+        target: '1.9.3',
+        targetAstroid: '1.6.5'
       },
       { id: 'sdk', name: SDK, version: sdkVersion, state: sdkState, error: null, target: null }
     ]
@@ -62,29 +69,51 @@ describe('python module rows', () => {
     const ready = env({
       state: 'ready',
       pip: true,
-      pylint: ['installed', '1.9.5'],
+      pylint: ['installed', '1.9.3', '1.6.5'],
       sdk: ['installed', '3.10']
     })
     expect(summary(moduleRows(ready, IDLE))).toEqual([
       ['pylint', 'installed', null, false],
       ['sdk', 'installed', 'update', false]
     ])
+    expect(outdatedCalibrationTarget(ready)).toBeNull()
   })
 
-  it('offers an update when pylint is not the calibrated version', () => {
-    const outdated = env({
-      state: 'ready',
-      pip: true,
-      pylint: ['outdated', '1.7.6'],
-      sdk: ['installed', '3.10']
-    })
-    expect(moduleRows(outdated, IDLE)[0]).toMatchObject({
-      state: 'outdated',
-      version: '1.7.6',
-      target: '1.9.5',
-      action: 'update',
-      locked: false
-    })
+  it('offers align action for misaligned pylint versions (downgrade, upgrade, or astroid drift)', () => {
+    for (const [ver, astroid] of [
+      ['1.9.5', '1.6.6'],
+      ['1.8.2', '1.6.0'],
+      ['1.9.3', '1.6.6'],
+      ['1.9.5', null]
+    ] as const) {
+      const outdated = env({
+        state: 'ready',
+        pip: true,
+        pylint: ['outdated', ver, astroid],
+        sdk: ['installed', '3.10']
+      })
+      const row = moduleRows(outdated, IDLE)[0]!
+      expect(row).toMatchObject({
+        state: 'outdated',
+        version: ver,
+        astroidVersion: astroid,
+        target: '1.9.3',
+        targetAstroid: '1.6.5',
+        action: 'align',
+        locked: false
+      })
+      expect(outdatedCalibrationTarget(outdated)).toBe('pylint 1.9.3 / astroid 1.6.5')
+    }
+  })
+
+  it('formats module version display and spec with or without astroid', () => {
+    expect(formatModuleVersion({ version: '1.9.5', astroidVersion: '1.6.6' })).toBe(
+      '1.9.5 · astroid 1.6.6'
+    )
+    expect(formatModuleVersion({ version: '1.9.5', astroidVersion: null })).toBe('1.9.5')
+    expect(formatModuleVersion({ version: null, astroidVersion: null })).toBeNull()
+    expect(formatModuleSpec('1.9.3', '1.6.5')).toBe('1.9.3 / astroid 1.6.5')
+    expect(formatModuleSpec('1.9.3', null)).toBe('1.9.3')
   })
 
   it('puts a pip row first when pip is missing and locks the module actions', () => {
